@@ -18,7 +18,7 @@ const world = new World(estate);
 let sim = new Session(world);
 const renderer = await createRenderer(canvas, mesh, [
   ...estate.lights,
-  [10.6, 3.54, 165.48, 5, 1.8, 1.12, 0.65],
+  [10.78, 2.45, 165.74, 4, 0.93, 0.57, 0.29],
 ]);
 const dynamic = new Mesh();
 const lobby = new Lobby(estate);
