@@ -33,9 +33,18 @@ try {
     const { createRenderer } = await import("/src/render.ts");
     const { loadEstate } = await import("/src/load.ts");
     const [e, asset] = await loadEstate();
+    const { Fittings } = await import("/src/fittings.ts");
+    const { panels } = await import("/src/panels.ts");
+    const { equipment, hands } = await import("/src/equipment.ts");
+    const { stock } = await import("/src/items.ts");
+    const { survivor } = await import("/src/round.ts");
+    const fit = new Fittings(e.fixtures);
     const m = landscape(e, asset);
     const canvas = document.querySelector("canvas");
-    const r = await createRenderer(canvas, m, e.lights);
+    const r = await createRenderer(canvas, m, [
+      ...e.lights,
+      [10.78, 2.45, 165.74, 4, 0.93, 0.57, 0.29],
+    ]);
     window.render = async ([
       x,
       y,
@@ -47,7 +56,34 @@ try {
       monster = 0,
     ]) => {
       const actor = new Mesh();
-      if (monster)
+      const beams = [];
+      r.cast.reset();
+      panels(actor, fit, time, [x, y, z]);
+      equipment(actor, stock(fit), fit, time, [x, y, z], beams);
+      if (monster === 3 || monster === 4) {
+        for (let i = 0; i < 6; i++) {
+          const person = survivor({ id: i, character: i, online: true });
+          person.yaw = i === 0 ? 2.2 : i % 2 ? 1.27 : -2.19;
+          r.cast.animate(person, 1.3, 1, time, undefined, true);
+        }
+      }
+      const foreground = actor.size;
+      if (monster === 5) {
+        const person = survivor({ id: 0, character: 1, online: true });
+        Object.assign(person, {
+          x,
+          z,
+          yaw,
+          pitch,
+          light: true,
+          battery: 0.72,
+          slots: ["cutters", "", ""],
+        });
+        const camera = { eye: [x, y, z], pitch, yaw };
+        const h = r.cast.animate(person, y - 1.64, 1, time, camera);
+        hands(actor, person, h, beams, camera);
+      }
+      if (monster === 1 || monster === 2)
         keeper(
           actor,
           0,
@@ -72,6 +108,8 @@ try {
           black: 0,
         },
         actor,
+        beams,
+        monster === 5 ? foreground : actor.size,
       );
       const img = canvas.toDataURL("image/webp", 0.95);
       await r.gpu.queue.onSubmittedWorkDone();
@@ -80,6 +118,10 @@ try {
   });
   await fs.mkdir(".review", { recursive: true });
   const scenes = {
+    crew: [13.27, 7.79, 172.95, -0.621, -0.216, 0, 4, 3],
+    coats: [10.95, 3.8, 166.4, -0.54, -0.27, 0, 4, 4],
+    equipment: [54, 6.71, 35.65, 0.18, -0.21, 1, 4, 5],
+    fittings: [19, 6.7, 85.63, -2.62, -0.25, 1],
     dock: [9.26, 2.94, 164.65, -0.058, -0.038],
     cave: [-137, 6.65, 13, -3.04, 0.15, 1],
     clinicupper: [59, 11.21, -6, -2.62, -0.13, 1],

@@ -77,7 +77,7 @@ export function updateHud(
   stamina.hidden = energy >= 0.999 || belt.hidden;
   (stamina.firstElementChild as HTMLElement).style.transform =
     "scaleX(" + energy + ")";
-  const injury = clamp(1 - p.health / 100);
+  const injury = p.status === "dead" ? 0 : clamp(1 - p.health / 100);
   blood.style.opacity = String(injury);
   blood.classList.toggle("critical", injury > 0.56);
   const label =

@@ -71,9 +71,11 @@ fn breeze(v:In)->vec3f{
 }
 @vertex fn shadow(v:In)->@builtin(position) vec4f{return f.moon*vec4f(v.p,1);}
 @vertex fn beam(v:In)->@builtin(position) vec4f{return f.torch*vec4f(breeze(v),1);}
-@vertex fn vert(v:In)->Surf{
+@vertex fn vert(v:In,@builtin(instance_index) foreground:u32)->Surf{
  let p=breeze(v);
- return Surf(f.vp*vec4f(p,1),p,normal(v),v.c);
+ var clip=f.vp*vec4f(p,1);
+ if foreground==1u {clip.z*=.55;}
+ return Surf(clip,p,normal(v),v.c);
 }
 @vertex fn mirrored(v:In)->Surf{
  let p=breeze(v);
@@ -217,6 +219,16 @@ fn shade(v:Surf,reflection:bool)->vec4f{
     let leak=fbm(vec2f(p.x+p.z,p.y*.14)*3.1);
     let tide=1.-smoothstep(1.33,1.68,p.y+.32*noise(p.xz*4.));
     albedo*=mix(vec3f(1.),vec3f(.27,.44,.28),sat(tide+.67*smoothstep(.56,.76,leak)));
+ }
+ // Soft contact under moving characters, including the wet planks.
+ if n.y>.56 && d<24. {
+   for(var i=1u;i<84u;i+=14u){
+     let root=f.bones[i][3];
+     if root.w==0. {continue;}
+     let diff=p.xz-root.xz;
+     let shadow=(1.-smoothstep(.035,.49,dot(diff,diff)))*(1.-smoothstep(.99,1.42,root.y-p.y));
+     if p.y<root.y {lighting*=1.-shadow*.72;spec*=1.-shadow*.86;}
+   }
  }
  var col=albedo*lighting+spec*fleck;
  if k==6 {col=v.c.rgb*2.6;}

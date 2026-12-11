@@ -10,11 +10,11 @@ export const approach = 3.25;
 export function berth(id: number) {
   const [x, z] = [
     [9.25, 164.4],
-    [8.29, 163.13],
-    [9.78, 162.33],
-    [8.65, 161.4],
-    [9.74, 160.32],
-    [8.29, 159.44],
+    [8.02, 164.55],
+    [10, 163.6],
+    [8.34, 161.4],
+    [10.05, 160.8],
+    [8.64, 158.4],
   ][id];
   return { x, z, level: 0 };
 }
@@ -246,7 +246,7 @@ export class Round {
     if (a.kind === "select") return;
     if (a.kind === "reload" || (a.kind === "use" && held === "battery")) {
       const i = p.slots.indexOf("battery");
-      if (i >= 0 && p.battery < 0.995) {
+      if (i >= 0 && p.battery < 1) {
         p.slots[i] = "";
         p.battery = 1;
         this.gesture(p, "reload");

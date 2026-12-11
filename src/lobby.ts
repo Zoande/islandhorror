@@ -83,6 +83,7 @@ export class Lobby {
     this.people = [
       survivor({ id: 0, character: this.character, online: true }),
     ];
+    lobby.inert = false;
     lobby.classList.remove("gone");
     panel.innerHTML =
       '<button class="solid" id="host">Host</button><div class="rule">Room code</div><div id="digits">' +
@@ -174,6 +175,7 @@ export class Lobby {
   }
   enter(remaining: number) {
     this.start = clock() + remaining;
+    lobby.inert = true;
     lobby.classList.add("gone");
     (document.activeElement as HTMLElement)?.blur();
     this.ready = true;
@@ -206,6 +208,7 @@ export class Lobby {
             this.start = Infinity;
             this.state = undefined;
             this.buffers.clear();
+            lobby.inert = false;
             lobby.classList.remove("gone");
           }
           this.wait();

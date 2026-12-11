@@ -40,6 +40,7 @@ let yaw = -0.058,
   light = false,
   audio: Sound | undefined;
 let previous = sim.snapshot(yaw);
+let weatherOffset = 0;
 let view = lobby.camera();
 let free: FreeCamera | undefined;
 let self: Survivor = lobby.people[0];
@@ -52,6 +53,7 @@ function unlock() {
 lobby.onStart = () => {
   self = lobby.people.find((p) => p.id === lobby.id)!;
   sim = new Session(world);
+  weatherOffset = lobby.start;
   fit.sync(world, 0, {});
   drops = { ...original };
   sim.player = berth(self.id);
@@ -229,6 +231,13 @@ window.addEventListener("click", (e) => {
 });
 window.addEventListener("keydown", (e) => {
   if (e.metaKey || e.altKey || !lobby.running) return;
+  if (
+    e.ctrlKey &&
+    ["KeyW", "KeyS", "KeyD", "KeyA", "KeyF", "KeyE", "KeyQ", "KeyR"].includes(
+      e.code,
+    )
+  )
+    e.preventDefault();
   unlock();
   if (e.code === "F6" || e.code === "KeyV") {
     e.preventDefault();
@@ -390,6 +399,7 @@ function frame(now: number) {
         ? Math.max(0.01, lobby.time - self.until + (lobby.multi ? 2.25 : 3))
         : 0;
     view = shot(sim, dynamic, yaw, pitch, player, keeper, pulling);
+    view.time += weatherOffset;
     sim.death = 0;
     if (self.hidden) {
       const f = fit.list[+self.hidden];
@@ -406,7 +416,26 @@ function frame(now: number) {
       if (self.status === "taken")
         view.eye[1] += 0.024 * Math.sin(sim.enemy.stride * 2);
     }
-    if (self.status === "dead") view.black = 1;
+    if (self.status === "dead") {
+      const other = lobby.state?.people.find(
+        (n) => n.online && n.status === "free" && !n.hidden,
+      );
+      if (!other) view.black = 1;
+      else {
+        const watched =
+          lobby.buffers.get(other.id)?.sample(lobby.time) ?? other;
+        view.eye = [
+          watched.x,
+          world.height(watched) + 1.64 - other.crouch * 0.6 + other.lift,
+          watched.z,
+        ];
+        view.yaw = watched.yaw;
+        view.pitch = watched.pitch ?? other.pitch;
+        view.flash = +other.light;
+        view.underground = watched.level === -1;
+        view.black = 0.18;
+      }
+    }
     if (lobby.state?.lostAt)
       view.black = Math.max(
         view.black,
@@ -454,6 +483,12 @@ function frame(now: number) {
       )
         continue;
       if (person.hidden) continue;
+      if (
+        self.status === "dead" &&
+        person.status === "free" &&
+        Math.hypot(person.x - view.eye[0], person.z - view.eye[2]) < 0.3
+      )
+        continue;
       if (mine) {
         person.lift = sim.lift;
         person.crouch = sim.crouch;

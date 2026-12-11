@@ -122,10 +122,16 @@ export class Fittings {
     w.invalidate();
   }
   near(p: Point, r: number) {
-    return this.list.flatMap((f, i) =>
-      f.level === (p.level ?? 0) && distance(f, p) < r
-        ? [{ f, id: String(i) }]
-        : [],
-    );
+    const out: { f: Fixture; id: string }[] = [];
+    for (let i = 0; i < this.list.length; i++) {
+      const f = this.list[i];
+      if (
+        f.level === (p.level ?? 0) &&
+        Math.abs(f.x - p.x) < r &&
+        distance(f, p) < r
+      )
+        out.push({ f, id: String(i) });
+    }
+    return out;
   }
 }

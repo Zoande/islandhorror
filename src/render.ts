@@ -418,12 +418,14 @@ export async function createRenderer(
           p.setVertexBuffer(0, rig.buffer);
           for (const [a, b, arms] of cast.ranges) {
             if (arms && pipe !== island) continue;
-            p.draw(rig.offsets[b] - rig.offsets[a], 1, rig.offsets[a]);
+            p.draw(rig.offsets[b] - rig.offsets[a], 1, rig.offsets[a], +arms);
           }
         }
         if (pipe !== lunar && dynamic.size) {
           p.setVertexBuffer(0, actors);
-          p.draw((pipe === island ? dynamic.size : foreground) / 7);
+          p.draw(foreground / 7);
+          if (pipe === island && dynamic.size > foreground)
+            p.draw((dynamic.size - foreground) / 7, 1, foreground / 7, 1);
         }
       }
       if (!baked) {

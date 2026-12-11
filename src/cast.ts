@@ -47,6 +47,7 @@ export class Cast {
   facing: number[] = [];
   reset() {
     this.ranges.length = 0;
+    this.matrices.fill(0);
   }
   animate(
     p: Survivor,

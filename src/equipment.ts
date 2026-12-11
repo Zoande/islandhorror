@@ -135,7 +135,9 @@ function torch(m: Mesh, o: V, yaw: number, pitch: number, q: number) {
     m.rod(p(0, 0, z), p(0, 0, z - h), r, r2, c, 14);
   }
   ring(rubber, 0.101, 0.048, 0.26);
-  ring(nickel, 0.097, 0.001, 0.004, 0.046);
+  ring(rubber, 0.106, 0.001, 0.005, 0.048);
+  ring(brass, 0.108, 0.023, 0.003, 0.026);
+  ring(rubber, 0.11, 0.001, 0.002, 0.023);
   for (let i = 0; i < 8; i++)
     ring(i === 0 ? brass : rubber, 0.094 - i * 0.023, 0.051, 0.009);
   ring(brass, -0.084, 0.055, 0.019);
@@ -143,16 +145,20 @@ function torch(m: Mesh, o: V, yaw: number, pitch: number, q: number) {
   ring(nickel, -0.174, 0.09, 0.009);
   ring(rubber, -0.181, 0.091, 0.039);
   ring(color(0xffecb6, 6), -0.219, 0.083, 0.006, 0.001);
-  b(rubber, 0, 0.054, -0.032, 0.082, 0.054, 0.158);
+  b(rubber, 0, 0.048, -0.015, 0.084, 0.049, 0.119);
+  // Recessed rear-facing battery gauge stays legible at steep aim angles.
+  const gauge = joinery(m, ...p(0, 0.068, 0.04), yaw, pitch + 1.06).box;
+  gauge(nickel, 0, 0, 0, 0.084, 0.017, 0.041);
+  gauge(rubber, 0, 0.008, 0, 0.08, 0.008, 0.037);
   for (let j = 0; j < 5; j++)
-    b(
+    gauge(
       q > j * 0.2 ? (q < 0.21 ? color(0xff3d19, 6) : mint) : color(0x394244, 4),
+      0.0141 * (j - 2),
+      0.013,
       0,
-      0.082,
-      0.023 - j * 0.026,
-      0.046,
-      0.004,
-      0.009,
+      0.008,
+      0.003,
+      0.02,
     );
 }
 export type Beam = [...V, number, ...V, number];
