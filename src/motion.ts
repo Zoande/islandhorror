@@ -4,6 +4,9 @@ import { clamp, type Point, type World } from "./world.ts";
 // Times are seconds on a common session clock. Epoch changes on respawn.
 export type Pose = Point & {
   y: number;
+  pitch?: number;
+  lift?: number;
+  crouch?: number;
   yaw: number;
   speed: number;
   epoch: number;
@@ -37,6 +40,9 @@ export function blend(a: Pose, b: Pose, t: number): Pose {
     x: mix(a.x, b.x),
     z: mix(a.z, b.z),
     y: mix(a.y, b.y),
+    pitch: mix(a.pitch ?? 0, b.pitch ?? 0),
+    lift: clamp(mix(a.lift ?? 0, b.lift ?? 0), 0, 2),
+    crouch: clamp(mix(a.crouch ?? 0, b.crouch ?? 0)),
     yaw: a.yaw + Math.atan2(Math.sin(delta), Math.cos(delta)) * t,
     speed: mix(a.speed, b.speed),
     time: mix(a.time, b.time),

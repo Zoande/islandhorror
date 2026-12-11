@@ -85,6 +85,10 @@ lobby.onFrame = (f) => {
     previous = sim.snapshot(yaw);
   }
   if (p.status !== "free" || p.hidden || !p.battery) light = false;
+  if (p.status === "taken" && self.status !== "taken") {
+    yaw = angle(p, f.keeper);
+    pitch = 0.42;
+  }
   if (p.status === "caged" && self.status !== "caged") {
     yaw = 0;
     pitch = 0;
@@ -368,19 +372,24 @@ function frame(now: number) {
   } else {
     const next = sim.snapshot(yaw);
     const player = blend(previous.player, next.player, sum / step);
+    if (self.status === "taken" || self.status === "down") {
+      const buffered = lobby.buffers.get(self.id)?.sample(lobby.time);
+      if (buffered && buffered.epoch === self.epoch) {
+        player.x = buffered.x;
+        player.z = buffered.z;
+        player.y = world.height(buffered);
+      }
+    }
+    const keeper =
+      lobby.buffers.get(-1)?.sample(lobby.time) ??
+      blend(previous.keeper, next.keeper, sum / step);
+    const pulling = lobby.state?.pulling ?? false;
     // Use the close-up camera without starting the old autonomous reset timer.
     sim.death =
       self.status === "grab"
         ? Math.max(0.01, lobby.time - self.until + (lobby.multi ? 2.25 : 3))
         : 0;
-    view = shot(
-      sim,
-      dynamic,
-      yaw,
-      pitch,
-      player,
-      blend(previous.keeper, next.keeper, sum / step),
-    );
+    view = shot(sim, dynamic, yaw, pitch, player, keeper, pulling);
     sim.death = 0;
     if (self.hidden) {
       const f = fit.list[+self.hidden];
@@ -395,10 +404,8 @@ function frame(now: number) {
       view.eye[1] = player.y + 0.39;
       view.fear = 0.86;
       if (self.status === "taken")
-        view.black = smooth(2, 0, self.until - lobby.time);
+        view.eye[1] += 0.024 * Math.sin(sim.enemy.stride * 2);
     }
-    if (self.status === "caged")
-      view.black = Math.max(0, 1 - (lobby.time - (self.immune - 5)) * 1.6);
     if (self.status === "dead") view.black = 1;
     if (lobby.state?.lostAt)
       view.black = Math.max(
@@ -434,6 +441,9 @@ function frame(now: number) {
             yaw: mine ? yaw : interpolated.yaw,
             level: interpolated.level ?? 0,
             speed: interpolated.speed,
+            crouch: interpolated.crouch ?? p.crouch,
+            lift: interpolated.lift ?? p.lift,
+            pitch: interpolated.pitch ?? p.pitch,
           }
         : p;
       if (
@@ -450,12 +460,19 @@ function frame(now: number) {
         person.light = light;
         person.pitch = pitch;
       }
+      const pulled = person.status === "taken" && pulling;
+      if (pulled) {
+        person.yaw = angle(person, keeper);
+        person.pitch = 0.18;
+      }
       const h = cast.animate(
         person,
         mine ? player.y : world.height(person),
         delta,
         lobby.time,
         mine && !free ? view : undefined,
+        false,
+        pulled,
       );
       if (mine && !free) foreground = dynamic.size;
       if (person.status === "free")

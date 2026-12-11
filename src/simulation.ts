@@ -180,25 +180,35 @@ export class Keeper {
       (!this.path.length && this.repath > 0)
     ) {
       this.speed = 0;
-      if (this.mode === "chase") return;
-      if (this.searches > 0) {
-        const a = this.seed() * Math.PI * 2,
-          r = 2 + this.seed() * 6;
-        this.searches--;
-        this.seek(
-          pos(
-            this.anchor.x + Math.sin(a) * r,
-            this.anchor.z + Math.cos(a) * r,
-            this.anchor.level,
-          ),
-          "search",
-        );
-        this.pause = 0.45 + this.seed() * 0.95;
+      if (dedicated) {
+        if (dist < 0.55 && world.clear(this, this.target, true)) {
+          this.path = [this.target];
+        } else {
+          this.repath = 0;
+          this.pause = 0.2;
+          return;
+        }
       } else {
-        this.seek(patrol[this.next++ % patrol.length], "patrol");
-        this.pause = 0.44;
+        if (this.mode === "chase") return;
+        if (this.searches > 0) {
+          const a = this.seed() * Math.PI * 2,
+            r = 2 + this.seed() * 6;
+          this.searches--;
+          this.seek(
+            pos(
+              this.anchor.x + Math.sin(a) * r,
+              this.anchor.z + Math.cos(a) * r,
+              this.anchor.level,
+            ),
+            "search",
+          );
+          this.pause = 0.45 + this.seed() * 0.95;
+        } else {
+          this.seek(patrol[this.next++ % patrol.length], "patrol");
+          this.pause = 0.44;
+        }
+        return;
       }
-      return;
     }
     // Shorten the grid route only where a body, not merely a ray, fits.
     if (this.path.length > 1 && this.scan === 5) {

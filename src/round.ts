@@ -133,6 +133,7 @@ export class Round {
   noise(at: Point, sound: string, radius: number, owner = -1) {
     const q = { x: at.x, z: at.z, level: at.level ?? 0 };
     this.effects.push({ at: q, sound, owner });
+    if (this.people.some((n) => n.status === "taken")) return;
     const s = this.sim,
       k = s.enemy,
       d = distance(k, q);
@@ -194,6 +195,8 @@ export class Round {
   }
   remove(p: Survivor) {
     p.online = false;
+    p.status = "left";
+    p.cell = "";
     for (const k of p.slots) if (k) this.scatter(p, k);
     p.slots.fill("");
     p.drag = -1;
@@ -275,6 +278,7 @@ export class Round {
     }
     if (typeof a.id !== "string" || !/^(?:i[d]?|p)?\d{1,6}$/.test(a.id)) return;
     const key = a.id;
+    if (this.people.some((n) => n.cell === key && n.status === "taken")) return;
     const option = choices(key, p, this.fit, this.drops, this.people);
     const verb =
       a.kind === "tap"
@@ -391,6 +395,11 @@ export class Round {
     );
   }
   release(p: Survivor, cost: number) {
+    if (p.status === "taken") {
+      if (this.phase === "lock") this.change(p.cell, true, 1, false, true);
+      this.sim.enemy.seek(p, "search");
+      this.marks = [];
+    }
     p.health = Math.max(0, p.health - cost);
     p.status = p.health ? "free" : "down";
     p.epoch++;
@@ -454,20 +463,29 @@ export class Round {
     this.noise(p, "catch", 0, p.id);
     this.sim.enemy.speed = 0;
   }
-  imprison(p: Survivor) {
-    const f = this.fit.list[+p.cell];
-    p.x = f.x;
-    p.z = f.z + 1.48;
-    p.level = f.level;
-    p.epoch++;
-    p.immune = this.time + 5;
-    p.status = "caged";
-    p.speed = 0;
-    this.change(p.cell, false);
-    this.noise(f, "metal", 0);
+  // Follow the Keeper's actual path around corners and down the stairs.
+  // The escort only ends by intervention or by closing a physical grille.
+  phase: "walk" | "unlock" | "enter" | "withdraw" | "lock" = "walk";
+  marks: Point[] = [];
+  gateAt = 0;
+  follow(p: Survivor) {
     const k = this.sim.enemy;
-    k.seek({ x: -25, z: 20, level: -1 }, "patrol");
-    k.pause = 1.5;
+    const end = this.marks.at(-1);
+    if (!end || distance(k, end) > 0.038)
+      this.marks.push({ x: k.x, z: k.z, level: k.level });
+    let remaining = 0;
+    for (let i = this.marks.length - 1; i > 0; i--)
+      remaining += distance(this.marks[i], this.marks[i - 1]);
+    if (remaining < 1.17 && distance(p, this.marks[0]) < 0.08) return;
+    const q = this.marks[0],
+      d = distance(p, q);
+    const u = Math.min(1, 0.064 / Math.max(0.001, d));
+    p.x += (q.x - p.x) * u;
+    p.z += (q.z - p.z) * u;
+    if (u === 1) {
+      p.level = q.level ?? 0;
+      if (this.marks.length > 1) this.marks.shift();
+    }
   }
   escort(p: Survivor) {
     const s = this.sim,
@@ -490,41 +508,83 @@ export class Round {
         k.pause = 2;
         return;
       }
-      const cell = this.fit.list.findIndex(
-        (f, i) =>
-          f.kind === "cage" && !this.people.some((n) => n.cell === String(i)),
+      const cells = this.fit.list.flatMap((f, i) =>
+        f.kind === "cage" && !this.people.some((n) => n.cell === String(i))
+          ? [i]
+          : [],
       );
-      if (cell < 0) {
+      if (!cells.length) {
         p.status = "down";
         p.health = 0;
         return;
       }
-      p.cell = String(cell);
+      // Use the nearest empty bay along the ward aisle.
+      cells.sort(
+        (a, b) => distance(k, this.fit.list[a]) - distance(k, this.fit.list[b]),
+      );
+      p.cell = String(cells[0]);
       p.status = "taken";
-      p.until = this.time + 14;
+      this.phase = "walk";
+      this.marks = [];
+      k.path = [];
+      k.repath = 0;
+      k.pause = 0;
     }
     const f = this.fit.list[+p.cell];
-    const destination = { x: f.x, z: f.z - 1, level: -1 };
-    // A short rescue window, then a blackout and a cut to the holding ward.
-    // Avoid keeping a captured player idle for an entire crossing of the island.
-    if (this.time > p.until) {
-      Object.assign(k, {
-        x: f.x + 7,
-        z: 20.9,
-        level: -1,
-        path: [],
-        repath: 0,
-        yaw: Math.PI / 2,
-      });
-      this.imprison(p);
-      return;
+    const outside = { x: f.x, z: f.z - 1.5, level: -1 };
+    const inside = { x: f.x, z: f.z + 2.5, level: -1 };
+    const walk = (to: Point) => {
+      if (k.level === -1 && distance(k, to) < 0.26) {
+        k.speed = 0;
+        return true;
+      }
+      if (
+        k.mode !== "inspect" ||
+        distance(k.target, to) > 0.1 ||
+        k.target.level !== to.level
+      ) {
+        k.seek(to, "inspect");
+        k.repath = 0;
+      }
+      if (!this.opensPath()) k.advance(s, 0, true);
+      return false;
+    };
+    switch (this.phase) {
+      case "walk":
+        if (walk(outside)) {
+          this.phase = "unlock";
+          this.gateAt = this.time + 0.72;
+          this.change(p.cell, true, 1, false, true);
+          this.noise(f, "metal", 0);
+        }
+        this.follow(p);
+        break;
+      case "unlock":
+        k.yaw += clamp(wrap(Math.PI - k.yaw), -0.09, 0.09);
+        if (this.time >= this.gateAt) this.phase = "enter";
+        break;
+      case "enter":
+        if (walk(inside)) this.phase = "withdraw";
+        this.follow(p);
+        break;
+      case "withdraw":
+        if (walk(outside)) {
+          this.phase = "lock";
+          this.gateAt = this.time + 0.61;
+          this.change(p.cell, false);
+          this.noise(f, "metal", 0);
+        }
+        break;
+      case "lock":
+        k.yaw += clamp(wrap(Math.PI - k.yaw), -0.1, 0.1);
+        if (this.time >= this.gateAt) {
+          p.status = "caged";
+          p.epoch++;
+          p.speed = 0;
+          k.seek({ x: f.x > 0 ? -18 : 18, z: 20.5, level: -1 }, "patrol");
+          this.witness = -1;
+        }
     }
-    if (k.mode !== "inspect" || distance(k.target, destination) > 0.5)
-      k.seek(destination, "inspect");
-    if (!this.opensPath()) k.advance(s, 0, true);
-    p.level = k.level;
-    p.x = k.x - Math.sin(k.yaw) * 0.52;
-    p.z = k.z + Math.cos(k.yaw) * 0.52;
   }
   tick() {
     const s = this.sim,
@@ -564,7 +624,7 @@ export class Round {
         if (!p.battery) p.light = false;
       }
     }
-    const captive = online.find(
+    const captive = this.people.find(
       (p) => p.status === "grab" || p.status === "taken",
     );
     if (online.every((p) => ["caged", "dead", "down"].includes(p.status))) {
@@ -628,6 +688,10 @@ export class Round {
     const s = this.sim,
       k = s.enemy;
     return {
+      pulling:
+        this.people.some((q) => q.status === "taken") &&
+        this.phase !== "withdraw" &&
+        this.phase !== "lock",
       lostAt: this.lostAt,
       changes: this.fit.changes,
       moved: this.moved,

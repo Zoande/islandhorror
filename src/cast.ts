@@ -55,6 +55,7 @@ export class Cast {
     now: number,
     first?: Camera,
     idle = false,
+    pulled = false,
   ) {
     const i = p.character,
       b = i * 14;
@@ -85,7 +86,7 @@ export class Cast {
       p.x,
       y + p.lift + (down ? 0.21 : 0.91 - 0.38 * duck + 0.032 * Math.abs(swing)),
       p.z,
-      down ? -1.57 : 0,
+      down ? 1.57 : 0,
       -turn,
     );
     bone(1, root);
@@ -124,14 +125,23 @@ export class Cast {
           s * 0.093,
           0,
           0,
-          bend + 0.22 * jump + knee * 0.47 + s * swing * (0.46 + 0.28 * run),
+          (pulled && a === 1 ? 0.69 : 0) +
+            bend +
+            0.22 * jump +
+            knee * 0.47 +
+            s * swing * (0.46 + 0.28 * run),
           0,
           s * 0.035,
         ),
       );
       bone(4 + a, joint(hip, 0, -0.42, 0, -bend * 1.88 - knee - jump * 0.59));
       const hold = a ? !!p.slots[p.selected] : p.light;
-      const action = p.status === "grab" ? 0.9 : reach;
+      const action =
+        p.status === "grab"
+          ? 0.75 + 0.14 * sin(t * 16)
+          : p.drag >= 0
+            ? 0.6
+            : reach;
       const shoulder = bone(
         8 + a,
         joint(
@@ -140,7 +150,7 @@ export class Cast {
           0.427,
           0,
           hold
-            ? 0.52 + p.pitch * 0.65
+            ? 0.52 + p.pitch * 0.65 + action * 0.49
             : action * 1.21 - s * swing * 0.74 + 0.05 * breath,
           0,
           s * (0.126 + 0.07 * stride),
@@ -161,11 +171,12 @@ export class Cast {
           -first.yaw,
         );
         const raised = hold || action > 0 || jump > 0;
+        const lift = hold ? 1 : Math.max(action, jump);
         elbow = joint(
           camera,
-          s * (0.264 + 0.015 * swing),
+          s * (0.264 + 0.015 * swing - action * 0.072),
           raised
-            ? -0.294 + 0.017 * breath + action * 0.108
+            ? -0.49 + 0.196 * lift + 0.017 * breath + action * 0.108
             : -0.56 - 0.052 * s * swing,
           -0.12 - 0.06 * action,
           1.81 + 0.121 * s * swing + 0.07 * breath + action * 0.127,
@@ -181,6 +192,7 @@ export class Cast {
     }
     const offset = i * 13;
     if (first) {
+      if (pulled) this.ranges.push([offset + 1, offset + 5, true]);
       if (!down && !p.hidden)
         this.ranges.push(
           [offset, offset + 5, false],

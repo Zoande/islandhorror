@@ -25,6 +25,7 @@ export function keeper(
   time: number,
   shock: number,
   base = ground(x, z),
+  carrying = false,
 ) {
   const stride = sin(phase) * clamp(speed / 2),
     run = clamp((speed - 1.6) / 2.8);
@@ -39,7 +40,8 @@ export function keeper(
     ];
   }
   for (const s of [-1, 1]) {
-    const swing = stride * s;
+    const pulling = carrying && s === 1;
+    const swing = pulling ? 0 : stride * s;
     const hip = at(0.119 * s, 1.03 + bob, 0);
     const knee = at(0.137 * s, 0.55 + 0.094 * swing, 0.11 + 0.23 * swing);
     const ankle = at(
@@ -60,13 +62,13 @@ export function keeper(
     const shoulder = at(0.274 * s, 1.71 + bob, lean);
     const elbow = at(
       0.383 * s,
-      1.32 + bob + 0.32 * shock,
-      lean - 0.116 - swing * 0.27,
+      pulling ? 1.27 + bob : 1.32 + bob + 0.32 * shock,
+      pulling ? -0.31 : lean - 0.116 - swing * 0.27,
     );
     const wrist = at(
-      0.36 * s,
-      1.01 + bob + 0.2 * run + 0.64 * shock,
-      lean + 0.08 - 0.39 * swing + 0.31 * shock,
+      pulling ? 0.171 : 0.36 * s,
+      pulling ? 0.806 + bob : 1.01 + bob + 0.2 * run + 0.64 * shock,
+      pulling ? -0.47 : lean + 0.08 - 0.39 * swing + 0.31 * shock,
     );
     mesh.blob(shoulder, [0.15, 0.16, 0.154], oil);
     mesh.rod(shoulder, elbow, 0.143, 0.106, oil);
@@ -174,6 +176,7 @@ export function shot(
   pitch: number,
   p: Pose,
   k: Pose,
+  carrying = false,
 ): Camera {
   const { time, death } = sim;
   const shock = death ? 1 : 0;
@@ -200,6 +203,7 @@ export function shot(
     time,
     shock,
     k.y,
+    carrying,
   );
   for (const t of sim.trail) {
     const h = sim.world.height(t);

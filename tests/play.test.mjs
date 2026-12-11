@@ -125,9 +125,10 @@ test("a teammate can intervene, unlock the cell, drag and resuscitate", () => {
   r.act(1, { kind: "hold", id: "p0" });
   assert.equal(a.status, "free");
   r.capture(a);
-  ticks(r, 1030);
+  for (let i = 0; i < 11000 && a.status !== "caged"; i++) r.tick();
   assert.equal(a.status, "caged");
   const id = a.cell;
+  ticks(r, 220);
   near(b, r.fit.list[id], -1);
   b.slots[0] = "ward";
   ticks(r, 40);
@@ -191,4 +192,55 @@ test("space spends stamina, traverses an open sill and cannot jump a solid wall"
   assert.ok(!s.vault);
   for (let i = 0; i < 48; i++) s.tick({ ...stationary, forward: 1 }, true);
   assert.ok(s.player.z > 0);
+});
+test("continuous escort from the dock, detached tower, upper house and sea tunnel", () => {
+  for (const [x, z, level] of [
+    [9, 164, 0],
+    [-98, -119, 3],
+    [0, -24, 3],
+    [-138, 32, -1],
+  ]) {
+    const r = game(),
+      k = r.sim.enemy,
+      p = r.people[0],
+      w = r.sim.world;
+    Object.assign(k, { x, z, level });
+    Object.assign(p, { x, z, level });
+    r.capture(p);
+    const sequence = new Set();
+    for (let i = 0; i < 14000 && p.status !== "caged"; i++) {
+      const sx = p.x,
+        sz = p.z,
+        sy = w.height(p);
+      r.tick();
+      sequence.add(r.phase);
+      assert.ok(Math.hypot(p.x - sx, p.z - sz) < 0.08, "drag displacement");
+      assert.ok(Math.abs(w.height(p) - sy) < 0.62, "floor transition");
+      if (r.phase === "enter") assert.ok(r.fit.changes[p.cell].open);
+    }
+    assert.deepEqual(
+      [...sequence],
+      ["walk", "unlock", "enter", "withdraw", "lock"],
+    );
+    assert.equal(p.status, "caged");
+    const f = r.fit.list[p.cell];
+    assert.equal(p.level, -1);
+    assert.ok(p.z > f.z + 0.5 && k.z < f.z - 0.5);
+    assert.equal(r.fit.changes[p.cell].open, false);
+    assert.ok(!w.free(f.x, f.z, 0.28, -1));
+  }
+});
+test("a teammate can pull someone free well into the journey", () => {
+  const r = game(),
+    [a, b] = r.people,
+    k = r.sim.enemy;
+  Object.assign(k, berth(0));
+  r.capture(a);
+  ticks(r, 1800);
+  assert.equal(a.status, "taken");
+  near(b, a, 0.2);
+  r.act(1, { kind: "hold", id: "p0" });
+  assert.equal(a.status, "free");
+  assert.equal(a.cell, "");
+  assert.ok(a.z > 50);
 });
