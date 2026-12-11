@@ -4,6 +4,8 @@ A first-person island horror game for one to six players. Arrive on a rain-soake
 
 ![Six survivors on the jetty below the palms](docs/crew.webp)
 
+[Phase 3 proposal and room survey](docs/phase3/README.md) · [Browse 281 current views by room](docs/phase3/rooms.md)
+
 ## Play
 
 Use Node.js 24 and a desktop browser with WebGPU enabled. Serve over localhost or HTTPS.

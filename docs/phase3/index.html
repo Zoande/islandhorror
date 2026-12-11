@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Saltwake · The Night Assembly</title>
+  <link rel="icon" href="data:," />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    :root {
+      color-scheme: dark;
+      --gold: #e4bd8c;
+      --light: #b0d8c9;
+      --muted: #a2b3b0;
+      --line: #344346;
+      --page: #0d1518;
+      --pad: clamp(18px, 5vw, 110px);
+    }
+    body {
+      margin: 0;
+      background: var(--page);
+      color: #e9e9df;
+      font:
+        16px/1.53 system-ui,
+        sans-serif;
+    }
+    header {
+      background:
+        linear-gradient(90deg, #091214 1%, #091214c9 33%, #09121411 85%),
+        linear-gradient(0deg, var(--page), transparent 40%),
+        url(shots/house.webp) center 48% / cover;
+      padding: 52px var(--pad) 43px;
+    }
+    h1,
+    h2,
+    h3 {
+      font:
+        normal clamp(40px, 6.1vw, 96px)/1.07 Georgia,
+        serif;
+      letter-spacing: -0.04em;
+      margin: 19px 0;
+    }
+    h2 {
+      font-size: clamp(32px, 3.8vw, 60px);
+      margin-top: 42px;
+    }
+    h3 {
+      font-size: 28px;
+      letter-spacing: -0.02em;
+      margin: 0 0 16px;
+    }
+    p {
+      margin: 0 0 16px;
+    }
+    header p {
+      max-width: 510px;
+      color: #d4dfda;
+      font-size: 17px;
+    }
+    small,
+    .tag {
+      font:
+        600 11px/1.5 ui-monospace,
+        monospace;
+      text-transform: uppercase;
+      letter-spacing: 0.13em;
+      color: var(--gold);
+    }
+    a {
+      color: var(--light);
+      text-underline-offset: 5px;
+    }
+    header a {
+      display: inline-block;
+      margin: 7px 26px 0 0;
+    }
+    nav {
+      display: flex;
+      gap: 12px;
+      padding: 12px var(--pad);
+      background: #0d1518f7;
+      position: sticky;
+      z-index: 2;
+      top: 0;
+      align-items: center;
+      border-block: 1px solid var(--line);
+    }
+    input,
+    select,
+    button {
+      font: inherit;
+      color: inherit;
+      background: #182528;
+      border: 1px solid #435456;
+      padding: 8px 13px;
+      border-radius: 4px;
+      max-width: 100%;
+    }
+    button,
+    select {
+      cursor: pointer;
+    }
+    button:hover,
+    select:hover {
+      border-color: var(--gold);
+    }
+    input {
+      min-width: 0;
+      width: 25vw;
+    }
+    #count {
+      margin-left: auto;
+      color: var(--muted);
+    }
+    main {
+      padding: 0 var(--pad) 80px;
+    }
+    section > div,
+    .plans {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(345px, 100%), 1fr));
+      gap: 36px 26px;
+    }
+    article {
+      min-width: 0;
+      max-width: 680px;
+    }
+    article p {
+      font-size: 15px;
+      color: #d4ddda;
+    }
+    article p:first-of-type {
+      color: var(--muted);
+    }
+    article p:last-of-type {
+      color: var(--light);
+    }
+    b {
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      margin-right: 6px;
+      color: #f1ddbd;
+      text-transform: uppercase;
+    }
+    img {
+      width: 100%;
+      display: block;
+    }
+    .cover,
+    .mini button,
+    .plans button {
+      display: block;
+      width: 100%;
+      padding: 0;
+      border: 0;
+      background: none;
+      position: relative;
+      text-align: left;
+      overflow: hidden;
+    }
+    .cover img,
+    .mini img {
+      aspect-ratio: 16/9;
+      object-fit: cover;
+    }
+    .cover:hover img,
+    .mini button:hover img {
+      filter: brightness(1.28);
+    }
+    .cover span {
+      position: absolute;
+      bottom: 10px;
+      right: 10px;
+      padding: 3px 8px;
+      background: #081114dc;
+      border: 1px solid #ffffff36;
+      font-size: 12px;
+    }
+    .mini {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      margin: 6px 0 15px;
+    }
+    .mini button {
+      width: calc(16.666% - 5px);
+    }
+    article small {
+      display: block;
+      margin: 16px 0 6px;
+    }
+    aside {
+      padding: 0 var(--pad) 36px;
+    }
+    aside p {
+      color: var(--muted);
+    }
+    .plans button {
+      color: var(--gold);
+    }
+    .plans img {
+      margin-bottom: 8px;
+      border: 1px solid var(--line);
+    }
+    dialog {
+      background: #091012;
+      color: inherit;
+      border: 1px solid var(--line);
+      padding: 16px;
+      width: min(1140px, 96vw);
+      max-height: 96dvh;
+    }
+    dialog::backdrop {
+      background: #020607ec;
+    }
+    dialog img {
+      max-height: 62dvh;
+      object-fit: contain;
+    }
+    #caption {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin: 12px auto;
+    }
+    #caption strong {
+      margin-right: auto;
+    }
+    #details {
+      max-width: 880px;
+      margin: auto;
+    }
+    #details p {
+      margin-bottom: 8px;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    :focus-visible {
+      outline: 2px solid var(--gold);
+      outline-offset: 3px;
+    }
+    @media (max-width: 750px) {
+      nav {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+        font-size: 14px;
+      }
+      nav > * {
+        width: 100%;
+        min-width: 0;
+      }
+      #count {
+        text-align: right;
+      }
+      header {
+        padding-top: 30px;
+        background-position: 60% center;
+      }
+      header p {
+        font-size: 15px;
+      }
+      #caption {
+        flex-wrap: wrap;
+      }
+      #caption strong {
+        width: 100%;
+      }
+      dialog {
+        font-size: 14px;
+      }
+      section > div {
+        grid-template-columns: 1fr;
+      }
+      #reset {
+        padding: 3px;
+      }
+    }
+  </style>
+  <header>
+    <small>Saltwake &nbsp; / &nbsp; Phase 3 · Part I</small>
+    <h1>The Night Assembly</h1>
+    <p>
+      281 views of the island before the overhaul. Follow the evening from the
+      jetty to supper, then downstairs to the cells. Each entry pairs the
+      current room with a proposed change and a reason to visit.
+    </p>
+    <a href="https://github.com/Zoande/islandhorror/tree/main/docs/phase3"
+      >Read the full proposal ↗</a
+    ><a href="#studies">Three floor studies ↓</a>
+  </header>
+  <aside id="studies">
+    <div class="plans">
+      <button data-plan="clinic">
+        <img src="clinic.svg" alt="Clinic layout" />01 &nbsp; Clinic arrival
+      </button>
+      <button data-plan="dressing">
+        <img src="dressing.svg" alt="Dressing room layout" />02 &nbsp; West
+        dressing
+      </button>
+      <button data-plan="kitchen">
+        <img src="kitchen.svg" alt="Kitchen layout" />03 &nbsp; Manor kitchen
+      </button>
+    </div>
+  </aside>
+  <nav>
+    <select id="area" aria-label="Area">
+      <option value="">All nine areas</option></select
+    ><input
+      id="query"
+      type="search"
+      aria-label="Search spaces"
+      placeholder="Find a room, object or role"
+    /><button id="reset">Clear filters</button
+    ><span id="count" aria-live="polite"></span>
+  </nav>
+  <main id="entries">Loading the survey…</main>
+  <dialog id="view" aria-label="Detail view">
+    <img id="large" alt="" />
+    <div id="caption">
+      <strong></strong><button id="prev" aria-label="Previous view">←</button
+      ><button id="next" aria-label="Next view">→</button
+      ><button id="close">Close</button>
+    </div>
+    <div id="details"></div>
+  </dialog>
+  <script type="module">
+    const el = (id) => document.getElementById(id);
+    const main = el("entries"),
+      q = el("query"),
+      area = el("area"),
+      dialog = el("view");
+    let all = [],
+      visible = [],
+      current,
+      plans = [],
+      filtered = [];
+    function show(item) {
+      const { file, title, description } = item;
+      current = item;
+      el("large").src = file;
+      el("large").alt = title;
+      const set = plans.includes(item) ? plans : visible;
+      el("caption").firstElementChild.textContent =
+        title + "  ·  " + (set.indexOf(item) + 1) + " / " + set.length;
+      el("details").innerHTML = description;
+      if (!dialog.open) dialog.showModal();
+      dialog.scrollTop = 0;
+    }
+    function move(delta) {
+      const set = plans.includes(current) ? plans : visible;
+      show(set[(set.indexOf(current) + delta + set.length) % set.length]);
+    }
+    el("close").onclick = () => dialog.close();
+    el("prev").onclick = () => move(-1);
+    el("next").onclick = () => move(1);
+    dialog.addEventListener("keydown", (e) => {
+      if (["ArrowRight", "ArrowLeft"].includes(e.key)) {
+        e.preventDefault();
+        move(e.key === "ArrowRight" ? 1 : -1);
+      }
+    });
+    dialog.onclick = (e) => {
+      if (e.target === dialog) dialog.close();
+    };
+    const prompts = [
+      "One obvious path from the rain to a bed. The orderly has a counter, waiting visitors have seats and a rescuer can take a friend through the middle.",
+      "Put wardrobes on solid side walls. Keep both crossings open and let the dresser see the fitting riser from the bench.",
+      "Move the entrance out from behind the stove. A service run comes down the left. Someone preparing a course can reach the sink without crossing the delivery route.",
+    ];
+    for (const button of document.querySelectorAll("[data-plan]")) {
+      const plan = {
+        file: button.dataset.plan + ".svg",
+        title: button.textContent,
+        description: prompts[plans.length],
+      };
+      plans.push(plan);
+      button.onclick = () => show(plan);
+    }
+    function update() {
+      const term = q.value.trim().toLowerCase();
+      filtered = all.filter(
+        (r) => (!area.value || area.value === r.zone) && r.text.includes(term),
+      );
+      for (const r of all) r.card.hidden = !filtered.includes(r);
+      for (const s of main.querySelectorAll("section"))
+        s.hidden = !s.querySelector("article:not([hidden])");
+      visible = filtered.flatMap((r) => r.pics);
+      el("count").textContent =
+        filtered.length + " entries · " + visible.length + " views";
+    }
+    function escapeHTML(s) {
+      return s
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;");
+    }
+    async function init() {
+      const response = await fetch("rooms.md");
+      if (!response.ok) throw Error("Missing rooms.md");
+      const sections = (await response.text()).split("\n## ").slice(1);
+      main.replaceChildren();
+      for (const s of sections) {
+        const [zone, ...lines] = s.split("\n");
+        area.add(new Option(zone, zone));
+        const sect = document.createElement("section");
+        sect.innerHTML = "<h2>" + escapeHTML(zone) + "</h2><div></div>";
+        main.append(sect);
+        for (const line of lines.filter((l) => l.startsWith("| **"))) {
+          const [head, now, plan, life] = line
+            .split(" | ")
+            .map((x) => x.trim());
+          const title = head.split("**")[1];
+          const description = ["Current", "Proposal", "In play"]
+            .map(
+              (l, i) =>
+                "<p><b>" +
+                l +
+                "</b> " +
+                escapeHTML([now, plan, life.replace(/ \|$/, "")][i]) +
+                "</p>",
+            )
+            .join("");
+          const pics = Array.from(head.matchAll(/shots\/\w+\.webp/g), (m) => ({
+            file: m[0],
+            title,
+            description,
+          }));
+          const card = document.createElement("article");
+          card.id = pics[0].file.slice(6, -5);
+          card.style.scrollMarginTop = "110px";
+          const makeButton = (pic, i) =>
+            '<button data-index="' +
+            i +
+            '"><img loading="lazy" src="' +
+            pic.file +
+            '" alt="' +
+            escapeHTML(title) +
+            " view " +
+            (i + 1) +
+            '">' +
+            (i === 0
+              ? "<span>＋ " +
+                pics.length +
+                (pics.length > 1 ? " views" : " view") +
+                "</span>"
+              : "") +
+            "</button>";
+          card.innerHTML =
+            makeButton(pics[0], 0).replace("<button", '<button class="cover"') +
+            '<div class="mini">' +
+            pics
+              .slice(1)
+              .map((p, i) => makeButton(p, i + 1))
+              .join("") +
+            "</div><small>" +
+            String(all.length + 1).padStart(3, "0") +
+            " &nbsp; / &nbsp; " +
+            escapeHTML(zone) +
+            "</small><h3>" +
+            escapeHTML(title) +
+            "</h3>" +
+            description;
+          for (const button of card.querySelectorAll("button"))
+            button.onclick = () => show(pics[Number(button.dataset.index)]);
+          sect.lastElementChild.append(card);
+          all.push({
+            zone,
+            card,
+            pics,
+            text: (zone + " " + line).toLowerCase(),
+          });
+        }
+      }
+      update();
+      if (location.hash) el(location.hash.slice(1))?.scrollIntoView();
+    }
+    function refine() {
+      update();
+      document.querySelector("nav").scrollIntoView();
+    }
+    area.onchange = refine;
+    q.oninput = refine;
+    el("reset").onclick = () => {
+      area.value = "";
+      q.value = "";
+      refine();
+    };
+    init().catch(
+      () =>
+        (main.textContent =
+          "Serve the repository with npm run dev and visit /docs/phase3/ to load the room notes."),
+    );
+  </script>
+</html>
