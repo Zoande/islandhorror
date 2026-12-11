@@ -1,3 +1,4 @@
+import { blend } from "./motion.ts";
 import { landscape } from "./mesh.ts";
 import { Mesh } from "./geometry.ts";
 import { createRenderer } from "./render.ts";
@@ -10,7 +11,7 @@ import { Sound } from "./sound.ts";
 const canvas = document.querySelector("canvas")!;
 const [estate, asset] = await loadEstate();
 const mesh = landscape(estate, asset);
-const sim = new Session(new World(estate.blocks));
+const sim = new Session(new World(estate));
 const renderer = await createRenderer(canvas, mesh, estate.lights);
 const dynamic = new Mesh();
 let yaw = -0.058,
@@ -46,6 +47,7 @@ document.addEventListener("visibilitychange", () => {
   } else void audio?.ctx.resume();
 });
 const axis = (a: string, b: string) => +keys.has(a) - +keys.has(b);
+let previous = sim.snapshot(yaw);
 let prev = performance.now(),
   sum = 0,
   queued = 0;
@@ -61,6 +63,7 @@ function frame(now: number) {
       -1.47,
       1.47,
     );
+    previous = sim.snapshot(yaw);
     sim.tick({
       forward: axis("KeyW", "KeyS"),
       right: axis("KeyD", "KeyA"),
@@ -79,7 +82,18 @@ function frame(now: number) {
     sum -= step;
   }
   if (queued >= 2) return;
-  renderer.draw(shot(sim, dynamic, yaw, pitch), dynamic);
+  const nowPose = sim.snapshot(yaw);
+  renderer.draw(
+    shot(
+      sim,
+      dynamic,
+      yaw,
+      pitch,
+      blend(previous.player, nowPose.player, sum / step),
+      blend(previous.keeper, nowPose.keeper, sum / step),
+    ),
+    dynamic,
+  );
   queued++;
   void renderer.gpu.queue.onSubmittedWorkDone().then(() => queued--);
 }

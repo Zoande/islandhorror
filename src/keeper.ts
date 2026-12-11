@@ -1,3 +1,4 @@
+import type { Pose } from "./motion.ts";
 import { Mesh, color, type V } from "./geometry.ts";
 import { clamp, ground, distance, smooth } from "./world.ts";
 import { Session, angle } from "./simulation.ts";
@@ -23,10 +24,11 @@ export function keeper(
   speed: number,
   time: number,
   shock: number,
+  base = ground(x, z),
 ) {
   const stride = sin(phase) * clamp(speed / 2),
     run = clamp((speed - 1.6) / 2.8);
-  const y = ground(x, z),
+  const y = base,
     bob = 0.046 * Math.abs(stride) + 0.013 * sin(time * 2.7);
   const lean = 0.08 * run + shock * 0.08;
   function at(a: number, h: number, b: number): V {
@@ -170,10 +172,13 @@ export function shot(
   mesh: Mesh,
   yaw: number,
   pitch: number,
+  p: Pose,
+  k: Pose,
 ): Camera {
-  const { player: p, enemy: k, time, death } = sim;
+  const { time, death } = sim;
   const shock = death ? 1 : 0;
-  const fear = clamp(1 - distance(k, p) / 16) * (k.mode === "chase" ? 1 : 0.45);
+  const fear =
+    clamp(1 - distance(k, p) / 16) * (sim.enemy.mode === "chase" ? 1 : 0.45);
   const walking = clamp(sim.speed / 4);
   const bob = sin(sim.stride * 2) * walking * 0.036 + 0.007 * sin(time * 2.55);
   const rush = smooth(0, 0.26, death);
@@ -181,32 +186,30 @@ export function shot(
   const shiver = sin(time * 67) * 0.014 * shock;
   const dist = 0.91 - rush * 0.21;
   const eye: V = death
-    ? [
-        k.x - dist * sin(facing),
-        ground(k.x, k.z) + 2.02 + shiver,
-        k.z + dist * cos(facing),
-      ]
-    : [p.x, ground(p.x, p.z) + 1.64 + bob - (sim.quiet ? 0.26 : 0), p.z];
+    ? [k.x - dist * sin(facing), k.y + 2.02 + shiver, k.z + dist * cos(facing)]
+    : [p.x, p.y + 1.64 + bob - (sim.quiet ? 0.26 : 0), p.z];
   mesh.size = 0;
   keeper(
     mesh,
     k.x,
     k.z,
     death ? facing + Math.PI : k.yaw,
-    k.stride,
+    sim.enemy.stride,
     k.speed,
     time,
     shock,
+    k.y,
   );
   for (const t of sim.trail) {
-    const h = ground(t.x, t.z);
+    const h = sim.world.height(t);
     const a = t.yaw + 0.1 * t.side;
     const point = (u: number, v: number): V => {
       const x = t.x + u * cos(a) + v * sin(a),
         z = t.z + u * sin(a) - v * cos(a);
       return [
         x,
-        Math.max(h - 0.1, ground(x, z)) + (h === 5.54 ? 0.043 : 0.023),
+        Math.max(h - 0.1, sim.world.height({ x, z, level: t.level })) +
+          (h === 5.54 ? 0.043 : 0.023),
         z,
       ];
     };

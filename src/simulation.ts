@@ -1,3 +1,4 @@
+import { pose } from "./motion.ts";
 import {
   World,
   clamp,
@@ -28,8 +29,8 @@ export type Cue =
   | "alert"
   | "gasp"
   | "switch";
-const pos = (x: number, z: number) => ({ x, z });
-const copy = (p: Point) => pos(p.x, p.z);
+const pos = (x: number, z: number, level = 0) => ({ x, z, level });
+const copy = (p: Point) => pos(p.x, p.z, p.level);
 export const angle = (a: Point, b: Point) => Math.atan2(b.x - a.x, a.z - b.z);
 export const wrap = (v: number) => Math.atan2(Math.sin(v), Math.cos(v));
 const patrol = [
@@ -55,6 +56,7 @@ const patrol = [
 ];
 type Mode = "patrol" | "chase" | "inspect" | "search";
 export class Keeper {
+  level = 0;
   x = -11;
   z = -1;
   yaw = Math.PI / 2;
@@ -72,7 +74,11 @@ export class Keeper {
   anchor = pos(0, -1);
   seed = rng(391);
   seek(goal: Point, mode: Mode) {
-    if (distance(this.target, goal) > 0.9 || mode !== this.mode)
+    if (
+      this.target.level !== goal.level ||
+      distance(this.target, goal) > 0.9 ||
+      mode !== this.mode
+    )
       this.repath = 0;
     this.target = copy(goal);
     this.mode = mode;
@@ -110,6 +116,7 @@ export class Keeper {
         pos(
           p.x + (this.seed() - 0.5) * spread,
           p.z + (this.seed() - 0.5) * spread,
+          p.level,
         ),
         "inspect",
       );
@@ -153,7 +160,10 @@ export class Keeper {
     }
     while (this.path.length && distance(this, this.path[0]) < 0.115)
       this.path.shift();
-    if (dist < 0.46 || (!this.path.length && this.repath > 0)) {
+    if (
+      (dist < 0.46 && this.level === (this.target.level ?? 0)) ||
+      (!this.path.length && this.repath > 0)
+    ) {
       this.speed = 0;
       if (this.mode === "chase") return;
       if (this.searches > 0) {
@@ -161,7 +171,11 @@ export class Keeper {
           r = 2 + this.seed() * 6;
         this.searches--;
         this.seek(
-          pos(this.anchor.x + Math.sin(a) * r, this.anchor.z + Math.cos(a) * r),
+          pos(
+            this.anchor.x + Math.sin(a) * r,
+            this.anchor.z + Math.cos(a) * r,
+            this.anchor.level,
+          ),
           "search",
         );
         this.pause = 0.45 + this.seed() * 0.95;
@@ -228,6 +242,26 @@ export class Session {
   constructor(world: World) {
     this.world = world;
   }
+  snapshot(yaw: number) {
+    return {
+      player: pose(
+        this.world,
+        this.player,
+        yaw,
+        this.speed,
+        this.time,
+        this.cycle,
+      ),
+      keeper: pose(
+        this.world,
+        this.enemy,
+        this.enemy.yaw,
+        this.enemy.speed,
+        this.time,
+        this.cycle,
+      ),
+    };
+  }
   tick(cmd: Command) {
     this.time += step;
     this.cues.length = 0;
@@ -283,6 +317,7 @@ export class Session {
         this.trail.push({
           x: p.x + 0.12 * side * Math.cos(yaw),
           z: p.z + 0.12 * side * Math.sin(yaw),
+          level: p.level,
           time: this.time,
           side,
           yaw,
