@@ -275,7 +275,7 @@ export class Session {
       ),
     };
   }
-  tick(cmd: Command) {
+  tick(cmd: Command, controller = false) {
     this.time += step;
     this.cues.length = 0;
     this.fade = Math.max(0, this.fade - step * 0.91);
@@ -353,6 +353,7 @@ export class Session {
     }
     while (this.trail.length && this.trail[0].time < this.time - 12)
       this.trail.shift();
+    if (controller) return;
     this.enemy.advance(this, sound);
     if (
       distance(p, this.enemy) < 1.07 &&

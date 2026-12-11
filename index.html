@@ -5,22 +5,38 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Saltwake</title>
     <link rel="icon" href="data:," />
-    <style>
-      body {
-        margin: 0;
-        background: #03070a;
-        overflow: hidden;
-      }
-      canvas {
-        display: block;
-        width: 100vw;
-        height: 100dvh;
-        cursor: none;
-      }
-    </style>
+    <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <canvas></canvas>
+    <canvas id="island"></canvas>
+    <section id="lobby">
+      <div class="panel">
+        <div class="crest" aria-hidden="true">
+          <svg
+            viewBox="0 0 124 78"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.45"
+          >
+            <path
+              d="M62 2v8m-11 9 11-10 11 10zm3 0v11m16-11v11M50 30h24m-19 1-4 30m18-30 4 30M50 58h24M54 43l15-9m-17 19 18-11M61 58v-7h3v7"
+            />
+            <path
+              fill="currentColor"
+              stroke="none"
+              d="M60 22h4v6h-4zM49 24 6 16l43 5zm26 0 43-8-43 5z"
+            />
+            <path
+              d="M16 62h23l7-3 9 4 8-2 10 2 9-4 6 3h20M30 68h16m5 0h19m4 0h18m-50 5h14m4 0h20M41 14l-7-6m48 6 7-6"
+            />
+          </svg>
+        </div>
+        <h1>Saltwake</h1>
+        <div id="actions"></div>
+        <output id="message" aria-live="polite"></output>
+      </div>
+    </section>
+    <div id="hud" hidden></div>
     <script src="/src/main.ts" type="module"></script>
   </body>
 </html>

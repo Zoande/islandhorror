@@ -33,9 +33,14 @@ try {
   });
   await page.goto("http://127.0.0.1:4173");
   await page.waitForFunction(() => window.frame?.[2] > 164);
-  assert.equal(await page.locator("body > :not(script)").count(), 1);
+  assert.ok(await page.evaluate(() => window.frame[1] > 3.5));
+  await page.click("#host");
+  await page.click("#create");
+  await page.click("#start");
+  await page.waitForFunction(() => window.frame[1] < 3);
+  await page.waitForTimeout(600);
   assert.equal(await page.locator("canvas").count(), 1);
-  await page.mouse.click(360, 200);
+
   await page.waitForFunction(
     () => document.pointerLockElement === document.querySelector("canvas"),
   );
