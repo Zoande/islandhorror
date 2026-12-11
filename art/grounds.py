@@ -157,3 +157,186 @@ for x in (-26,27):
     lamp(x+1.33,7.54,-3,.88,7)
     bench(x+1.37,5,-8.5)
 finish('15 • Fountain and arbours')
+
+# East service lane. Rusted corrugated lean-to, an open yard and detached tank.
+def drum(x,z,c=rust):
+    pillar(c,x,5,z,.34,1.03,n=14)
+    for h in (0,.29,.69,.97):pillar(metal,x,5+h,z,.358,.048,n=14)
+    pillar(metal,x+.16,6.03,z,.052,.044)
+    blocks.append([x,z,.63,.63,0])
+
+box('938b7c01',34,4.92,2.4,10.6,.126,4.44)
+for j in range(34):
+    x=28.74+j*.308
+    c=random.choice([rust,'7c584304','54473b04','73453104'])
+    for k in (0,1):
+        a,b=x+k*.154,x+(k+1)*.154
+        h,H=8.65+.062*k,8.65+.062*(1-k)
+        face(c,(a,h,.38),(b,H,.38),(b,H-.59,4.42),(a,h-.59,4.42))
+box(metal,34,7.89,4.19,10.58,.21,.18)
+for x in (29.2,32.2,35.8,38.8):
+    box(metal,x,5,4.17,.145,2.98,.145,1)
+    rod(metal,(x,7.23,4.18),(x,8.27,2.94),.063)
+    rod(metal,(x,8.54,.46),(x,8,4.24),.072)
+    box(rust,x,5,4.17,.227,.54,.227)
+    for h in (5.16,5.37):box('e5ab4d04',x,h,4.17,.232,.078,.232)
+# Generator with inset radiator fins, warning stripes, leads and exhaust
+box(black,30.73,5.05,2.92,2.29,.19,1.28,1)
+box('b7832a04',30.73,5.24,2.92,2.14,1.29,1.18)
+box(metal,30.73,6.53,2.92,2.19,.084,1.26)
+box(black,30.47,5.41,3.52,1.34,.92,.07)
+for i in range(13):box('827c6b04',30.47,5.46+i*.065,3.57,1.25,.029,.054)
+box(metal,31.48,5.72,3.52,.42,.58,.06)
+for i in range(4):box(glow if i==0 else lime,31.36+i*.077,6.18,3.56,.039,.037,.036)
+pillar(metal,30,6.53,2.69,.105,3.38)
+pillar(rust,30,8.52,2.69,.15,.37)
+rod(metal,(30,9.91,2.69),(29.7,10.17,2.69),.109)
+for j in range(3):
+    x=30.62+j*.27
+    pillar(copper,x,6.56,2.6,.041,.5)
+    rod(copper,(x,7.05,2.6),(x,7.05,.58),.041)
+    pillar(copper,x,7.04,.74,.042,1.51)
+for i in range(22):
+    def lead(t):
+        return 31.54+4.8*t,5.063+.69*max(0,1-t*6)**2,3.64+.44*sin(t*12)+.19*sin(t*31)
+    rod(black,lead(i/22),lead((i+1)/22),.025,n=5)
+box(metal,37,5.05,1.28,1.49,2.34,.58,1)
+for x in (36.65,37.35):
+    box('44635904',x,5.21,1.61,.66,2,.079)
+    box(white,x,6.49,1.66,.35,.17,.036)
+    for i in range(5):box(metal,x,6.81+i*.061,1.67,.54,.031,.044)
+    for i in range(3):box(metal,x-.13+i*.13,6.53,1.68,.041,.085,.028)
+box(metal,30.83,7.89,3.28,1.98,.13,.28)
+box('a8ffed06',30.83,7.78,3.28,1.87,.1,.167)
+lights.append([30.83,7.64,3.47,7,.21,1.11,1.09])
+for x,z in [(36.6,3.6),(37.45,3.76),(38.17,2.82),(39.2,6.23),(29,6)]:
+    drum(x,z)
+for i in range(5):
+    box(wood,38,5.05+.19*i,6.3,1.32,.11,1.1,0)
+    for j in (-1,1):box(wood,38+j*.43,5.15+.19*i,6.3,.12,.1,1.1)
+for i in range(10):
+    x=36+i*.38
+    box(wood,x,4.95,7.54,.29,1.51+random.random()*.54,.094,1)
+for h in (5.36,6.19):box(black,37.8,h,7.47,3.96,.144,.084)
+for i in range(7):
+    z=-4+i*1.95
+    pillar(metal,39.82,5,z,.067,2.2)
+    if i==6:break
+    for y in (5.16,7):box(metal,39.82,y,z+.975,.056,.055,2.04)
+    for s in (-1,1):
+        rod(metal,(39.82,5.16,z+.975+s*.975),(39.82,7,z+.975-s*.975),.021,n=4)
+blocks.append([39.82,1.85,.13,11.76,1])
+# Water tower beacon
+for i in (-1,1):
+    for j in (-1,1):
+        x,z=38+i*1.34,-10+j*1.34
+        box(rust,x,5,z,.19,6.36,.19,1)
+        for level in (5,8):
+            rod(metal,(x,level,z),(38-i*1.34,level+3,z),.052)
+            rod(metal,(x,level,z),(x,level+3,-10-j*1.34),.052)
+pillar(metal,38,11,-10,2.16,.22,n=20)
+pillar('85644305',38,11.21,-10,1.92,3.24,n=20)
+for j in range(6):pillar(metal,38,11.4+j*.56,-10,1.97,.081,n=20)
+pillar(copper,38,14.45,-10,2.19,.8,.054,20)
+pillar(glow,38,15.25,-10,.095,.34)
+vine(36.75,8.12,4.32,.65,6)
+finish('16 • Service lane and header tank')
+
+# Pool deck. Canvas parasols, wet towels, maintenance steps and lifebuoy.
+for x,z in [(24.8,-25.1),(24.8,-20.9),(38.33,-28.3)]:
+    pillar(wood,x,5,z,.052,3.37)
+    pillar(lime,x,5,z,.32,.16)
+    blocks.append([x,z,.31,.31,0])
+    for i in range(12):
+        def canopy(a,r):return x+cos(a)*r,8.35-r*.37,z+sin(a)*r
+        a,b=i*pi/6,(i+1)*pi/6
+        c='a0392807' if i%2 else 'e2c89307'
+        p,q=canopy(a,1.97),canopy(b,1.97)
+        face(c,(x,8.35,z),p,q)
+        face(c,p,q,(q[0],q[1]-.12,q[2]),(p[0],p[1]-.12,p[2]))
+        rod(wood,(x,7.23,z),canopy(a,1.56),.017,n=4)
+    pillar(gold,x,8.34,z,.081,.11)
+for x,z in [(37.95,-18.7),(37.95,-23.6),(25.42,-27.76)]:
+    pillar(lime,x,5.08,z,.078,.69)
+    pillar(lime,x,5.74,z,.59,.056,n=14)
+    blocks.append([x,z,.92,.92,0])
+    for j in range(2):
+        pillar(pine,x+.24*j,5.8,z,.074,.21,.062)
+        pillar(pine,x+.24*j,6.01,z,.06,.12,.021)
+        pillar(copper,x+.24*j,6.13,z,.022,.057)
+for j in range(9):
+    c=white if j%2 else '347e8d07'
+    box(c,24.38,5.445,-23.34+.09*j,.68,.02,.09)
+    box(c,24.11,5.19,-23.34+.09*j,.08,.28,.09)
+for x in (29.3,30.1):
+    for i in range(10):
+        def rail(t):return x,5.59+.47*sin(pi*t),-15.15+.52*cos(pi*t)
+        rod('cbd8d504',rail(i/10),rail((i+1)/10),.046)
+    for z in (-15.67,-14.63):pillar('cbd8d504',x,5,z,.047,.59)
+box(wood,36.64,5,-14,.18,2.38,.18,0)
+for i in range(32):
+    def life(j):return 36.64+cos(j*pi/16)*.49,6.54+sin(j*pi/16)*.49,-13.82
+    rod(white if i%8<2 else 'ec4c1a07',life(i),life(i+1),.115)
+for x in (27.23,36.77):
+    for z in (-18,-27.8):
+        pillar('83e7cf06',x,5.083,z,.091,.024)
+        lights.append([x,5.44,z,5,.06,.73,.68])
+for x in (25.52,38.52):
+    for z in (-14,-32):
+        garden_light(x,5,z)
+    for z in (-16,-30):
+        urn(x,5.04,z,.83,'99665201')
+for i in range(9):
+    x=24.36+1.91*i
+    box(stone,x,5,-33.5,1.87,.74,.43,0)
+    box(lime,x,5.73,-33.5,1.94,.13,.54)
+    if i%2==0:
+        pillar(wood,x,5.82,-33.5,.095,3.25)
+        blocks.append([x,-33.5,.23,.23,1])
+        if i<8:
+            for j in range(14):
+                def festoon(t):return x+t*3.82,8.92-.59*sin(t*pi),-33.5
+                rod(black,festoon(j/14),festoon((j+1)/14),.018,n=4)
+                if j%3==1:
+                    a,b,d=festoon(j/14)
+                    pillar(light if j%4 else metal,a,b-.146,d,.052,.109)
+finish('17 • Pool deck and festoons')
+
+# The staff garden has a worktable, a shaded wash line and a potting rack.
+for s in (-1,1):
+    x=-32+s*4
+    pillar(wood,x,5,2,.095,3.24)
+    blocks.append([x,2,.25,.25,1])
+    pillar(lime,x,5,2,.177,.64)
+    box(wood,x,7.84,2,.18,.16,2)
+    urn(x,5,5,.93,'86513701')
+for z in (1.24,2.76):
+    def sag(t):return -36+t*8,7.92-.44*sin(t*pi),z
+    for j in range(32):rod(rope,sag(j/32),sag((j+1)/32),.018,n=4)
+    for j in range(4):
+        t=.04+j*.24
+        c=random.choice(['ddd3c40d','bdb1930d','6d87790d'])
+        h=1.79 if j!=2 else 1.16
+        def sheet(k,y):
+            x,b,u=sag(t+k*.17)
+            return x+y*.21,b-y,u+.084*sin(26*k)+y*.106
+        for i in range(12):
+            a,b=i/12,(i+1)/12
+            face(c,sheet(a,0),sheet(b,0),sheet(b,h),sheet(a,h))
+            if i in (0,11):
+                x,y,u=sheet(a,0)
+                box(wood,x,y-.081,u,.047,.18,.067)
+        blocks.append([-36+(t+.084)*8,z,1.33,.24,1])
+for i in range(6):
+    box(wood,-34.79,5.86,5.33+i*.139,3.43,.107,.116,0)
+    for x in (-36.30,-33.28):box(wood,x,5,5.33+i*.139,.17,.89,.16)
+    pillar('a85d3501',-36.18+i*.37,5.96,5.56,.116,.27,.15)
+    pillar(black,-36.18+i*.37,6.23,5.56,.128,.021)
+lamp(-33.51,6.87,6.03,1.2,8)
+for i in range(4):
+    urn(-27.85,5,8+i*1.78,.74,'a76a4501')
+vine(-28.5,8.89,15.87,1.49)
+vine(-35.6,8.91,15.87,1.45)
+bench(-32,5,16.51)
+garden_light(-28,5,17.41)
+finish('18 • West laundry court')

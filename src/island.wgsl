@@ -60,6 +60,7 @@ struct In { @location(0) p:vec3f,@location(1) n:vec3f,@location(2) c:vec4f }
 struct Surf { @builtin(position) clip:vec4f,@location(0) p:vec3f,@location(1) n:vec3f,@location(2) c:vec4f }
 fn breeze(v:In)->vec3f{
  let wave=sin(v.p.x*1.52+v.p.z*.73+f.eye.w*2.3)+sin(v.p.x*.53+f.eye.w*1.1);
+ if abs(v.c.a*255.-13.)<.1 { return v.p+vec3f(.062,.014,.14)*wave*sat((7.5-v.p.y)*.71); }
  return v.p+select(vec3f(0),vec3f(.074,.042,.029)*wave,abs(v.c.a*255.-8.)<.1);
 }
 @vertex fn shadow(v:In)->@builtin(position) vec4f{return f.moon*vec4f(v.p,1);}
@@ -70,7 +71,7 @@ fn breeze(v:In)->vec3f{
 }
 @vertex fn mirrored(v:In)->Surf{
  let p=breeze(v);
- return Surf(f.vp*vec4f(p.x,-p.y,p.z,1),p,v.n,v.c);
+ return Surf(f.vp*vec4f(p.x,2.*f.lens.w-p.y,p.z,1),p,v.n,v.c);
 }
 fn shadowUV(clip:vec4f)->vec3f{
  return clip.xyz/clip.w*vec3f(.5,-.5,1)+vec3f(.5,.5,0);
@@ -133,7 +134,7 @@ fn material(p:vec3f,n:vec3f,kind:i32,base:vec3f)->vec3f{
 }
 fn shade(v:Surf,reflection:bool)->vec4f{
  let p=v.p;
- let eye=select(f.eye.xyz,f.eye.xyz*vec3f(1,-1,1),reflection);
+ let eye=select(f.eye.xyz,f.eye.xyz*vec3f(1,-1,1)+vec3f(0,2.*f.lens.w,0),reflection);
  let d=length(p-eye);
  let view=(eye-p)/max(.001,d);
  let n=select(-v.n,v.n,dot(v.n,view)>=0.);
@@ -177,9 +178,19 @@ fn shade(v:Surf,reflection:bool)->vec4f{
  if k==12 {col=v.c.rgb*(.25+lighting);}
  return vec4f(mist(col,p,d),1);
 }
-@fragment fn solid(v:Surf)->@location(0) vec4f{return shade(v,false);}
+@fragment fn solid(v:Surf)->@location(0) vec4f{
+ let color=shade(v,false);
+ if f.lens.w>0. && abs(v.p.y-5.08)<.001 && abs(v.c.a*255.-10.)<.1{
+   let t=f.eye.w*.45;
+   let waves=vec2f(fbm(v.p.xz*4.4+t),noise(v.p.xz*vec2f(3.,7.)-t))-.5;
+   let reflectedColor=textureSampleLevel(mirror,linearSampler,v.clip.xy/f.lens.xy+waves*.049,0.).rgb;
+   let fres=1.-abs(normalize(v.p-f.eye.xyz).y);
+   return vec4f(mix(color.rgb,reflectedColor,.22+.56*fres*fres),1);
+ }
+ return color;
+}
 @fragment fn reflected(v:Surf)->@location(0) vec4f{
- if v.p.y<0.{discard;}
+ if v.p.y<f.lens.w+.001{discard;}
  return shade(v,true);
 }
 @vertex fn seaVert(@builtin(vertex_index)i:u32)->@builtin(position) vec4f{
@@ -196,7 +207,8 @@ fn shade(v:Surf,reflection:bool)->vec4f{
  let ripples=vec2f(fbm(p.xz*vec2f(.95,4.1)+vec2f(t*.77,t*.51)),fbm(p.xz*vec2f(2.,6.3)-vec2f(.2,t*.88)))-.5;
  let n=normalize(vec3f(ripples.x*.43,1.,ripples.y*.69));
  let shine=pow(sat(dot(reflect(v,n),sun)),180.);
- let reflection=textureSampleLevel(mirror,linearSampler,uv+ripples*vec2f(.091,.165),0.).rgb;
+ var reflection=textureSampleLevel(mirror,linearSampler,uv+ripples*vec2f(.091,.165),0.).rgb;
+ if f.lens.w>0. || length(f.eye.xz)<31. { reflection=clouds(reflect(v,n)); }
  let fres=.25+.68*pow(1.-sat(dot(-v,n)),3.);
  var c=mix(vec3f(.015,.096,.112)*(1.+ripples.x),reflection,fres)+shine*cold*.83;
  return vec4f(mix(c,haze,smoothstep(45.,175.,d)),1);
