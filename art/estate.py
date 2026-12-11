@@ -361,6 +361,7 @@ exec((root/'art/campus.py').read_text())
 exec((root/'art/coast.py').read_text())
 exec((root/'art/patina.py').read_text())
 # Bake triangles from Blender meshes. Packed sRGB and surface occupy one word.
+assert all(-1<=f["level"]<=3 for f in fixtures) and all(-1<=b[-1]<=3 for b in blocks)
 with gzip.GzipFile(filename=str(root/'public/estate.bin'),mode='wb',mtime=0,compresslevel=6) as out:
     for obj in bpy.context.scene.objects:
         mesh=obj.data

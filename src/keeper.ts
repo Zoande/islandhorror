@@ -188,7 +188,7 @@ export function shot(
   const dist = 0.91 - rush * 0.21;
   const eye: V = death
     ? [k.x - dist * sin(facing), k.y + 2.02 + shiver, k.z + dist * cos(facing)]
-    : [p.x, p.y + 1.64 + bob - (sim.quiet ? 0.26 : 0), p.z];
+    : [p.x, p.y + 1.64 + bob - sim.crouch * 0.6 + sim.lift, p.z];
   mesh.size = 0;
   keeper(
     mesh,
@@ -239,6 +239,6 @@ export function shot(
     storm: sim.storm,
     fear,
     shock,
-    black: Math.max(smooth(0.44, 0.94, death), sim.fade),
+    black: sim.fade,
   };
 }

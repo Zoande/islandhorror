@@ -105,7 +105,7 @@ export class Fittings {
           const n = Math.ceil(l.w / 0.28);
           for (let j = 0; j < n; j++) {
             const u = l.w * ((j + 0.5) / n - 0.5);
-            doors.push([
+            (a > 0.94 ? fixed : doors).push([
               l.x + dx * u,
               l.z + dz * u,
               0.1 + Math.abs((dx * l.w) / n),

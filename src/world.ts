@@ -128,6 +128,7 @@ const bucket = (x: number, z: number, level: number) =>
   Math.floor(x / 4) + 128 * Math.floor(z / 4) + level * 16384;
 
 export class World {
+  windows: import("./fittings.ts").Fixture[] = [];
   fences?: World;
   doors?: World;
   private routing = false;
@@ -144,6 +145,8 @@ export class World {
       floors = [],
       stairs = [],
     } = Array.isArray(data) ? ({ blocks: data } as Estate) : data;
+    if (!Array.isArray(data))
+      this.windows = data.fixtures?.filter((f) => f.kind === "window") ?? [];
     this.stairs = stairs;
     this.floors = floors;
     for (const b of blocks) {

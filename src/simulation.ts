@@ -15,6 +15,8 @@ export type Command = {
   right: number;
   yaw: number;
   sprint: boolean;
+  jump?: boolean;
+  towing?: boolean;
   quiet: boolean;
   light: boolean;
 };
@@ -151,11 +153,11 @@ export class Keeper {
       }
     }
   }
-  advance(sim: Session, sound: number) {
+  advance(sim: Session, sound: number, dedicated = false) {
     const world = sim.world;
     if (sound || this.scan-- <= 0) {
       this.scan = 5;
-      this.perceive(sim, sound);
+      if (!dedicated) this.perceive(sim, sound);
     }
     if (this.pause > 0) {
       this.pause -= step;
@@ -224,7 +226,10 @@ export class Keeper {
     const length = Math.min(distance(this, waypoint), step * this.speed);
     world.move(this, Math.sin(bearing) * length, -Math.cos(bearing) * length);
     const walk = distance(this, prev);
-    if (walk < 0.0001) this.repath = 0;
+    if (walk < 0.0001) {
+      this.repath = 0;
+      this.pause = 0.22;
+    }
     const phase = this.stride;
     this.stride += walk * 3.48;
     if (Math.floor(this.stride / Math.PI) !== Math.floor(phase / Math.PI))
@@ -240,6 +245,40 @@ export class Session {
   stride = 0;
   speed = 0;
   stamina = 1;
+  crouch = 0;
+  lift = 0;
+  vertical = 0;
+  vault?: { start: Point; end: Point; t: number };
+  jump(yaw: number) {
+    const p = this.player;
+    if (this.exhausted || this.lift > 0 || this.vault || this.stamina < 0.19)
+      return;
+    this.stamina -= 0.19;
+    this.vertical = 4.2;
+    for (const f of this.world.windows) {
+      if (f.level !== p.level || distance(f, p) > 1.65) continue;
+      const d = f.side ? f.x - p.x : f.z - p.z;
+      if (
+        Math.abs(d) > 1.21 ||
+        Math.abs(f.side ? f.z - p.z : f.x - p.x) > f.w * 0.5 - 0.34
+      )
+        continue;
+      if ((f.side ? Math.sin(yaw) : -Math.cos(yaw)) * Math.sign(d) < 0.62)
+        continue;
+      const q = copy(p);
+      if (f.side) q.x = f.x + Math.sign(d) * 0.78;
+      else q.z = f.z + Math.sign(d) * 0.78;
+      if (
+        !this.world.free(q.x, q.z, 0.3, p.level) ||
+        !this.world.clear(p, q) ||
+        Math.abs(this.world.height(p) - this.world.height(q)) > 0.75
+      )
+        continue;
+      this.vault = { start: copy(p), end: q, t: 0 };
+      this.vertical = 0;
+      return;
+    }
+  }
   exhausted = false;
   quiet = false;
   light = false;
@@ -299,20 +338,53 @@ export class Session {
     if (cmd.light !== this.light) this.cues.push("switch");
     this.light = cmd.light;
     this.quiet = cmd.quiet;
+    this.crouch += clamp(+cmd.quiet - this.crouch, -step * 4, step * 4);
+    if (cmd.jump && !cmd.towing) this.jump(cmd.yaw);
+    if (this.vault) {
+      const v = this.vault,
+        t = Math.min(1, (v.t += step / 0.69));
+      const u = t * t * (3 - 2 * t);
+      this.player.x = v.start.x + (v.end.x - v.start.x) * u;
+      this.player.z = v.start.z + (v.end.z - v.start.z) * u;
+      this.lift = 0.94 * Math.sin(Math.PI * t);
+      if (t >= 1) {
+        this.vault = undefined;
+        this.lift = 0;
+        this.cues.push("wood");
+      }
+    } else if (this.lift || this.vertical) {
+      this.vertical -= step * 12.8;
+      this.lift = Math.max(0, this.lift + this.vertical * step);
+      if (!this.lift) {
+        this.vertical = 0;
+        this.cues.push("gravel");
+      }
+    }
     const moving = cmd.forward !== 0 || cmd.right !== 0;
-    const run = cmd.sprint && !cmd.quiet && !this.exhausted && moving;
-    this.stamina = clamp(this.stamina + step * (run ? -0.157 : 0.093));
+    const run =
+      !cmd.towing && cmd.sprint && !cmd.quiet && !this.exhausted && moving;
+    this.stamina = clamp(
+      this.stamina + step * (run ? -0.157 : this.lift ? 0 : 0.093),
+    );
     if (this.stamina <= 0) {
       this.exhausted = true;
       this.cues.push("gasp");
     }
     if (this.stamina > 0.36) this.exhausted = false;
-    const pace = moving ? (cmd.quiet ? 1.32 : run ? 5.95 : 3.04) : 0;
+    const pace = moving
+      ? cmd.towing
+        ? 1.52
+        : cmd.quiet
+          ? 1.32
+          : run
+            ? 5.95
+            : 3.04
+      : 0;
     this.speed += clamp(pace - this.speed, -step * 24, step * 18);
     const p = this.player,
       prev = copy(p);
     const yaw = cmd.yaw + Math.atan2(cmd.right, cmd.forward);
-    if (moving)
+    if (moving && !this.vault)
       this.world.move(
         p,
         Math.sin(yaw) * step * this.speed,
@@ -321,7 +393,10 @@ export class Session {
     const start = this.stride;
     this.stride += distance(p, prev) * (run ? 2.91 : 3.87);
     let sound = 0;
-    if (Math.floor(start / Math.PI) !== Math.floor(this.stride / Math.PI)) {
+    if (
+      !this.lift &&
+      Math.floor(start / Math.PI) !== Math.floor(this.stride / Math.PI)
+    ) {
       const side = Math.floor(this.stride / Math.PI) % 2 === 0 ? 1 : -1;
       const hard =
         p.level === -1 || sheltered(p.x, p.z) || ground(p.x, p.z) === 5.54;

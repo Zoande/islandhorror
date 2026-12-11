@@ -1,3 +1,6 @@
+import { Fittings, locker, lock } from "./fittings.ts";
+import { choices } from "./interaction.ts";
+import { stock, displayed, type Drops } from "./items.ts";
 import { World, type Estate, type Point, clamp, distance } from "./world.ts";
 import { Session, step, angle, wrap, type Cue } from "./simulation.ts";
 import { pose } from "./motion.ts";
@@ -59,25 +62,40 @@ export type Motion = Pick<
   | "epoch"
 >;
 export type Intent = { kind: string; id?: string; slot?: number };
-export type Effect = { at: Point; sound: string };
+export type Effect = { at: Point; sound: string; owner?: number };
 export class Round {
   sim: Session;
   solo: boolean;
   people: Survivor[];
+  fit: Fittings;
+  drops: Drops;
+  moved: Drops = {};
+  serial = 0;
+  witness = -1;
   focus = -1;
   effects: Effect[] = [];
   ended = false;
   constructor(data: Estate, seats: Seat[], solo = false) {
+    this.fit = new Fittings(data.fixtures);
+    this.drops = stock(this.fit);
     this.people = seats.map(survivor);
     this.solo = solo;
     this.sim = new Session(new World(data));
+    this.fit.sync(this.sim.world, 0, {});
   }
   get time() {
     return this.sim.time;
   }
   update(id: number, m: Motion) {
     const p = this.people.find((p) => p.id === id);
-    if (!p || p.status !== "free" || p.epoch !== m.epoch) return;
+    if (!p || p.epoch !== m.epoch) return;
+    if (p.status !== "free") {
+      if (Number.isFinite(m.yaw) && Number.isFinite(m.pitch)) {
+        p.yaw = m.yaw;
+        p.pitch = m.pitch;
+      }
+      return;
+    }
     const { x, z, level, yaw, pitch, speed, crouch, lift, light } = m;
     if (
       ![x, z, level, yaw, pitch, speed, crouch, lift].every(Number.isFinite) ||
@@ -88,7 +106,15 @@ export class Round {
       level > 3
     )
       return;
-    if (!p.hidden)
+    if (!p.hidden) {
+      const d = distance(p, m);
+      if (d < 3) p.steps += d;
+      if (p.steps > (speed > 4 ? 1.07 : 0.83)) {
+        p.steps = 0;
+        if (crouch < 0.5)
+          this.sim.trail.push({ x, z, level, time: this.time, side: 1, yaw });
+        this.noise(p, "step", crouch > 0.5 ? 2 : speed > 4 ? 25 : 8, p.id);
+      }
       Object.assign(p, {
         x,
         z,
@@ -97,60 +123,514 @@ export class Round {
         crouch: clamp(crouch),
         lift: clamp(lift, 0, 2),
       });
+    }
     Object.assign(p, {
       yaw,
       pitch: clamp(pitch, -1.47, 1.47),
-      light: !!light && p.battery > 0,
+      light: !p.hidden && !!light && p.battery > 0,
     });
+  }
+  noise(at: Point, sound: string, radius: number, owner = -1) {
+    const q = { x: at.x, z: at.z, level: at.level ?? 0 };
+    this.effects.push({ at: q, sound, owner });
+    const s = this.sim,
+      k = s.enemy,
+      d = distance(k, q);
+    if (
+      radius > 0 &&
+      k.mode !== "chase" &&
+      d < radius * (k.level !== q.level ? 0.27 : s.world.clear(k, q) ? 1 : 0.63)
+    ) {
+      const spread = sound === "step" ? Math.min(3, d * 0.21) : 0;
+      k.seek(
+        {
+          ...q,
+          x: q.x + (k.seed() - 0.5) * spread,
+          z: q.z + (k.seed() - 0.5) * spread,
+        },
+        "inspect",
+      );
+    }
+  }
+  gesture(p: Survivor, name: string) {
+    p.gesture = name;
+    p.gestureEnd = this.time + 0.54;
+  }
+  scatter(p: Survivor, kind: string) {
+    const world = this.sim.world;
+    const to = { x: p.x, z: p.z, level: p.level };
+    const range = kind === "glass" ? 11 : 1;
+    for (let d = 0.1; d <= range; d += 0.1) {
+      const x = p.x + Math.sin(p.yaw) * d,
+        z = p.z - Math.cos(p.yaw) * d;
+      if (
+        !world.free(x, z, 0.11, p.level) ||
+        Math.abs(world.height({ x, z, level: p.level }) - world.height(p)) > 1.3
+      )
+        break;
+      to.x = x;
+      to.z = z;
+    }
+    const life =
+      kind === "glass"
+        ? 0.72
+        : kind === "ring"
+          ? 8
+          : kind === "lit"
+            ? 180
+            : kind === "votive"
+              ? 240
+              : 0;
+    const id = "id" + this.serial++;
+    this.moved[id] = this.drops[id] = {
+      ...to,
+      y: world.height(to) + 0.027,
+      kind,
+      born: this.time,
+      source: [p.x, world.height(p) + 1.2, p.z],
+      expires: life ? this.time + life : undefined,
+    };
+    this.gesture(p, "drop");
+  }
+  remove(p: Survivor) {
+    p.online = false;
+    for (const k of p.slots) if (k) this.scatter(p, k);
+    p.slots.fill("");
+    p.drag = -1;
+  }
+  change(
+    id: string,
+    open: boolean,
+    sign = 1,
+    fast = false,
+    forced = false,
+    wedge = false,
+  ) {
+    this.fit.changes[id] = { open, at: this.time, sign, fast, forced, wedge };
   }
   act(id: number, a: Intent) {
     const p = this.people.find((q) => q.id === id);
-    if (p && Number.isInteger(a.slot) && a.slot! >= 0 && a.slot! < 3)
+    if (!p?.online) return;
+    if (
+      p.status === "grab" &&
+      a.kind === "struggle" &&
+      this.solo &&
+      this.time >= p.nextPress
+    ) {
+      p.nextPress = this.time + 0.068;
+      if (++p.struggle >= 9 && p.health > 32) this.release(p, 32);
+      return;
+    }
+    if (p.status === "caged") {
+      if (a.kind === "tap" && this.time > p.nextPress) {
+        p.nextPress = this.time + 1.3;
+        this.noise(p, "metal", 26);
+      }
+      return;
+    }
+    if (p.status !== "free") return;
+    if (p.hidden) {
+      if (a.kind === "tap") {
+        p.hidden = "";
+        p.epoch++;
+        this.noise(p, "wood", 4);
+      }
+      return;
+    }
+    if (Number.isInteger(a.slot) && a.slot! >= 0 && a.slot! < 3)
       p.selected = a.slot!;
+    const held = p.slots[p.selected];
+    if (a.kind === "select") return;
+    if (a.kind === "reload" || (a.kind === "use" && held === "battery")) {
+      const i = p.slots.indexOf("battery");
+      if (i >= 0 && p.battery < 0.995) {
+        p.slots[i] = "";
+        p.battery = 1;
+        this.gesture(p, "reload");
+        this.noise(p, "click", 2);
+      }
+      return;
+    }
+    if (a.kind === "drop" && held) {
+      this.scatter(p, held);
+      this.noise(p, "drop", 5);
+      p.slots[p.selected] = "";
+      return;
+    }
+    if (a.kind === "use" && held) {
+      const use: Record<string, string> = {
+        bottle: "glass",
+        clock: "ring",
+        matches: "votive",
+        glow: "lit",
+      };
+      if (use[held]) this.scatter(p, use[held]);
+      else if ((held === "bandage" || held === "kit") && p.health < 100) {
+        p.health = Math.min(100, p.health + (held === "kit" ? 70 : 36));
+        this.gesture(p, "treat");
+      } else return;
+      p.slots[p.selected] = "";
+      this.noise(p, "click", 3);
+      return;
+    }
+    if (typeof a.id !== "string" || !/^(?:i[d]?|p)?\d{1,6}$/.test(a.id)) return;
+    const key = a.id;
+    const option = choices(key, p, this.fit, this.drops, this.people);
+    const verb =
+      a.kind === "tap"
+        ? option.tap
+        : a.kind === "hold"
+          ? option.hold
+          : undefined;
+    if (!verb || verb === "Inspect") return;
+    const inReach = (q: Point) => q.level === p.level && distance(p, q) < 3.15;
+    if (key.startsWith("i")) {
+      const d = this.drops[key];
+      const slot = held ? p.slots.indexOf("") : p.selected;
+      if (!d || slot < 0 || !inReach(d) || !displayed(d, this.fit, this.time))
+        return;
+      this.drops[key] = this.moved[key] = null;
+      p.slots[slot] = d.kind;
+      p.selected = slot;
+      this.gesture(p, "take");
+      this.noise(p, "click", 2);
+      return;
+    }
+    if (key.startsWith("p")) {
+      const q = this.people.find((q) => q.id === +key.slice(1));
+      if (!q || !q.online || q === p) return;
+      if (verb === "Release") {
+        p.drag = -1;
+        return;
+      }
+      if (!inReach(q) || !this.sim.world.clear(p, q)) return;
+      if (verb === "Drag") {
+        if (!this.people.some((n) => n.drag === q.id)) p.drag = q.id;
+      } else if (verb === "Pull free") this.release(q, 18);
+      else if (verb === "Revive" || verb === "Dress wounds") {
+        q.health = Math.min(100, q.health + 42);
+        this.release(q, 0);
+        p.slots[p.selected] = "";
+      }
+      this.gesture(p, "assist");
+      return;
+    }
+    const f = this.fit.list[+key],
+      c = this.fit.changes[key];
+    if (!f || !inReach(f) || (c && this.time < c.at + (c.fast ? 0.24 : 0.58)))
+      return;
+    if (verb === "Resuscitate") {
+      const q = this.people.find((n) => n.id === p.drag && n.status === "down");
+      if (q) {
+        q.health = 55;
+        this.release(q, 0);
+        q.x = p.x;
+        q.z = p.z;
+        q.level = p.level;
+        this.noise(f, "click", 7);
+      }
+      return;
+    }
+    if (verb.startsWith("Hide")) {
+      if (this.people.some((n) => n.online && n.hidden === key) || p.drag >= 0)
+        return;
+      if (locker(f) && p.z < f.z) return;
+      const k = this.sim.enemy;
+      if (
+        distance(k, p) < 13 &&
+        this.sim.world.clear(k, p) &&
+        (distance(k, p) < 2 || Math.abs(wrap(angle(k, p) - k.yaw)) < 1.38)
+      ) {
+        this.witness = p.id;
+        k.seek(p, "inspect");
+      }
+      p.hidden = key;
+      p.speed = p.lift = 0;
+      p.light = false;
+      if (c?.open) this.change(key, false);
+      this.noise(p, "wood", p.crouch > 0.5 ? 2 : 6);
+      return;
+    }
+    this.gesture(p, verb);
+    if (verb === "Jam door") {
+      p.slots[p.selected] = "";
+      this.change(key, false, 1, false, c?.forced, true);
+    } else if (verb === "Pull doorstop") {
+      const empty = p.slots.indexOf("");
+      if (empty < 0) this.scatter(p, "wedge");
+      else p.slots[empty] = "wedge";
+      this.change(key, false, 1, false, c?.forced);
+    } else {
+      const open = !c?.open;
+      if (
+        !open &&
+        this.people.some(
+          (n) =>
+            n.online &&
+            n.level === f.level &&
+            Math.abs(f.side ? n.x - f.x : n.z - f.z) < 0.43 &&
+            Math.abs(f.side ? n.z - f.z : n.x - f.x) < f.w / 2 + 0.24,
+        )
+      )
+        return;
+      const side = locker(f)
+        ? 1
+        : (f.side ? p.x - f.x : p.z - f.z) > 0
+          ? -1
+          : 1;
+      this.change(key, open, open ? side : c!.sign, p.speed > 4, true);
+      if (open && f.kind === "cage")
+        for (const q of this.people)
+          if (q.cell === key && q.status === "caged") this.release(q, 0);
+    }
+    const loud = (held === "bar" && a.kind === "hold") || p.speed > 4;
+    this.noise(
+      f,
+      loud ? "slam" : f.kind === "wire" || f.kind === "cage" ? "metal" : "wood",
+      loud ? 36 : p.crouch > 0.5 ? 3 : 12,
+    );
+  }
+  release(p: Survivor, cost: number) {
+    p.health = Math.max(0, p.health - cost);
+    p.status = p.health ? "free" : "down";
+    p.epoch++;
+    p.immune = this.time + 5;
+    p.struggle = 0;
+    p.speed = 0;
+    p.cell = "";
+    for (const n of this.people) if (n.drag === p.id) n.drag = -1;
+    if (cost) {
+      this.sim.enemy.pause = 2.4;
+      this.noise(p, "slam", 0);
+    }
+  }
+  breakAt = 0;
+  forcing = "";
+  lostAt = 0;
+  opensPath() {
+    const k = this.sim.enemy;
+    if (!k.path.length) return false;
+    const heading = angle(k, k.path[0]);
+    for (const { id, f } of this.fit.near(k, 1.9)) {
+      if (f.kind !== "door") continue;
+      const c = this.fit.changes[id];
+      if (c?.open || (c && this.time - c.at < 0.55)) continue;
+      const across = f.side ? k.x - f.x : k.z - f.z;
+      const along = f.side ? k.z - f.z : k.x - f.x;
+      if (
+        Math.abs(across) > 1.3 ||
+        Math.abs(along) > f.w * 0.5 + 0.12 ||
+        across * (f.side ? Math.sin(heading) : -Math.cos(heading)) > -0.04
+      )
+        continue;
+      if (c?.wedge || (lock(f) && !c?.forced)) {
+        if (this.forcing !== id) {
+          this.forcing = id;
+          this.breakAt = this.time + (c?.wedge ? 4.5 : 2.1);
+          this.noise(f, "slam", 0);
+        }
+        if (this.time < this.breakAt) {
+          k.speed = 0;
+          return true;
+        }
+      }
+      this.change(id, true, across > 0 ? -1 : 1, true, true);
+      this.noise(f, "slam", 0);
+      this.forcing = "";
+      k.pause = 0.31;
+      break;
+    }
+    return false;
+  }
+  capture(p: Survivor) {
+    p.status = "grab";
+    p.hidden = "";
+    p.drag = -1;
+    p.light = false;
+    p.lift = p.speed = p.struggle = 0;
+    p.until = this.time + (this.solo ? 3 : 2.25);
+    p.captures++;
+    p.epoch++;
+    this.noise(p, "catch", 0, p.id);
+    this.sim.enemy.speed = 0;
+  }
+  imprison(p: Survivor) {
+    const f = this.fit.list[+p.cell];
+    p.x = f.x;
+    p.z = f.z + 1.48;
+    p.level = f.level;
+    p.epoch++;
+    p.immune = this.time + 5;
+    p.status = "caged";
+    p.speed = 0;
+    this.change(p.cell, false);
+    this.noise(f, "metal", 0);
+    const k = this.sim.enemy;
+    k.seek({ x: -25, z: 20, level: -1 }, "patrol");
+    k.pause = 1.5;
+  }
+  escort(p: Survivor) {
+    const s = this.sim,
+      k = s.enemy;
+    if (p.status === "grab") {
+      k.yaw = angle(k, p);
+      if (this.time < p.until) return;
+      if (this.solo) {
+        p.status = "dead";
+        p.until = this.time + 2.35;
+        return;
+      }
+      for (const item of p.slots) if (item) this.scatter(p, item);
+      p.slots.fill("");
+      p.health = Math.max(0, p.health - 28);
+      if (!p.health || p.captures >= 3) {
+        p.health = 0;
+        p.status = p.captures >= 4 ? "dead" : "down";
+        p.epoch++;
+        k.pause = 2;
+        return;
+      }
+      const cell = this.fit.list.findIndex(
+        (f, i) =>
+          f.kind === "cage" && !this.people.some((n) => n.cell === String(i)),
+      );
+      if (cell < 0) {
+        p.status = "down";
+        p.health = 0;
+        return;
+      }
+      p.cell = String(cell);
+      p.status = "taken";
+      p.until = this.time + 14;
+    }
+    const f = this.fit.list[+p.cell];
+    const destination = { x: f.x, z: f.z - 1, level: -1 };
+    // A short rescue window, then a blackout and a cut to the holding ward.
+    // Avoid keeping a captured player idle for an entire crossing of the island.
+    if (this.time > p.until) {
+      Object.assign(k, {
+        x: f.x + 7,
+        z: 20.9,
+        level: -1,
+        path: [],
+        repath: 0,
+        yaw: Math.PI / 2,
+      });
+      this.imprison(p);
+      return;
+    }
+    if (k.mode !== "inspect" || distance(k.target, destination) > 0.5)
+      k.seek(destination, "inspect");
+    if (!this.opensPath()) k.advance(s, 0, true);
+    p.level = k.level;
+    p.x = k.x - Math.sin(k.yaw) * 0.52;
+    p.z = k.z + Math.cos(k.yaw) * 0.52;
   }
   tick() {
     const s = this.sim,
       k = s.enemy;
     s.time += step;
     s.cues.length = 0;
-    const active = this.people.filter(
-      (p) => p.online && p.status === "free" && !p.hidden,
+    this.fit.sync(s.world, this.time, this.fit.changes);
+    while (s.trail.length && this.time - s.trail[0].time > 12) s.trail.shift();
+    for (const [id, d] of Object.entries(this.moved)) {
+      if (!d?.expires || this.time < d.expires) continue;
+      if (d.kind === "glass") this.noise(d, "glass", 39);
+      if (d.kind === "ring") this.noise(d, "ring", 56);
+      delete this.moved[id];
+      delete this.drops[id];
+    }
+    const online = this.people.filter((p) => p.online);
+    if (!online.length) return;
+    for (const p of online) {
+      if (p.status === "free" && p.drag >= 0) {
+        const q = online.find((n) => n.id === p.drag && n.status === "down");
+        if (q) {
+          if (distance(q, p) > 0.66) {
+            const target = { ...p, x: p.x, z: p.z };
+            s.world.move(
+              target,
+              Math.sin(angle(p, q)) * 0.65,
+              -Math.cos(angle(p, q)) * 0.65,
+            );
+            q.x = target.x;
+            q.z = target.z;
+            q.level = target.level;
+          }
+        } else p.drag = -1;
+      }
+      if (p.status === "free" && p.light) {
+        p.battery = Math.max(0, p.battery - step / 840);
+        if (!p.battery) p.light = false;
+      }
+    }
+    const captive = online.find(
+      (p) => p.status === "grab" || p.status === "taken",
+    );
+    if (online.every((p) => ["caged", "dead", "down"].includes(p.status))) {
+      if (!this.lostAt) this.lostAt = this.time + 2.45;
+      this.ended = this.time >= this.lostAt;
+      return;
+    }
+    this.lostAt = 0;
+    if (captive) this.escort(captive);
+    else this.hunt(online);
+    for (const sound of s.cues)
+      this.effects.push({ at: { x: k.x, z: k.z, level: k.level }, sound });
+  }
+  hunt(online: Survivor[]) {
+    const s = this.sim,
+      k = s.enemy;
+    const witnessed = online.find((p) => p.id === this.witness && p.hidden);
+    if (!witnessed) this.witness = -1;
+    const active = online.filter(
+      (p) => p.status === "free" && !p.hidden && this.time > p.immune,
     );
     let best = Infinity,
       seen: Survivor | undefined;
     for (const p of active) {
-      p.battery = Math.max(0, p.battery - (p.light ? step / 840 : 0));
-      if (!p.battery) p.light = false;
       const d = distance(k, p);
       if (
-        d > (p.light ? 39 : p.crouch > 0.5 ? 10 : 24) ||
+        d > (p.light ? 39 : p.crouch > 0.5 ? 11 : 24) ||
         (d > 2 &&
           Math.abs(wrap(angle(k, p) - k.yaw)) >
             (this.focus === p.id ? 1.68 : 1.04)) ||
         !s.world.clear(k, p)
       )
         continue;
-      const score = d - (this.focus === p.id ? 9 : 0);
+      const score = d - (this.focus === p.id ? 8 : 0);
       if (score < best) {
         best = score;
         seen = p;
       }
     }
-    const target = seen ?? active.find((p) => p.id === this.focus) ?? active[0];
-    if (target) {
-      s.player = target;
-      s.light = target.light;
-      s.quiet = target.crouch > 0.5;
-      if (seen) this.focus = target.id;
-    } else s.player = { x: 185, z: 170, level: 0 };
-    k.advance(s, 0);
-    for (const sound of s.cues)
-      this.effects.push({ at: { x: k.x, z: k.z, level: k.level }, sound });
+    if (!seen && witnessed) {
+      if (distance(k, witnessed) < 1.32 && s.world.clear(k, witnessed, true)) {
+        this.capture(witnessed);
+        this.witness = -1;
+        return;
+      }
+      k.seek(witnessed, "inspect");
+    }
+    if (seen) this.focus = seen.id;
+    s.player = seen ?? { x: 500, z: 500, level: 0 };
+    s.light = !!seen?.light;
+    s.quiet = !!seen && seen.crouch > 0.5;
+    if (!this.opensPath()) k.advance(s, 0, !!witnessed && !seen);
+    for (const p of active) {
+      if (distance(k, p) < 1.06 && s.world.clear(k, p, true)) {
+        this.capture(p);
+        break;
+      }
+    }
   }
   snapshot() {
     const s = this.sim,
       k = s.enemy;
     return {
+      lostAt: this.lostAt,
+      changes: this.fit.changes,
+      moved: this.moved,
       time: s.time,
       people: this.people,
       keeper: {

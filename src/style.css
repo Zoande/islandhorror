@@ -218,3 +218,122 @@ button.back:hover {
     height: 35px;
   }
 }
+#hud {
+  font:
+    14px Georgia,
+    serif;
+  text-shadow: 0 1px 5px #000;
+  user-select: none;
+}
+#belt:not([hidden]),
+#endurance,
+#hint,
+#detail {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+#belt:not([hidden]) {
+  display: flex;
+  gap: 7px;
+  bottom: 4.7vh;
+}
+#belt div {
+  position: relative;
+  width: clamp(47px, 3.8vw, 69px);
+  aspect-ratio: 1;
+  background: linear-gradient(#12171336, #0507058c);
+  border: 1px solid #e8dfcb62;
+  box-shadow: 0 1px 10px #0004;
+}
+#belt .active {
+  border: 1px solid #f3ead4bf;
+  box-shadow: inset 0 -2px #e8dfcbd1;
+  background: #b49e7224;
+}
+#belt span {
+  position: absolute;
+  top: 3px;
+  left: 5px;
+  font: 10px Arial;
+  opacity: 0.72;
+}
+#belt svg {
+  position: absolute;
+  inset: 20%;
+  width: 60%;
+  fill: none;
+  stroke: var(--bone);
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  filter: drop-shadow(0 1px 3px #010201);
+}
+#endurance {
+  bottom: 3.3vh;
+  height: 2px;
+  width: clamp(155px, 12.5vw, 221px);
+  background: #0005;
+}
+#endurance div {
+  height: 100%;
+  background: #fff;
+  transform-origin: left;
+}
+#hint {
+  top: 59%;
+  white-space: pre;
+  letter-spacing: 0.07em;
+  padding: 8px 18px;
+  font: 13px Arial;
+  color: #fff4d8;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #03040291 16% 84%,
+    transparent
+  );
+}
+#hint:after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: #ffe9bb;
+  transform: scaleX(var(--progress));
+  transform-origin: left;
+}
+#detail {
+  bottom: 19%;
+  max-width: 440px;
+  font-size: 17px;
+  text-align: center;
+  line-height: 1.5;
+  text-wrap: balance;
+  padding: 9px 22px;
+  background: linear-gradient(90deg, transparent, #000a 20% 80%, transparent);
+}
+#blood {
+  position: absolute;
+  inset: 0;
+  transition: opacity 0.45s;
+  background: radial-gradient(ellipse, #52040200 42%, #66000073 76%, #2f0100fa);
+}
+#blood i {
+  position: absolute;
+  border-radius: 33% 70% 54% 26%;
+  background: radial-gradient(ellipse at 60% 35%, #9e2119bd, #3a0502dd);
+  box-shadow: 0 0 11px #4c0907;
+  filter: blur(1px);
+}
+#blood.critical {
+  animation: throb 1.4s infinite alternate;
+}
+@keyframes throb {
+  to {
+    box-shadow: inset 0 0 16vmin #140101;
+    backdrop-filter: saturate(0.48);
+  }
+}

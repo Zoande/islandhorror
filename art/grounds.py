@@ -233,9 +233,9 @@ for i in (-1,1):
     for j in (-1,1):
         x,z=38+i*1.34,-10+j*1.34
         box(rust,x,5,z,.19,6.36,.19,1)
-        for level in (5,8):
-            rod(metal,(x,level,z),(38-i*1.34,level+3,z),.052)
-            rod(metal,(x,level,z),(x,level+3,-10-j*1.34),.052)
+        for brace_height in (5,8):
+            rod(metal,(x,brace_height,z),(38-i*1.34,brace_height+3,z),.052)
+            rod(metal,(x,brace_height,z),(x,brace_height+3,-10-j*1.34),.052)
 pillar(metal,38,11,-10,2.16,.22,n=20)
 pillar('85644305',38,11.21,-10,1.92,3.24,n=20)
 for j in range(6):pillar(metal,38,11.4+j*.56,-10,1.97,.081,n=20)

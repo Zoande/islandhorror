@@ -36,7 +36,8 @@ export function serve(data: Estate, origins: string[] = []) {
     server,
     path: "/api/events",
     maxPayload: 4096,
-    verifyClient: (info: {origin:string}) => !origins.length || origins.includes(info.origin),
+    verifyClient: (info: { origin: string }) =>
+      !origins.length || origins.includes(info.origin),
   });
   const send = (s: WebSocket | undefined, msg: unknown) => {
     if (s?.readyState === 1) s.send(JSON.stringify(msg));
@@ -64,10 +65,22 @@ export function serve(data: Estate, origins: string[] = []) {
     if (r.host === m.seat.id)
       r.host = (r.members.find((n) => n.socket) ?? r.members[0]).seat.id;
     const p = r.round?.people.find((p) => p.id === m.seat.id);
-    if (p) p.online = false;
+    if (p) r.round!.remove(p);
     announce(r);
   }
+  const pending = new Set<WebSocket>();
+  const heartbeat = setInterval(() => {
+    for (const s of ws.clients) {
+      if (pending.has(s)) s.terminate();
+      else if (s.readyState === 1) {
+        pending.add(s);
+        s.ping();
+      }
+    }
+  }, 15000);
   ws.on("connection", (s) => {
+    s.on("pong", () => pending.delete(s));
+    s.on("close", () => pending.delete(s));
     let room: Room | undefined, member: Member | undefined;
     const error = (message: string) => send(s, { type: "error", message });
     s.on("message", (raw) => {
@@ -201,6 +214,7 @@ export function serve(data: Estate, origins: string[] = []) {
   }, 50);
   server.on("close", () => {
     clearInterval(timer);
+    clearInterval(heartbeat);
     ws.close();
   });
   return server;

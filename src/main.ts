@@ -1,3 +1,9 @@
+import { focus, type Choice } from "./interaction.ts";
+import { report, clearHud, updateHud } from "./hud.ts";
+import { items } from "./items.ts";
+import { prop } from "./equipment.ts";
+import { locker } from "./fittings.ts";
+import { angle, wrap } from "./simulation.ts";
 import { Fittings } from "./fittings.ts";
 import { panels } from "./panels.ts";
 import { stock } from "./items.ts";
@@ -53,9 +59,13 @@ lobby.onStart = () => {
   pitch = -0.038;
   light = false;
   previous = sim.snapshot(yaw);
+  jump = false;
+  holding = undefined;
+  inspection = "";
   keys.clear();
 };
 lobby.onLeave = () => {
+  clearHud();
   document.exitPointerLock();
   keys.clear();
   free = undefined;
@@ -65,7 +75,30 @@ lobby.onFrame = (f) => {
   if (!p) return;
   if (p.epoch !== self.epoch || p.status !== "free" || p.hidden)
     sim.player = { x: p.x, z: p.z, level: p.level };
+  if (p.hidden !== self.hidden && p.hidden) {
+    pitch = 0;
+    if (locker(fit.list[+p.hidden])) yaw = Math.PI;
+  }
+  if (p.epoch !== self.epoch) {
+    sim.vault = undefined;
+    sim.lift = sim.vertical = 0;
+    previous = sim.snapshot(yaw);
+  }
+  if (p.status !== "free" || p.hidden || !p.battery) light = false;
+  if (p.status === "caged" && self.status !== "caged") {
+    yaw = 0;
+    pitch = 0;
+  }
+  if (
+    p.status === "free" &&
+    p.gesture === "take" &&
+    p.gestureEnd !== self.gestureEnd &&
+    p.slots[p.selected]
+  )
+    report(items[p.slots[p.selected]][0], 1.2);
   self = { ...p };
+  fit.sync(world, f.time, f.changes);
+  drops = { ...original, ...f.moved };
   const k = lobby.buffers.get(-1)?.sample(lobby.time) ?? f.keeper;
   Object.assign(sim.enemy, {
     x: k.x,
@@ -76,10 +109,112 @@ lobby.onFrame = (f) => {
     mode: f.keeper.mode,
     stride: f.keeper.stride,
   });
-  for (const effect of f.effects)
-    if (effect.sound === "alert" || effect.sound === "boot")
-      audio?.play(effect.sound, sim, yaw);
+  for (const { sound, at, owner } of f.effects) {
+    if (!audio) continue;
+    if (
+      sound === "alert" ||
+      sound === "boot" ||
+      (sound === "catch" && owner === self.id)
+    ) {
+      audio.play(sound, sim, yaw);
+      continue;
+    }
+    const d = distance(sim.player, at);
+    if (d > 56 || (sound === "step" && owner === self.id)) continue;
+    const gain =
+      (at.level === sim.player.level ? 1 : 0.24) * Math.min(1, 5 / (1 + d));
+    const pan = Math.sin(angle(sim.player, at) - yaw);
+    if (sound === "ring" || sound === "glass" || sound === "metal") {
+      for (let j = 0; j < 9; j++)
+        audio.hit(
+          sound === "ring" ? 1480 + (j % 2) * 180 : 2750 - j * 206,
+          630 + j * 92,
+          gain * 0.19,
+          0.36,
+          false,
+          pan,
+          j * (sound === "ring" ? 0.2 : 0.039),
+        );
+    } else if (sound === "wood" || sound === "slam") {
+      audio.hit(426, 112, gain * 0.14, 0.55, false, pan);
+      audio.hit(
+        1320,
+        66,
+        gain * (sound === "wood" ? 0.16 : 0.68),
+        0.34,
+        true,
+        pan,
+        0.13,
+      );
+    } else
+      audio.hit(
+        sound === "click" ? 3400 : 725,
+        162,
+        gain * 0.21,
+        0.18,
+        true,
+        pan,
+      );
+  }
 };
+let jump = false,
+  holding: Choice | undefined,
+  held = 0,
+  inspection = "",
+  inspectUntil = 0;
+function target() {
+  return focus(
+    { ...self, ...sim.player, pitch, yaw, crouch: sim.crouch, lift: sim.lift },
+    world,
+    fit,
+    drops,
+    lobby.state?.people ?? lobby.people,
+    lobby.time,
+  );
+}
+function select(slot: number) {
+  lobby.action({ kind: "select", slot });
+  const key = self.slots[slot];
+  if (key) report(items[key][0], 1);
+}
+function finishHold() {
+  if (!holding) return;
+  const { id, description, hold } = holding;
+  if (hold === "Inspect" && description) {
+    report(description, 4);
+    inspection = drops[id]?.kind ?? "";
+    inspectUntil = lobby.time + 3.8;
+  } else lobby.action({ kind: "hold", id });
+  holding = undefined;
+}
+window.addEventListener("mousedown", (e) => {
+  if (
+    !lobby.running ||
+    free ||
+    e.button !== 0 ||
+    document.pointerLockElement !== canvas
+  )
+    return;
+  if (self.status === "grab") {
+    lobby.action({ kind: "struggle" });
+    return;
+  }
+  if (inspection && lobby.time < inspectUntil) {
+    inspection = "";
+    report("", 0);
+    return;
+  }
+  const k = self.slots[self.selected];
+  if (k && ["bar", "driver", "ward", "staff", "wedge", "cutters"].includes(k)) {
+    report(items[k][1]);
+    return;
+  }
+  lobby.action({ kind: "use" });
+});
+window.addEventListener("wheel", (e) => {
+  if (lobby.running && !free && self.status === "free" && e.deltaY)
+    select((self.selected + 3 + Math.sign(e.deltaY)) % 3);
+});
 window.addEventListener("click", (e) => {
   unlock();
   if (
@@ -89,7 +224,7 @@ window.addEventListener("click", (e) => {
     canvas.requestPointerLock()?.catch(() => {});
 });
 window.addEventListener("keydown", (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey || !lobby.running) return;
+  if (e.metaKey || e.altKey || !lobby.running) return;
   unlock();
   if (e.code === "F6" || e.code === "KeyV") {
     e.preventDefault();
@@ -104,18 +239,49 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "KeyO") free?.overview();
   if (e.code === "KeyF") {
     if (free) free.flash = 1 - free.flash;
-    else light = !light;
+    else if (self.status === "free" && !self.hidden && self.battery > 0)
+      light = !light;
+    else if (!self.battery) report("Cell depleted");
+  }
+  if (!free) {
+    if (e.code === "KeyE") {
+      holding = target();
+      held = 0;
+    }
+    if (e.code === "Space") jump = true;
+    if (e.code === "KeyQ") lobby.action({ kind: "drop" });
+    if (e.code === "KeyR") lobby.action({ kind: "reload" });
+    if (/^Digit[123]$/.test(e.code)) select(+e.code.slice(-1) - 1);
+    if (e.code === "KeyI" && self.slots[self.selected]) {
+      inspection = self.slots[self.selected];
+      inspectUntil = lobby.time + 4;
+      report(items[inspection][1], 4);
+    }
+    if (e.code === "Escape" && !document.pointerLockElement) {
+      lobby.onLeave();
+      lobby.click("leave");
+      return;
+    }
   }
   keys.add(e.code);
 });
-window.addEventListener("keyup", (e) => keys.delete(e.code));
+window.addEventListener("keyup", (e) => {
+  keys.delete(e.code);
+  if (e.code === "KeyE" && holding && !free) {
+    if (holding.tap) lobby.action({ kind: "tap", id: holding.id });
+    holding = undefined;
+  }
+});
 window.addEventListener("mousemove", (e) => {
   if (document.pointerLockElement !== canvas || !lobby.running) return;
   if (free) return free.look(e.movementX * 0.00224, -e.movementY * 0.00224);
   yaw += e.movementX * 0.00224;
   pitch = clamp(pitch - e.movementY * 0.00224, -1.47, 1.47);
 });
-window.addEventListener("blur", () => keys.clear());
+window.addEventListener("blur", () => {
+  keys.clear();
+  holding = undefined;
+});
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     keys.clear();
@@ -130,26 +296,34 @@ function tick() {
   yaw += axis("ArrowRight", "ArrowLeft") * step * 1.99;
   pitch = clamp(pitch + axis("ArrowUp", "ArrowDown") * step * 1.5, -1.47, 1.47);
   previous = sim.snapshot(yaw);
+  if (holding) {
+    if (target()?.id !== holding.id) holding = undefined;
+    else if (holding.hold && (held += step) >= (holding.seconds ?? 0.53))
+      finishHold();
+  }
   const enabled = self.status === "free" && !self.hidden;
   sim.tick(
     {
       forward: enabled ? axis("KeyW", "KeyS") : 0,
       right: enabled ? axis("KeyD", "KeyA") : 0,
       yaw,
+      jump: enabled && jump,
+      towing: self.drag >= 0,
       sprint: keys.has("ShiftLeft") || keys.has("ShiftRight"),
       quiet: keys.has("KeyC") || keys.has("ControlLeft"),
       light,
     },
     true,
   );
+  jump = false;
   lobby.advance({
     ...sim.player,
     yaw,
     pitch,
     speed: sim.speed,
     light,
-    crouch: +sim.quiet,
-    lift: 0,
+    crouch: sim.crouch,
+    lift: sim.lift,
     epoch: self.epoch,
   });
   audio?.update(sim, yaw);
@@ -194,6 +368,11 @@ function frame(now: number) {
   } else {
     const next = sim.snapshot(yaw);
     const player = blend(previous.player, next.player, sum / step);
+    // Use the close-up camera without starting the old autonomous reset timer.
+    sim.death =
+      self.status === "grab"
+        ? Math.max(0.01, lobby.time - self.until + (lobby.multi ? 2.25 : 3))
+        : 0;
     view = shot(
       sim,
       dynamic,
@@ -202,6 +381,39 @@ function frame(now: number) {
       player,
       blend(previous.keeper, next.keeper, sum / step),
     );
+    sim.death = 0;
+    if (self.hidden) {
+      const f = fit.list[+self.hidden];
+      if (locker(f)) {
+        view.eye = [f.x, f.y + 1.754, f.z - 0.285];
+        view.yaw = Math.PI + clamp(wrap(yaw - Math.PI), -1.08, 1.08);
+        view.pitch = clamp(pitch, -0.62, 0.62);
+      } else view.eye = [f.x, f.y + 0.183, f.z];
+      view.black = 0.16;
+    }
+    if (self.status === "down" || self.status === "taken") {
+      view.eye[1] = player.y + 0.39;
+      view.fear = 0.86;
+      if (self.status === "taken")
+        view.black = smooth(2, 0, self.until - lobby.time);
+    }
+    if (self.status === "caged")
+      view.black = Math.max(0, 1 - (lobby.time - (self.immune - 5)) * 1.6);
+    if (self.status === "dead") view.black = 1;
+    if (lobby.state?.lostAt)
+      view.black = Math.max(
+        view.black,
+        smooth(1.7, 0.5, lobby.state.lostAt - lobby.time),
+      );
+    if (free) clearHud();
+    else
+      updateHud(
+        self,
+        sim.stamina,
+        target(),
+        holding ? held / (holding.seconds ?? 0.53) : 0,
+        !lobby.multi,
+      );
     const eye = free?.eye ?? view.eye;
     panels(dynamic, fit, lobby.time, eye);
     equipment(dynamic, drops, fit, lobby.time, eye, beams);
@@ -233,6 +445,8 @@ function frame(now: number) {
         continue;
       if (person.hidden) continue;
       if (mine) {
+        person.lift = sim.lift;
+        person.crouch = sim.crouch;
         person.light = light;
         person.pitch = pitch;
       }
@@ -247,6 +461,22 @@ function frame(now: number) {
       if (person.status === "free")
         hands(dynamic, person, h, beams, mine && !free ? view : undefined);
     }
+  }
+  if (!free && lobby.running && inspection && lobby.time < inspectUntil) {
+    const d = 0.71 * Math.cos(pitch),
+      [x, y, z] = view.eye;
+    prop(
+      dynamic,
+      inspection,
+      [
+        x + d * Math.sin(yaw),
+        y + 0.71 * Math.sin(pitch),
+        z - d * Math.cos(yaw),
+      ],
+      yaw + lobby.time * 1.52,
+      -0.1,
+      true,
+    );
   }
   renderer.draw(free?.view() ?? view, dynamic, beams, foreground);
   queued++;
