@@ -32,7 +32,9 @@ def slab(x,z,w,d,y,cut=(),c=wood,thickness=.19,ceiling=False):
 def stair(x,z,w,run,y,low,rise=4.5,grand=False):
     """Ascend north. The slab above is cut from z-run to z."""
     stairs.append(dict(x=x,z=z,w=w,run=run,y=y,rise=rise,low=low))
-    tread=lime if grand else wood
+    hospital=x==52
+    tread=lime if grand else ('aeb4a312' if hospital else wood)
+    frame_color=metal if hospital else wood
     for i in range(24):
         h=y+rise*i/24
         v=z-(i+.5)*run/24
@@ -43,15 +45,19 @@ def stair(x,z,w,run,y,low,rise=4.5,grand=False):
         a=x+s*w/2
         for i in range(13):
             h=y+rise*i/12
-            pillar(wood,a,h,z-run*i/12,.058,1.08)
+            pillar(frame_color,a,h,z-run*i/12,.047,1.08)
             pillar(gold,a,h+.85,z-run*i/12,.087,.13)
-        rod(wood,(a,y+1.08,z),(a,y+1.08+rise,z-run),.097)
-        box(wood,a,y,z-run/2,.12,rise,run)
+        rod(frame_color,(a,y+1.08,z),(a,y+1.08+rise,z-run),.097)
+        # Sloped stringer, leaving the space above open to the upper landing.
+        rod(frame_color,(a,y+.09,z),(a,y+rise+.09,z-run),.153,n=4)
+        if hospital:
+            rod(steel,(a,y+.62,z),(a,y+rise+.62,z-run),.047)
+
         box(metal,a,y+rise+.9,z-run/2,.087,.083,run)
         for i in range(int(run*3)+1):
             box(metal,a,y+rise,z-i/3,.04,.95,.04)
-        for floor in (low,low+1):blocks.append([a,z-run/2,.15,run,0,floor])
-    box(wood,x,y+rise+.9,z,w,.097,.083)
+        for floor in (low,low+1):blocks.append([a,z-run/2,.15,run,1 if floor==low else 0,floor])
+    box(frame_color,x,y+rise+.9,z,w,.097,.083)
     for i in range(int(w*4)):box(metal,x-w/2+i*.25,y+rise,z,.055,.9,.055)
     blocks.append([x,z,w,.12,0,low+1])
     blocks.append([x,z-run,w,.12,1,low])

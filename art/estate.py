@@ -155,6 +155,11 @@ def wall(x,y,z,length,side,openings,h=4.5,c=stone):
         fx,fz=(x,z+a) if side else (x+a,z)
         if kind=='door' and w<=2.45 and (level!=-1 or z==-24):
             fixture('door',fx,y,fz,w,side)
+            fixtures[-1]['height']=top-.047
+            fixtures[-1]['style']='ward' if 49<=fx<=71 and -17<=fz<=3 else 'plant' if level==-1 or level==2 or (fx>=40 and fz>=16) else 'service' if abs(fx)>30 or level==3 else 'wood'
+            for k in (-1,1):
+                span(metal if fixtures[-1]['style'] in ('plant','ward') else wood,a+k*(w*.5+.092),0,.072,top,.467)
+            span(white,a,top+.018,w+.32,.049,.52)
         bottom=0
         if kind=='win':
             bottom=.83
@@ -356,6 +361,7 @@ exec((root/'art/perimeter.py').read_text())
 exec((root/'art/house.py').read_text())
 exec((root/'art/cellar.py').read_text())
 exec((root/'art/fittings.py').read_text())
+exec((root/'art/craft.py').read_text())
 exec((root/'art/rooms.py').read_text())
 exec((root/'art/campus.py').read_text())
 exec((root/'art/coast.py').read_text())

@@ -134,6 +134,16 @@ fn material(p:vec3f,n:vec3f,kind:i32,base:vec3f)->vec3f{
    let seam=max(abs(fract(p.x*1.25)-.5),abs(fract(p.z*1.25)-.5));
    c*=.82+.31*grime-.23*smoothstep(.47,.5,seam);
  }
+ case 13,18:{
+   let tile=u*select(vec2f(3.2,5.4),vec2f(2.2),kind==18);
+   let joint=abs(fract(tile)-.5);
+   let edge=smoothstep(.454,.496,max(joint.x,joint.y));
+   let stain=fbm(u*vec2f(5.,1.12));
+   c*=.64+.37*grime+.2*noise(floor(tile)*3.1)+.14*grit-.38*edge-.26*smoothstep(.62,.85,stain);
+ }
+ case 16:{
+   c*=.46+.76*grime+.34*noise(u*vec2f(23.,2.));
+ }
  case 15:{
    let strata=fbm(u*vec2f(.77,5.3)+grime*.72);
    let seam=smoothstep(.04,.12,abs(strata-.48));

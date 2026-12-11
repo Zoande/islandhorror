@@ -100,13 +100,19 @@ export function stock(fit: Fittings) {
   put("bottle", 60.8, 5.94, 33.37);
   put("matches", -24.52, 6.41, -6.13);
   put("clock", 9.75, 6.41, -6.39);
-  put("bandage", 56.86, 5.94, -13.6);
-  put("kit", 64.95, 5.94, -13.59);
-  put("bandage", 68.84, 5.94, -13.6);
-  put("glow", 52.84, 5.94, -13.6);
+  put("bandage", 56.49, 6.02, -16.01);
+  put("kit", 64.95, 6.02, -16.01);
+  put("bandage", 68.84, 6.02, -16.01);
+  put("glow", 52.84, 6.02, -16.01);
   put("bandage", -16.89, 6.41, 4.76);
   put("battery", 25.48, 6.45, -17.67);
   // Explicit compartment locations resolve to stable fixture IDs at load.
+  function socket(kind: string, name: string) {
+    const i = fit.list.findIndex((f) => f.socket === name);
+    if (i < 0) return;
+    const f = fit.list[i];
+    put(kind, f.x, f.y + 0.035, f.z, f.level, String(i));
+  }
   function stash(
     kind: string,
     type: string,
@@ -134,14 +140,14 @@ export function stock(fit: Fittings) {
     );
   }
   stash("wedge", "drawer", 16.67, 87.89, 0, 2);
-  stash("ward", "drawer", 55.03, -0.13, 0, 1);
+  socket("ward", "admissions");
   stash("staff", "chest", -68, 37.74, 1);
   stash("bandage", "chest", -62.24, 47.74, 1);
   stash("battery", "drawer", -11.47, 4.04, 0, 2);
   stash("wedge", "drawer", -11.11, -6.88);
   stash("clock", "chest", -17.42, -56.42);
   stash("glow", "drawer", 23.23, -5.58);
-  stash("kit", "drawer", 66.23, -7.03, 1);
+  socket("kit", "casebook");
   stash("driver", "drawer", -17.37, -6.12);
   stash("glow", "chest", 3.5, -28, -1);
   stash("bandage", "chest", 10.5, -28, -1);
@@ -154,7 +160,8 @@ export function displayed(d: Drop, fit: Fittings, t: number): Drop | undefined {
     const f = fit.list[+d.inside],
       a = amount(fit.changes[d.inside], t);
     if (a < 0.3) return;
-    if (f.kind === "drawer") return { ...d, z: d.z + f.s * (0.49 * a - 0.22) };
+    const h = f.s * (0.49 * a - 0.22);
+    return { ...d, x: d.x + (f.side ? h : 0), z: d.z + (f.side ? 0 : h) };
   }
   if (d.born !== undefined && d.source) {
     const u = Math.min(

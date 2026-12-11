@@ -197,7 +197,11 @@ export function focus(
     } else if (f.kind === "drawer")
       check(
         id,
-        { ...f, z: f.z + f.s * 0.49 * amount(c, t) },
+        {
+          ...f,
+          x: f.x + (f.side ? f.s * 0.49 * amount(c, t) : 0),
+          z: f.z + (f.side ? 0 : f.s * 0.49 * amount(c, t)),
+        },
         f.y + 0.12,
         0.38,
         0.16,

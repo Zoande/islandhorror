@@ -92,14 +92,39 @@ export function panels(m: Mesh, fixtures: Fittings, t: number, eye: V) {
       for (const h of [0.14, 1.04, 2.78]) box(iron, u, h, 0, w, 0.09, 0.12);
       box(brass, u + w * 0.36, 1.07, 0, 0.19, 0.24, 0.14);
     } else if (k === "drawer") {
-      const s = f.s,
+      const s = f.side ? -f.s : f.s,
         h = s * a * 0.49;
-      box(oak, 0, 0.116, h, w, 0.225, 0.053);
-      box(brass, 0, 0.116, h + s * 0.052, 0.18, 0.04, 0.055);
+      const finish = f.paint ? color(f.paint, f.metal ? 4 : 5) : oak;
+      const pull = f.metal ? steel : brass;
+      box(finish, 0, 0.119, h, w, 0.231, 0.054);
+      if (d < 100) {
+        box(
+          f.metal ? iron : teak,
+          0,
+          0.12,
+          h + s * 0.029,
+          w - 0.046,
+          0.176,
+          0.012,
+        );
+        box(finish, 0, 0.12, h + s * 0.04, w - 0.075, 0.149, 0.014);
+        for (const v of [-1, 1])
+          box(pull, v * 0.091, 0.12, h + s * 0.07, 0.026, 0.046, 0.069);
+      }
+      box(pull, 0, 0.116, h + s * 0.102, 0.215, 0.03, 0.032);
       if (a) {
         box(teak, 0, 0.014, h - 0.34 * s, w, 0.03, 0.67);
+        box(teak, 0, 0.098, h - 0.66 * s, w, 0.16, 0.03);
         for (const sign of [-1, 1])
-          box(teak, sign * 0.26, 0.085, h - 0.34 * s, 0.036, 0.158, 0.68);
+          box(
+            teak,
+            sign * (w / 2 - 0.019),
+            0.085,
+            h - 0.34 * s,
+            0.036,
+            0.158,
+            0.68,
+          );
       }
     } else if (k === "chest") {
       const lid = joinery(m, x, y, z - 0.34, 0, -1.69 * a).box;
@@ -124,42 +149,66 @@ export function panels(m: Mesh, fixtures: Fittings, t: number, eye: V) {
           }
           continue;
         }
-        const cellar = f.level < 0;
-        b(cellar ? jade : teak, 0, 1.63, 0, W - 0.02, 3.26, 0.096);
-        if (d < 480) {
-          for (const q of [-1, 1]) {
-            for (const h of [0.57, 1.92, 2.93]) {
-              const H = h === 0.57 ? 0.78 : h === 1.92 ? 1.54 : 0.35;
-              b(cellar ? steel : oak, 0, h, q * 0.055, W - 0.23, H, 0.034);
-              if (d < 100)
+        const H = f.height ?? 3.26,
+          clinic = f.style === "ward",
+          utility = f.style === "plant" || clinic;
+        const base = clinic
+          ? color(0x44685c, 4)
+          : utility
+            ? jade
+            : f.style === "service"
+              ? oak
+              : teak;
+        const edge = utility ? steel : brass;
+        const latch = l.s * (W * 0.5 - 0.135);
+        b(base, 0, H / 2, 0, W - 0.021, H, 0.089);
+        if (d > 440) continue;
+        for (const q of [-1, 1]) {
+          b(edge, 0, 0.168, 0.05 * q, W - 0.07, 0.244, 0.017);
+          if (utility) {
+            b(iron, 0, 1.91, q * 0.053, W - 0.24, 0.64, 0.029);
+            b(color(0x608587, 16), 0, 1.91, q * 0.071, W - 0.32, 0.548, 0.02);
+            for (let i = -1; i <= 1; i++)
+              b(steel, 0, 2.69 + i * 0.09, 0.064 * q, W - 0.31, 0.035, 0.052);
+            if (d < 120)
+              for (let i = -2; i <= 2; i++)
                 b(
-                  cellar ? jade : teak,
-                  0,
-                  h,
-                  q * 0.075,
-                  W - 0.34,
-                  H - 0.11,
-                  0.023,
+                  iron,
+                  ((W - 0.32) * i) / 6,
+                  1.91,
+                  0.083 * q,
+                  0.013,
+                  0.545,
+                  0.015,
                 );
+          } else {
+            for (const [h, tall] of [
+              [0.67, 0.61],
+              [1.97, 1.45],
+              [2.91, 0.28],
+            ]) {
+              b(oak, 0, h, q * 0.052, W - 0.218, tall, 0.025);
+              if (d < 142) {
+                b(teak, 0, h, q * 0.069, W - 0.272, tall - 0.054, 0.012);
+                b(base, 0, h, q * 0.084, W - 0.358, tall - 0.135, 0.027);
+              }
             }
-            b(
-              iron,
-              l.s * (W * 0.5 - 0.164),
-              1.17,
-              q * 0.076,
-              0.116,
-              0.34,
-              0.05,
-            );
-            b(
-              brass,
-              l.s * (W * 0.5 - 0.222),
-              1.21,
-              q * 0.115,
-              0.198,
-              0.044,
-              0.068,
-            );
+          }
+          b(iron, latch, 1.14, q * 0.078, 0.118, 0.316, 0.044);
+          b(edge, latch, 1.19, q * 0.125, 0.079, 0.09, 0.093);
+          b(edge, latch - 0.085 * l.s, 1.19, q * 0.176, 0.21, 0.046, 0.055);
+          if (d < 100) {
+            b(edge, latch, 1.06, q * 0.107, 0.036, 0.062, 0.015);
+            for (const y of [0.48, 1.58, 2.81])
+              b(
+                edge,
+                -l.s * (W * 0.5 - 0.018),
+                y,
+                q * 0.059,
+                0.042,
+                0.165,
+                0.053,
+              );
           }
         }
       }

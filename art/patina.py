@@ -84,11 +84,11 @@ def operating_light(x,y,z):
     lights.append([x,y+2.36,z,4.5,.55,1.05,1])
 for x in (56,68):
     operating_light(x,5.07,-7.41)
-    screens(x-1.09,5.07,-9.73)
+
     notes(x,5.11,-5.22)
 for x in (52,68):
     for z in (1.41,-12.35):urn(x,5.07,z,.91,white)
-for x,z in [(60,-1),(60,-15),(67,-6)]:
+for x,z in [(60,-1),(60,-14),(67,-5)]:
     box(ink,x,5.083,z,1.75,.012,1.62)
     box(lime,x,5.095,z,.38,.008,1.18)
     box(lime,x,5.095,z,1.18,.008,.38)

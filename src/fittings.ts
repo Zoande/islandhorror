@@ -1,6 +1,11 @@
 import { smooth, distance, type Block, World, type Point } from "./world.ts";
 export type Fixture = Required<Point> & {
   kind: string;
+  style?: string;
+  height?: number;
+  metal?: boolean;
+  paint?: number;
+  socket?: string;
   y: number;
   w: number;
   side: boolean;

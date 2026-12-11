@@ -28,7 +28,9 @@ def pavilion(x,z,w,d,y,c=stone,upper=None,opening=2.4,back=True):
     storey(0)
 def fluorescent(x,y,z,c=ice):
     box(metal,x,y,z,2.58,.14,.53)
+    for i in range(-7,8):box(steel,x+i*.168,y-.167,z,.022,.112,.68)
     for t in (-1,1):
+        box(soot,x,y-.16,z+t*.33,2.61,.189,.044)
         rod('c0e0d806' if c==ice else glow,(x-1.19,y-.072,z+t*.15),(x+1.19,y-.072,z+t*.15),.065,n=6)
     lights.append([x,y-.19,z,9,*c])
 def cart(x,y,z,c=jade):
@@ -62,34 +64,7 @@ def service_bench(x,y,z):
     box(patina,x-1.2,y+.87,z+.05,.69,.32,.38)
     fluorescent(x,y+2.62,z+.17)
 y=5.07
-pavilion(60,-7,22,20,y,enamel,(52,-3,3,8))
-for s in (-1,1):
-    for w,h in ((.56,2.36),(2.36,.56)):
-        box('bf231e06',60+s*7.26,y+6.85-h*.5,3.33,w,h,.11)
-    lights.append([60+s*7.26,y+6.88,3.66,6,.86,.036,.027])
-    for z in (-13,-6,0):fluorescent(60+s*4,y+4.14,z)
-    openwall(62.5,-7+s*4,17,False,[-5,.5],y,enamel)
-    if s==1:
-        for i in range(4):chair(63+i*1.49,y,1.12,-1,enamel)
-    else:
-        desk(55.8,y,-.6)
-openwall(61,-7,8,True,[0],y,enamel)
-for x in (56,58,64,68):bed(x,y,-7.41,enamel,True)
-for x in (52,56,64,68):
-    locker(x,y,-16.22,3.19,white)
-    table(x,y,-13.81,3.08,.87,steel)
-    for i in range(4):bottle(x+i*.39-1,y+.87,-13.75,rust)
-storey(1)
-for x in (56,60,64,68):
-    for z in (-12,0):bed(x,y+4.5,z,linen,True)
-    fluorescent(x,y+8.54,-6)
-    shelf(x,y+4.5,-16.32,3.7,'linen')
-openwall(62,-5,18,False,[-4,3],y+4.5)
-desk(67,y+4.5,-7.5)
-locker(56,y+4.5,-7)
-storey(0)
-bench(65,y,4.16)
-finish('33 • Infirmary • Triage, isolation ward, dispensary')
+exec((root/'art/clinic.py').read_text())
 pavilion(-64,41,20,16,y,panels,(-71,45,3,8))
 openwall(-62.5,40,17,False,[-3,3],y,ink)
 for x in (-65,-58):
