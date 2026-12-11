@@ -185,3 +185,45 @@ test("routes reach the correct island building and level, including both ends of
     }
   }
 });
+test("furniture leaves a route into every room along both sides of the main corridors", () => {
+  for (const [level, columns, rows] of [
+    [0, [9.7, 16.3, 24], [-6.3, 4.2]],
+    [1, [9.3, 17, 25], [-6.5, 4.5]],
+    [2, [5, 15], [-6.5, 4.5]],
+    [-1, [7, 21, 35], [-30]],
+  ]) {
+    for (const column of columns)
+      for (const z of rows)
+        for (const sign of [-1, 1]) {
+          const x = sign * column;
+          let target;
+          // Find floor by the centre of each room, avoiding tables and beds.
+          for (let radius = 0; radius < 3 && !target; radius += 0.5) {
+            for (let i = -radius; i <= radius; i += 0.5)
+              for (let j = -radius; j <= radius; j += 0.5)
+                if (w.free(x + i, z + j, 0.365, level))
+                  target = { x: x + i, z: z + j, level };
+          }
+          assert.ok(target, JSON.stringify({ x, z, level }));
+          const end = w.route({ x: 0, z: 0 }, target).at(-1);
+          assert.ok(
+            end && end.level === level && distance(target, end) < 0.4,
+            JSON.stringify({ target, end }),
+          );
+        }
+  }
+});
+test("water splashes and vertical separation affect detection", () => {
+  const s = new Session(w);
+  s.player = { x: -77, z: 20, level: -1 };
+  let splashed = false;
+  for (let i = 0; i < 45; i++) {
+    s.tick({ ...idle, right: 1 });
+    if (s.cues.includes("water")) splashed = true;
+  }
+  assert.equal(splashed, true);
+  Object.assign(s.enemy, { x: 0, z: -25, level: 0 });
+  s.player = { x: 0, z: -25, level: 3 };
+  s.enemy.perceive(s, 24);
+  assert.equal(s.enemy.mode, "patrol");
+});

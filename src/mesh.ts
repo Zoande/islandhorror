@@ -207,7 +207,7 @@ export function landscape(estate: Estate, asset: ArrayBuffer) {
       m.blob(
         [x, h - 0.18 * r, z],
         [r, r * 0.83, r * 0.82],
-        color(i % 2 ? 0x635c51 : 0x524f4a, 2),
+        color(i % 2 ? 0x635c51 : 0x524f4a, 15),
         6,
         0.57,
         rand,

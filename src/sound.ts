@@ -14,6 +14,8 @@ export class Sound {
   wind = this.ctx.createGain();
   unease = this.ctx.createGain();
   heart = 0;
+  roomCue = 0;
+  drip = 0;
   constructor() {
     const c = this.ctx;
     this.mix.gain.value = 0.45;
@@ -90,8 +92,18 @@ export class Sound {
     const p = s.player,
       k = s.enemy;
     switch (cue) {
+      case "water": {
+        const gain = s.quiet ? 0.07 : 0.23;
+        this.hit(6300, 810, gain, 0.33, true);
+        this.hit(214, 638, gain * 0.36, 0.16, false, 0.25, 0.074);
+        this.hit(1050, 230, gain * 0.41, 0.59, true, -0.38, 0.19);
+        break;
+      }
       case "boot": {
-        const d = distance(p, k);
+        const d = Math.hypot(
+          distance(p, k),
+          s.world.height(p) - s.world.height(k),
+        );
         if (d > 24) break;
         const gain = clamp(1 - d / 24) ** 2 * (s.world.clear(p, k) ? 1 : 0.46);
         const pan = Math.sin(angle(p, k) - yaw);
@@ -136,7 +148,62 @@ export class Sound {
     const t = this.ctx.currentTime,
       p = s.player;
     const inside = p.level === -1 || sheltered(p.x, p.z);
-    const fear = clamp(1 - distance(p, s.enemy) / 19);
+    const fear = clamp(
+      1 -
+        Math.hypot(
+          distance(p, s.enemy),
+          s.world.height(p) - s.world.height(s.enemy),
+        ) /
+          19,
+    );
+    const pan = Math.sin(angle(p, s.enemy) - yaw);
+    if (p.level === -1 && t > this.drip) {
+      const side = Math.sin(t * 7),
+        f = 510 + Math.random() * 370;
+      for (let j = 0; j < 3; j++)
+        this.hit(
+          f,
+          1.67 * f,
+          0.057 / (j + 1),
+          0.26,
+          false,
+          j % 2 ? -side : side,
+          j * 0.19,
+        );
+      this.drip = t + 1.3 + Math.random() * 3;
+    }
+    if (t > this.roomCue) {
+      this.roomCue = t + 4 + Math.random() * 7;
+      const at = (x: number, z: number, r: number) =>
+        Math.hypot(p.x - x, p.z - z) < r;
+      if (p.level === -1) {
+        // Pipe hammer, then a late metallic answer down the corridor
+        this.hit(317, 68, 0.22, 0.85, true, -pan);
+        for (const f of [171, 353, 692])
+          this.hit(f, f * 0.96, 0.053, 2.4, false, pan, 0.41);
+      } else if (at(108, -96, 21) || at(20, 86, 7)) {
+        for (const off of [0, 0.16, 0.68, 1.56, 1.72]) {
+          this.hit(3600, 450, 0.069, 0.27, true, -0.37, off);
+          this.hit(892, 887, 0.024, 0.128, false, -0.37, off);
+        }
+      } else if (at(28, -108, 32) || at(-154, -57, 16)) {
+        for (const f of [98, 146.8, 197, 293.2, 393.6])
+          this.hit(f, f * 0.997, 0.042, 6, false, 0.31);
+      } else if (at(-24, 4, 9) || (p.level === 3 && at(0, 5, 21))) {
+        for (const f of [207.65, 208.3, 415.3])
+          this.hit(
+            f,
+            f - 0.8,
+            0.058,
+            4,
+            false,
+            Math.sin(angle(p, { x: p.level === 3 ? 0 : -24, z: 4 }) - yaw),
+          );
+      } else if (inside) {
+        this.hit(514, 275, 0.068, 1.5, true, pan);
+        this.hit(127, 93, 0.054, 1.06, false, pan, 0.62);
+      }
+    }
     this.surf.gain.setTargetAtTime(
       (inside ? 0.03 : 0.12 + 0.19 * clamp(1 - shore(p.x, p.z) / 17)) *
         (0.82 + 0.28 * Math.sin(t * 0.93)),

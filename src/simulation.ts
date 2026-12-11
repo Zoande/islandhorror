@@ -20,6 +20,7 @@ export type Command = {
 };
 export type Footprint = Point & { yaw: number; side: number; time: number };
 export type Cue =
+  | "water"
   | "wood"
   | "gravel"
   | "tile"
@@ -98,7 +99,7 @@ export class Keeper {
   perceive(sim: Session, sound: number) {
     const p = sim.player,
       w = sim.world,
-      d = distance(this, p);
+      d = Math.hypot(distance(this, p), w.height(p) - w.height(this));
     const facing = Math.abs(wrap(angle(this, p) - this.yaw));
     const range =
       (sim.light ? 39 : sim.quiet ? 12 : 24) *
@@ -116,7 +117,12 @@ export class Keeper {
       return;
     }
     if (this.mode === "chase") this.seek(this.target, "inspect");
-    if (sound && d < sound * (w.clear(this, p) ? 1 : 0.59)) {
+    if (
+      sound &&
+      d <
+        sound *
+          (w.clear(this, p) ? 1 : this.level === (p.level ?? 0) ? 0.59 : 0.27)
+    ) {
       // Footfall bearings give approximate positions, sampled only at the event.
       const spread = Math.min(d * 0.21, 3.8);
       this.seek(
@@ -317,9 +323,24 @@ export class Session {
     let sound = 0;
     if (Math.floor(start / Math.PI) !== Math.floor(this.stride / Math.PI)) {
       const side = Math.floor(this.stride / Math.PI) % 2 === 0 ? 1 : -1;
-      const hard = sheltered(p.x, p.z) || ground(p.x, p.z) === 5.54;
-      this.cues.push(p.z > 144 ? "wood" : hard ? "tile" : "gravel");
-      sound = (cmd.quiet ? 1.9 : run ? 24 : 8) * (p.z > 144 ? 1.32 : 1);
+      const hard =
+        p.level === -1 || sheltered(p.x, p.z) || ground(p.x, p.z) === 5.54;
+      const flooded =
+        p.level === -1 &&
+        ((p.x < -42 && p.x > -130 && Math.abs(p.z - 20) < 2.78) ||
+          (p.x > 35 && p.x < 55 && Math.abs(p.z + 46.5) < 4.5));
+      this.cues.push(
+        flooded
+          ? "water"
+          : p.z > 144 || p.level > 0
+            ? "wood"
+            : hard
+              ? "tile"
+              : "gravel",
+      );
+      sound =
+        (cmd.quiet ? 1.9 : run ? 24 : 8) *
+        (flooded ? 1.55 : p.z > 144 ? 1.32 : 1);
       if (!cmd.quiet)
         this.trail.push({
           x: p.x + 0.12 * side * Math.cos(yaw),

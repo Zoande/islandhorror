@@ -178,7 +178,8 @@ export function shot(
   const { time, death } = sim;
   const shock = death ? 1 : 0;
   const fear =
-    clamp(1 - distance(k, p) / 16) * (sim.enemy.mode === "chase" ? 1 : 0.45);
+    clamp(1 - Math.hypot(distance(k, p), p.y - k.y) / 16) *
+    (sim.enemy.mode === "chase" ? 1 : 0.45);
   const walking = clamp(sim.speed / 4);
   const bob = sin(sim.stride * 2) * walking * 0.036 + 0.007 * sin(time * 2.55);
   const rush = smooth(0, 0.26, death);

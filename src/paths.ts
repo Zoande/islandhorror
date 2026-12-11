@@ -7,6 +7,7 @@ export const resolution = 1536;
 const size = 384,
   density = resolution / size;
 export const paths = new Uint8Array(resolution * resolution * 2).fill(255);
+export const pathSegments: number[][] = [];
 function line(
   x: number,
   z: number,
@@ -15,6 +16,7 @@ function line(
   width: number,
   channel: number,
 ) {
+  pathSegments.push([x, z, X, Z, width, channel]);
   const dx = X - x,
     dz = Z - z;
   for (
@@ -168,16 +170,16 @@ export function pathDistance(x: number, z: number) {
 }
 // Exact interpolation of the terrain triangles under the tiny stones.
 function yAt(x: number, z: number) {
-  const a = Math.floor(x),
-    b = Math.floor(z),
-    u = x - a,
-    v = z - b;
+  const a = Math.floor(x / 2) * 2,
+    b = Math.floor(z / 2) * 2,
+    u = (x - a) * 0.5,
+    v = (z - b) * 0.5;
   const tl = terrain(a, b),
-    br = terrain(a + 1, b + 1);
+    br = terrain(a + 2, b + 2);
   return (
     tl * (1 - Math.max(u, v)) +
     br * Math.min(u, v) +
-    Math.abs(u - v) * (u > v ? terrain(a + 1, b) : terrain(a, b + 1))
+    Math.abs(u - v) * (u > v ? terrain(a + 2, b) : terrain(a, b + 2))
   );
 }
 export function litter(m: Mesh) {
@@ -190,6 +192,8 @@ export function litter(m: Mesh) {
       z = random() * 282 - 132;
     if (
       (Math.abs(x) < 29.5 && z >= -29 && z < 14) ||
+      (Math.abs(x + 138) < 2.4 && z > 21.6 && z < 30.4) ||
+      (Math.abs(x - 58) < 2.4 && z > -52.4 && z < -43.6) ||
       (z > 143.9 && Math.abs(x - 9) < 2.1)
     )
       continue;

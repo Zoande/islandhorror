@@ -125,6 +125,12 @@ fn material(p:vec3f,n:vec3f,kind:i32,base:vec3f)->vec3f{
    let seam=max(abs(fract(p.x*1.25)-.5),abs(fract(p.z*1.25)-.5));
    c*=.82+.31*grime-.23*smoothstep(.47,.5,seam);
  }
+ case 15:{
+   let strata=fbm(u*vec2f(.77,5.3)+grime*.72);
+   let seam=smoothstep(.04,.12,abs(strata-.48));
+   let moss=smoothstep(.47,.75,fbm(u*.74)+max(n.y,0.)*.29);
+   c=mix(c,vec3f(.15,.23,.095),moss*.71)*(.21+.37*grit+.29*seam+.67*strata);
+ }
  case 14:{
    let lozenge=abs(fract((u*vec2f(2.5,2.1))+.5)-.5);
    let thread=abs(lozenge.x+lozenge.y-.34);
@@ -143,7 +149,7 @@ fn shade(v:Surf,reflection:bool)->vec4f{
  let view=(eye-p)/max(.001,d);
  let n=select(-v.n,v.n,dot(v.n,view)>=0.);
  let k=i32(round(v.c.w*255.));
- let albedo=material(p,n,k,v.c.rgb);
+ var albedo=material(p,n,k,v.c.rgb);
  let ms=shadowUV(f.moon*vec4f(p+n*.046,1));
  let sunlit=textureSampleCompareLevel(moonDepth,cmp,ms.xy,ms.z-.00042);
  let leaf=k==8;
@@ -168,7 +174,11 @@ fn shade(v:Surf,reflection:bool)->vec4f{
   if(dd<l.pos.w*l.pos.w){
     let dir=normalize(diff);
     let fade=sat(1.-dd/(l.pos.w*l.pos.w));
-    let flicker=.975+.025*sin(f.eye.w*23.+l.pos.x);
+    var flicker=.975+.025*sin(f.eye.w*23.+l.pos.x);
+    if below && l.rgb.x<.42{
+      let surge=sin(f.eye.w*.74+l.pos.x*1.3+l.pos.z);
+      flicker*=1.-.77*smoothstep(.938,.996,surge)*smoothstep(.15,.55,noise(vec2f(floor(f.eye.w*11.),l.pos.x)));
+    }
     let spill=select(1.,.04,below!=(l.pos.y<4.88) && (indoor||below));
     let cut=select(1.,1.-smoothstep(3.55,4.52,abs(diff.y)),indoor);
     let a=spill*cut*l.rgb.xyz*(fade*fade*5.*flicker/(1.+dd*.73));
@@ -182,6 +192,11 @@ fn shade(v:Surf,reflection:bool)->vec4f{
   let vis=textureSampleCompareLevel(beamDepth,cmp,ss.xy,ss.z-.00026);
   let beamPower=(.28*smoothstep(.83,.94,spot)+.72*smoothstep(.92,.995,spot));
   lighting+=vec3f(1.,.945,.768)*vis*f.look.w*beamPower*(.16+.84*sat(dot(view,n)))*2.65/(1.+.037*d*d);
+ }
+ if k==2 && below {
+    let leak=fbm(vec2f(p.x+p.z,p.y*.14)*3.1);
+    let tide=1.-smoothstep(1.33,1.68,p.y+.32*noise(p.xz*4.));
+    albedo*=mix(vec3f(1.),vec3f(.27,.44,.28),sat(tide+.67*smoothstep(.56,.76,leak)));
  }
  var col=albedo*lighting+spec*fleck;
  if k==6 {col=v.c.rgb*2.6;}
