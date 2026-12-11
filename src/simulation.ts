@@ -43,15 +43,22 @@ const patrol = [
   pos(0, -1),
   pos(16, -1),
   pos(22, -12),
-  pos(12, -15),
-  pos(0, -14),
+  pos(6, -12),
+  pos(0, -24, 1),
+  pos(17, -23, 1),
+  pos(0, -24, 1),
+  pos(0, -11),
   pos(0, 4),
   pos(0, 24),
   pos(8, 43),
   pos(0, 17),
   pos(24, 16),
-  pos(28, 1),
+  pos(28, -1),
   pos(20, -1),
+  pos(10, -23),
+  pos(10, -12, -1),
+  pos(-21, -7, -1),
+  pos(-10, -23),
   pos(0, -1),
 ];
 type Mode = "patrol" | "chase" | "inspect" | "search";
@@ -156,7 +163,7 @@ export class Keeper {
       this.path = world.clear(this, this.target, true)
         ? [this.target]
         : world.route(this, this.target);
-      this.repath = this.mode === "chase" ? 0.28 : 1.35;
+      this.repath = this.mode === "chase" ? 0.28 : 30;
     }
     while (this.path.length && distance(this, this.path[0]) < 0.115)
       this.path.shift();

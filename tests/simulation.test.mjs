@@ -10,7 +10,7 @@ const m = landscape(
   e,
   Uint8Array.from(gunzipSync(fs.readFileSync("public/estate.bin"))).buffer,
 );
-const w = new World(e.blocks);
+const w = new World(e);
 const idle = {
   forward: 0,
   right: 0,
@@ -77,7 +77,7 @@ test("patrol reaches driveway and returns inside without sensing spawn", () => {
     if (k.z > 30) drive = true;
     if (drive && k.z < 1) returned = true;
     assert.equal(k.mode, "patrol");
-    assert.ok(w.free(k.x, k.z));
+    assert.ok(w.free(k.x, k.z, 0.28, k.level));
   }
   assert.ok(drive && returned);
 });

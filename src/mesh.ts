@@ -12,6 +12,16 @@ export function landscape(estate: Estate, asset: ArrayBuffer) {
   const vertex = (x: number, z: number): V => [x, terrain(x, z), z];
   for (let x = -190; x < 190; x += 2)
     for (let z = -164; z < 164; z += 2) {
+      if (
+        estate.stairs?.some(
+          (s) =>
+            s.low === -1 &&
+            Math.abs(x + 1 - s.x) < s.w / 2 &&
+            z >= s.z - s.run &&
+            z < s.z,
+        )
+      )
+        continue;
       m.quad(
         vertex(x, z),
         vertex(x + 2, z),
@@ -99,7 +109,7 @@ export function landscape(estate: Estate, asset: ArrayBuffer) {
   for (const [x, z, h, lean, a] of [
     [2.3, 142, 11, 1, 2],
     [15.4, 144, 10, 2.4, 0],
-    [20.6, 141, 13, 2.6, 0.6],
+    [17.6, 145, 13, 2.6, 0.6],
     [-4, 144, 8, 2, 2],
     [15, 135, 12, 2, -1],
     [-3, 134, 12, 2, 2],
@@ -151,10 +161,10 @@ export function landscape(estate: Estate, asset: ArrayBuffer) {
     [-80, 53],
     [51, -26],
     [72, -19],
-    [21, -62],
+    [30, -65],
     [45, 3],
     [-64, -22],
-    [-54, 34],
+    [-48, 34],
     [-42, 40],
     [26, 47],
     [-23, 38],

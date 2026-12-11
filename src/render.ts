@@ -2,11 +2,12 @@ import { paths, resolution } from "./paths.ts";
 import { lightGrid } from "./lights.ts";
 import { mat4 } from "gl-matrix";
 import { Mesh, type V, add, scale } from "./geometry.ts";
-import { distance, rng, sheltered, type Lamp } from "./world.ts";
+import { rng, sheltered, type Lamp } from "./world.ts";
 import source from "./island.wgsl?raw";
 
 export type Camera = {
   eye: V;
+  underground?: boolean;
   yaw: number;
   pitch: number;
   time: number;
@@ -317,13 +318,13 @@ export async function createRenderer(
           black,
           width,
           height,
-          +sheltered(eye[0], eye[2]),
+          +(cam.underground || sheltered(eye[0], eye[2])),
           plane,
         ],
         64,
       );
       const dist = (l: Lamp) =>
-        distance({ x: l[0], z: l[2] }, { x: eye[0], z: eye[2] });
+        (l[0] - eye[0]) ** 2 + (l[1] - eye[1]) ** 2 + (l[2] - eye[2]) ** 2;
       const nearby = lamps.slice().sort((a, b) => dist(a) - dist(b));
       nearby.slice(0, 12).forEach((l, i) => frame.set([...l, 0], 80 + i * 8));
       gpu.queue.writeBuffer(uniform, 0, frame);

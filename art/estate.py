@@ -28,7 +28,11 @@ red='8e242209'
 glow='ff522406'
 water='16565c0a'
 verts,faces,colors=[],[],[]
-blocks,lights=[],[]
+level=0
+class Barriers(list):
+    def append(self,b):
+        super().append(b+[level] if len(b)==5 else b)
+blocks,lights=Barriers(),[]
 mats={}
 
 def face(c,*points):
@@ -156,15 +160,8 @@ def wall(x,y,z,length,side,openings,h=4.5,c=stone):
     span(lime,0,h-.3,length,.31,.47)
 
 Y=5.54
-box(stone,0,4.7,1,40.4,.78,24.4)
-box(tile,0,5.48,1,40.4,.06,24.4)
-for i in range(3):
-    for s in (-1,1):
-        box(lime,0,4.9,1+s*(12.5+i*.6),40.4,.46-i*.18,.6)
-        box(lime,s*(20.5+i*.6),4.9,1,.6,.46-i*.18,24.4)
-finish('01 • Limestone terrace')
 for z in (-10,8):
-    wall(0,Y,z,38,False,[(0,3.2,'door')]+[(s*u,2.4,'win') for s in (-1,1) for u in (3.85,7.8,12,16.5)])
+    wall(0,Y,z,38,False,[(0,3.2,'door')]+[(s*u,2.4,'door' if z==-10 and u==7.8 else 'win') for s in (-1,1) for u in (3.85,7.8,12,16.5)])
 for x in (-19,19):
     wall(x,Y,-1,18,True,[(-6.1,2.6,'win'),(0,2,'door'),(5.5,2.6,'win')])
 # Four rooms per wing around a continuous east-west passage
@@ -173,22 +170,7 @@ for s in (-1,1):
         wall(x*s,Y,-1,18,True,[(0,2.7,'door'),(-6,1.65,'door'),(5,1.65,'door')],c=lime)
     for z in (-2.65,.65):
         wall(s*12.3,Y,z,13.4,False,[(-2.6*s,1.9,'door'),(4*s,1.8,'door')],c=lime)
-    box(wood,s*12.3,Y+4.49,-1,13.4,.15,18)
-    hip(s*12.3,Y+4.8,-1,14.6,19.5,3.35)
-    for z in (-8,4):
-        box(stone,s*10,Y+6,z,1.1,2.4,1.1)
-        box(lime,s*10,Y+8.28,z,1.38,.26,1.38)
 finish('02 • East and west suites')
-# Clerestory over the full height gallery
-for z in (-10,8):
-    box(lime,0,Y+4.5,z,11.3,.52,.38)
-    box(lime,0,Y+6.6,z,11.3,.52,.38)
-    for x in range(-5,6):box(wood,x,Y+5,z,.12,1.6,.16)
-    box(wood,0,Y+5.8,z,11.2,.06,.12)
-for s in (-1,1):
-    box(lime,s*5.6,Y+4.5,-1,.38,2.64,18)
-box(wood,0,Y+7,-1,11.4,.28,18.3)
-hip(0,Y+7.3,-1,12.7,19.5,3.8)
 for i in range(-2,3):arch(i*4.05,Y,12.42,3.64,4.65)
 for i in range(6):
     x=(i-2.5)*4.05
@@ -199,16 +181,16 @@ for i in range(6):
         box(metal,x,Y+2.25,12.91,.09,.07,.6)
         lamp(x,Y+2.52,13.14,1.4,9)
 box(lime,0,Y+4.55,10.48,21,.3,5.3)
-hip(0,Y+4.99,10.45,21.5,5.6,1.65)
+hip(0,Y+4.99,10.45,21.5,5.6,1.21)
 for x in (-3.75,3.75):
     for z in (-8.2,-2.8,.85,6.45):
         pillar(lime,x,Y,z,.31,5,.235,14)
         blocks.append([x,z,.65,.65,1])
         for h,r in [(0,.47),(.22,.38),(4.6,.39),(4.81,.49)]:
             pillar(white,x,Y+h,z,r,.2)
-        box(wood,x,Y+5,z,.45,2,.45)
+        box(wood,x,Y+5,z,.45,3.72,.45)
     box(wood,x,Y+5,-1,.6,.3,18)
-for z in (-8.2,-2.8,.85,6.45):box(wood,0,Y+6.75,z,11.3,.3,.38)
+for z in (-8.2,-2.8,.85,6.45):box(wood,0,Y+8.41,z,11.3,.3,.38)
 finish('03 • Arcade and gallery')
 for i in range(-7,7):
     for j in range(-12,10):
@@ -235,7 +217,7 @@ for s in (-1,1):
             pillar(light,s*4.86,Y+1.4,z+j*.9,.04,.14,.006)
         lights.append([s*4.72,Y+1.5,z,4,.9,.28,.08])
 for z in (3.5,-5.5):
-    pillar(metal,0,Y+4,z,.026,3)
+    pillar(metal,0,Y+4,z,.026,5)
     pillar(gold,0,Y+3.35,z,.12,.87,.04)
     for i in range(10):
         a,b=i*pi/5,(i+1)*pi/5
@@ -357,6 +339,8 @@ box(black,5.2,.21,61,.64,.99,.6)
 finish('12 • Launch')
 exec((root/'art/grounds.py').read_text())
 exec((root/'art/perimeter.py').read_text())
+exec((root/'art/house.py').read_text())
+exec((root/'art/cellar.py').read_text())
 # Bake triangles from Blender meshes. Packed sRGB and surface occupy one word.
 with gzip.GzipFile(filename=str(root/'public/estate.bin'),mode='wb',mtime=0,compresslevel=6) as out:
     for obj in bpy.context.scene.objects:
@@ -368,5 +352,5 @@ with gzip.GzipFile(filename=str(root/'public/estate.bin'),mode='wb',mtime=0,comp
             for i in tri.vertices:
                 p=mesh.vertices[i].co
                 out.write(struct.pack('<6f4s',p.x,p.z,-p.y,n.x,n.z,-n.y,c))
-(root/'public/estate.json').write_text(json.dumps(dict(blocks=blocks,lights=lights),separators=(',',':')))
+(root/'public/estate.json').write_text(json.dumps(dict(blocks=blocks,lights=lights,floors=floors,stairs=stairs),separators=(',',':')))
 bpy.ops.wm.save_as_mainfile(filepath=str(root/'art/estate.blend'))

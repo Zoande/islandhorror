@@ -16,7 +16,7 @@ struct Frame {
 @group(0) @binding(9) var depthTex:texture_depth_2d;
 
 @group(0) @binding(11) var lanes:texture_2d<f32>;
-struct Bank { lamps:array<Lamp,256>, cells:array<u32,307200> }
+struct Bank { lamps:array<Lamp,512>, cells:array<u32,307200> }
 @group(0) @binding(10) var<storage,read> bank:Bank;
 
 const sun=vec3f(-.284,.311,-.907);
@@ -143,9 +143,11 @@ fn shade(v:Surf,reflection:bool)->vec4f{
  let leaf=k==8;
  let moonlight=select(max(0.,dot(n,sun)),.24+.52*abs(dot(n,sun)),leaf);
  var ambient=(.203+.136*n.y)*vec3f(.59,.86,1.);
- let indoor=abs(p.x)<19.2&&p.z<8.1&&p.z> -10.1&&p.y<12.5;
+ let indoor=abs(p.x)<28.97&&p.z<7.94&&p.z> -27.96&&p.y<22.5;
+ let below=p.y<4.88 && ((abs(p.x)<43.&&abs(p.z+4.)<33.)||(p.x< -42.&&p.x> -149.&&abs(p.z-25.)<11.)||(abs(p.x-44.)<18.&&abs(p.z+46.)<11.));
  if indoor {ambient*=.31;}
  var lighting=ambient+cold*sunlit*moonlight*(.74+f.fx.x*1.46)+f.fx.x*cold*.22;
+ if below {lighting=vec3f(.007,.017,.021);}
  let wet=select(.075,.52,(k==5||k==9||k==0||k==3||k==10)&&n.y>.38);
  var fleck=noise(p.xz*15.)*.64+.37;
  if k==0 { fleck*=.28+1.84*smoothstep(.53,.69,fbm(p.xz*1.37)); }
@@ -160,7 +162,9 @@ fn shade(v:Surf,reflection:bool)->vec4f{
     let dir=normalize(diff);
     let fade=sat(1.-dd/(l.pos.w*l.pos.w));
     let flicker=.975+.025*sin(f.eye.w*23.+l.pos.x);
-    let a=l.rgb.xyz*(fade*fade*5.*flicker/(1.+dd*.73));
+    let spill=select(1.,.04,below!=(l.pos.y<4.88) && (indoor||below));
+    let cut=select(1.,1.-smoothstep(3.55,4.52,abs(diff.y)),indoor);
+    let a=spill*cut*l.rgb.xyz*(fade*fade*5.*flicker/(1.+dd*.73));
     lighting+=a*(.11+.89*sat(dot(dir,n)));
     spec+=wet*a*pow(sat(dot(reflect(-dir,n),view)),10.);
   }

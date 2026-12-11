@@ -5,9 +5,9 @@ import type { Lamp } from "./world.ts";
 export function lightGrid(lamps: Lamp[]) {
   const side = 80,
     capacity = 48;
-  if (lamps.length > 256) throw Error("Increase static light bank capacity");
-  const data = new Float32Array(256 * 8 + side * side * capacity);
-  const indices = new Uint32Array(data.buffer, 256 * 8 * 4);
+  if (lamps.length > 512) throw Error("Increase static light bank capacity");
+  const data = new Float32Array(512 * 8 + side * side * capacity);
+  const indices = new Uint32Array(data.buffer, 512 * 8 * 4);
   lamps.forEach((lamp, index) => {
     data.set(lamp, index * 8);
     const [x, , z, r] = lamp;

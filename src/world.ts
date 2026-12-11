@@ -88,6 +88,11 @@ export function terrain(x: number, z: number) {
     const margin = Math.max(Math.abs(x - a) - w / 2, Math.abs(z - b) - d / 2);
     if (margin < 11) h += (y - h) * smooth(11, 1, margin);
   }
+  if (x < -98 && x >= -154 && z >= 10 && z <= 42)
+    h +=
+      Math.max(0, 5 - h) *
+      smooth(9, 3, Math.abs(z - 20)) *
+      smooth(-154, -146, x);
   return h;
 }
 export function deck(x: number, z: number) {
@@ -95,13 +100,13 @@ export function deck(x: number, z: number) {
 }
 export function ground(x: number, z: number) {
   if (deck(x, z)) return 1.3;
-  if (Math.abs(x) <= 20.2 && z >= -11.2 && z <= 13.2) return 5.54;
-  if (Math.abs(x) <= 20.2 && z > 13.2 && z < 15)
+  if (Math.abs(x) <= 30 && z >= -29.2 && z <= 13.2) return 5.54;
+  if (Math.abs(x) <= 30 && z > 13.2 && z < 15)
     return 5 + (0.54 * (15 - z)) / 1.8;
-  if (Math.abs(x) <= 20.2 && z < -11.2 && z > -13)
-    return 5 + (0.54 * (z + 13)) / 1.8;
-  if (z >= -11.2 && z <= 13.2 && Math.abs(x) < 22)
-    return 5 + (0.54 * (22 - Math.abs(x))) / 1.8;
+  if (Math.abs(x) <= 30 && z < -29.2 && z > -31)
+    return 5 + (0.54 * (z + 31)) / 1.8;
+  if (z >= -29.2 && z <= 13.2 && Math.abs(x) < 31.8)
+    return 5 + (0.54 * (31.8 - Math.abs(x))) / 1.8;
   return terrain(x, z);
 }
 

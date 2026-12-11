@@ -230,6 +230,7 @@ export function shot(
   }
   return {
     eye,
+    underground: p.level === -1,
     yaw: death ? facing + shiver : yaw,
     pitch: death ? 0.035 + shiver : pitch + 0.004 * walking * sin(sim.stride),
     time,

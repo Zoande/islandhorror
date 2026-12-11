@@ -135,7 +135,7 @@ export class Sound {
   update(s: Session, yaw: number) {
     const t = this.ctx.currentTime,
       p = s.player;
-    const inside = sheltered(p.x, p.z);
+    const inside = p.level === -1 || sheltered(p.x, p.z);
     const fear = clamp(1 - distance(p, s.enemy) / 19);
     this.surf.gain.setTargetAtTime(
       (inside ? 0.03 : 0.12 + 0.19 * clamp(1 - shore(p.x, p.z) / 17)) *
