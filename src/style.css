@@ -30,16 +30,16 @@ canvas {
 }
 #lobby {
   background: linear-gradient(
-    90deg,
+    270deg,
     transparent 36%,
     rgba(4, 8, 9, 0.21) 52%,
-    rgba(3, 7, 9, 0.91) 76%,
-    #020507 100%
+    rgba(3, 7, 9, 0.58) 76%,
+    #020507ec 100%
   );
   display: flex;
-  justify-content: flex-end;
+  justify-content: flex-start;
   align-items: center;
-  padding-right: 7vw;
+  padding-left: 7vw;
   transition: opacity 0.55s;
 }
 #lobby.gone {
@@ -61,6 +61,7 @@ canvas {
 .crest {
   display: flex;
   align-items: center;
+  margin-bottom: 5vh;
   gap: 4%;
   justify-content: center;
   color: var(--gold);
@@ -82,15 +83,7 @@ canvas {
   width: 32%;
   max-height: 10vh;
 }
-h1 {
-  font-size: clamp(38px, 3.8vw, 60px);
-  text-transform: uppercase;
-  letter-spacing: 0.123em;
-  margin: 1.75vh -0.3em 7.3vh -0.16em;
-  font-weight: 400;
-  text-shadow: 0 2px 20px #cfb37530;
-  color: #efe9d8;
-}
+
 #actions {
   margin: auto;
   width: 88%;
@@ -205,19 +198,15 @@ button.back:hover {
 }
 @media (max-width: 720px) {
   #lobby {
-    padding-right: 4vw;
+    padding-left: 4vw;
   }
   .panel {
     max-width: 45vw;
   }
-  h1 {
-    font-size: 5.7vw;
-  }
+
 }
 @media (max-height: 540px) {
-  h1 {
-    margin-bottom: 3vh;
-  }
+
   #actions {
     gap: 7px;
   }

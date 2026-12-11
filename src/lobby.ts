@@ -264,16 +264,16 @@ export class Lobby {
       p = this.people.find((p) => p.id === this.id)!;
     const u = smooth(-approach, 0, this.elapsed);
     const wave = 1 - u;
-    const x = p.x + (10.56 - p.x + 0.071 * Math.sin(t * 0.37)) * wave;
-    const z = p.z + (167.1 - p.z + Math.sin(t * 0.29) * 0.08) * wave;
+    const x = p.x + (12.28 - p.x + 0.071 * Math.sin(t * 0.37)) * wave;
+    const z = p.z + (171.6 - p.z + Math.sin(t * 0.29) * 0.08) * wave;
     const y =
       2.94 +
-      wave * (0.85 + 0.044 * Math.sin(t * 0.57)) +
+      wave * (3.49 + 0.044 * Math.sin(t * 0.57)) +
       (0.52+(164.4-p.z)*0.28) * Math.sin(Math.PI * u);
     return {
       eye: [x, y, z],
-      yaw: -0.058 - 0.073 * wave,
-      pitch: -0.038 - 0.321 * wave - 0.22 * Math.sin(Math.PI * u),
+      yaw: -0.058 - 0.502 * wave,
+      pitch: -0.038 - 0.178 * wave - 0.365 * Math.sin(Math.PI * u),
       flash: 0,
       time: t,
       storm: 0,
