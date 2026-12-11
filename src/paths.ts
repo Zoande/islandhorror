@@ -3,8 +3,8 @@ import { type Mesh, type V, color } from "./geometry.ts";
 
 // Rasterize distance from each path once, in metres relative to its half-width.
 // The renderer and the scatter pass sample the same field.
-export const resolution = 768;
-const size = 128,
+export const resolution = 1536;
+const size = 384,
   density = resolution / size;
 export const paths = new Uint8Array(resolution * resolution * 2).fill(255);
 function line(
@@ -18,17 +18,17 @@ function line(
   const dx = X - x,
     dz = Z - z;
   for (
-    let j = Math.floor((64 + Math.min(z, Z) - width * 2) * density);
-    j < Math.ceil((64 + Math.max(z, Z) + width * 2) * density);
+    let j = Math.floor((192 + Math.min(z, Z) - width * 2) * density);
+    j < Math.ceil((192 + Math.max(z, Z) + width * 2) * density);
     j++
   ) {
     for (
-      let i = Math.floor((64 + Math.min(x, X) - width * 2) * density);
-      i < Math.ceil((64 + Math.max(x, X) + width * 2) * density);
+      let i = Math.floor((192 + Math.min(x, X) - width * 2) * density);
+      i < Math.ceil((192 + Math.max(x, X) + width * 2) * density);
       i++
     ) {
-      const a = (i + 0.5) / density - 64 - x,
-        b = (j + 0.5) / density - 64 - z;
+      const a = (i + 0.5) / density - 192 - x,
+        b = (j + 0.5) / density - 192 - z;
       const t = clamp((a * dx + b * dz) / (dx * dx + dz * dz));
       const d = Math.hypot(a - t * dx, b - t * dz);
       const at = (j * resolution + i) * 2 + channel;
@@ -43,67 +43,125 @@ function trail(width: number, channel: number, ...points: number[][]) {
     line(x, z, a, b, width, channel);
   }
 }
-for (let z = 20; z < 48; z++) line(drive(z), z, drive(z + 1), z + 1, 2.14, 0);
-trail(1.59, 0, [0, 24], [14, 24], [26, 25], [33, 22], [34, 11], [34, 2]);
-trail(1.34, 0, [-32, -15], [-21, -15.3], [2, -15], [21, -15], [29, -13.6]);
-trail(0.86, 1, [-32, 6], [-32, 3.8], [-31, -2], [-29, -11], [-29, -21]);
-trail(0.79, 1, [-10, -15], [-10, -23]);
-trail(0.89, 1, [15, -15], [15, -23]);
+for (let z = 20; z < 144; z++) line(drive(z), z, drive(z + 1), z + 1, 2.52, 0);
 trail(
-  0.73,
+  1.95,
+  0,
+  [0, 60],
+  [28, 58],
+  [53, 55],
+  [79, 52],
+  [81, 27],
+  [86, 18],
+  [86, -32],
+  [79, -48],
+  [68, -37],
+  [39, -36],
+  [31, -35],
+  [0, -35],
+  [-47, -37],
+  [-79, -34],
+  [-82, 10],
+  [-76, 49],
+  [-55, 56],
+  [-31, 54],
+  [0, 60],
+);
+trail(1.72, 0, [0, 26], [-39, 26], [-63, 23], [-63, 9], [-58, -5]);
+trail(1.7, 0, [0, 26], [35, 27], [54, 25], [79, 24]);
+trail(1.84, 0, [52, 40], [52, 56]);
+trail(1.6, 0, [60, -7], [61, 12], [54, 25]);
+trail(1.32, 0, [-96, 7], [-79, 9], [-58, 8], [-44, 3], [-38, -1], [-29, -1]);
+trail(1.48, 0, [29, -1], [48, -1], [61, 3], [86, 1], [98, 1]);
+trail(
+  1.58,
+  0,
+  [0, -29],
+  [0, -37],
+  [-5, -42],
+  [0, -63],
+  [0, -75],
+  [11, -86],
+  [28, -92],
+  [28, -103],
+);
+trail(1.89, 0, [9, 143], [29, 142], [29, 134]);
+for (const [x, z] of [
+  [-46, -53],
+  [-20, -59],
+  [20, -59],
+  [48, -52],
+])
+  trail(1.14, 1, [x, -35], [x, z]);
+for (const s of [-1, 1]) {
+  trail(1.17, 1, [s * 34, 26], [s * 36, 9], [s * 34, -18], [s * 32, -36]);
+  trail(0.9, 1, [s * 4, 17], [s * 26, 17], [s * 34, 12]);
+  trail(0.86, 1, [s * 24, 26], [s * 21, 38], [s * 9, 51], [0, 57]);
+}
+trail(
+  1.21,
   1,
-  [-32, -14],
-  [-38, -19],
-  [-37, -31],
-  [-30, -33],
-  [-18, -32],
-  [-3, -29],
-  [1, -25],
-  [2, -20],
+  [96, 1],
+  [105, -10],
+  [118, -26],
+  [104, -52],
+  [108, -96],
+  [84, -101],
+  [60, -97],
+  [28, -90],
 );
 trail(
-  0.78,
+  0.98,
   1,
-  [0.5, 23],
-  [-10, 25],
-  [-24, 25],
-  [-32.5, 23],
-  [-34, 19],
-  [-31, 17],
-  [-23, 16],
-  [-16, 17],
-  [0, 17],
+  [0, -76],
+  [-27, -86],
+  [-52, -82],
+  [-75, -95],
+  [-98, -104],
+  [-98, -114],
 );
-trail(0.74, 1, [1, 17], [11, 17], [22.5, 16], [29, 14], [34, 11]);
-trail(0.72, 1, [22, -15], [22.8, -10], [24.6, -4], [23.7, 5], [22, 16]);
 trail(
-  0.79,
+  0.98,
   1,
-  [-23, 16],
-  [-25, 12],
-  [-24, 5],
-  [-25, -5],
-  [-23, -11],
-  [-23, -15],
+  [-96, 7],
+  [-113, 9],
+  [-125, 0],
+  [-127, -26],
+  [-126, -36],
+  [-143, -43],
+  [-154, -57],
 );
-trail(0.67, 1, [34, 6], [29, 4], [28, -3], [31, -11], [32, -14]);
+trail(1.08, 1, [-98, -104], [-127, -89], [-129, -58], [-126, -36]);
 trail(
-  0.74,
+  1.04,
   1,
-  [-22, -1],
-  [-32, -0.3],
-  [-37, -1],
-  [-43, -6],
-  [-49, -5],
-  [-54, 1],
+  [-116, 6],
+  [-126, 25],
+  [-139, 30],
+  [-132, 52],
+  [-119, 76],
+  [-89, 93],
+  [-61, 115],
+  [-19, 112],
+  [0, 108],
 );
-trail(0.59, 1, [34, 17], [38, 16], [43, 19], [47, 18], [53, 12]);
-trail(0.72, 1, [7, 41], [1, 40], [-8, 36], [-16, 34], [-23, 27], [-25, 24]);
-
-function at(x: number, z: number) {
+trail(1.08, 1, [9, 136], [-17, 138], [-64, 132], [-85, 118], [-115, 82]);
+trail(
+  0.98,
+  1,
+  [29, 136],
+  [52, 128],
+  [76, 124],
+  [106, 102],
+  [110, 54],
+  [99, 31],
+  [95, 1],
+);
+trail(1.12, 1, [-58, 26], [-59, 42], [-64, 54]);
+export function pathDistance(x: number, z: number) {
   const j =
-    (Math.floor((x + 64) * density) +
-      resolution * Math.floor((z + 64) * density)) *
+    (Math.floor((x + 192) * density) +
+      resolution * Math.floor((z + 192) * density)) *
     2;
   return Math.min(paths[j], paths[j + 1]) / 127;
 }
@@ -126,15 +184,15 @@ export function litter(m: Mesh) {
     circle = Math.PI * 2;
   const stone = [0xa09279, 0x645b51, 0x907b64, 0x675342, 0x433e37, 0xbbb197];
   const leaves = [0xab622c, 0x996134, 0x7d4919, 0xc0a354, 0x766c2d, 0x4d5426];
-  for (let i = 0; i < 20000; i++) {
-    const x = random() * 106 - 53,
-      z = random() * 87 - 36;
+  for (let i = 0; i < 65000; i++) {
+    const x = random() * 330 - 165,
+      z = random() * 282 - 132;
     if (
-      (Math.abs(x) < 20.5 && z >= -12 && z < 14) ||
-      (z > 47.9 && Math.abs(x - 9) < 2.1)
+      (Math.abs(x) < 29.5 && z >= -29 && z < 14) ||
+      (z > 143.9 && Math.abs(x - 9) < 2.1)
     )
       continue;
-    const d = at(x, z);
+    const d = pathDistance(x, z);
     if (d > 1.8 || (d < 0.72 && random() < 0.86)) continue;
     if (d > 1.08 && random() < 0.36) {
       for (let j = 0; j < 7; j++) {
@@ -178,7 +236,7 @@ export function litter(m: Mesh) {
       (z > 48 && Math.abs(x - 9) < 2)
     )
       continue;
-    if (at(x, z) < 0.69 && random() < 0.66) continue;
+    if (pathDistance(x, z) < 0.69 && random() < 0.66) continue;
     for (let j = 0; j < 9; j++) {
       const a = random() * circle,
         l = 0.08 + random() * 0.22;

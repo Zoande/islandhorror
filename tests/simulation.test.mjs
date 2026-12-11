@@ -27,12 +27,12 @@ test("dock connects to each wing, outbuilding and the north shore", () => {
     [-10, 4],
     [16, -6],
     [-16, 4],
-    [34, -3],
-    [-32, 11],
-    [15, -27],
-    [-10, -27],
-    [-29, -25],
-    [0, -40],
+    [79, 22],
+    [-58, 0],
+    [20, -59],
+    [-20, -59],
+    [-46, -53],
+    [0, -70],
   ]) {
     const path = w.route(s.player, { x, z });
     assert.ok(
@@ -93,13 +93,13 @@ test("a chase can cross the entrance, catch, black out and reset on the dock", (
   }
   assert.ok(caught);
   assert.equal(sim.cycle, 1);
-  assert.equal(sim.player.z, 68.65);
+  assert.equal(sim.player.z, 164.65);
   assert.equal(sim.fade, 1);
 });
 test("walking forward at spawn clears cargo and reaches land", () => {
   const s = new Session(w);
   for (let i = 0; i < 460; i++) s.tick({ ...idle, yaw: -0.058, forward: 1 });
-  assert.ok(s.player.z < 47, JSON.stringify(s.player));
+  assert.ok(s.player.z < 143, JSON.stringify(s.player));
   assert.ok(s.trail.length > 0);
 });
 test("quiet movement leaves no track and sprinting is limited", () => {

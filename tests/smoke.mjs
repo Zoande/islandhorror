@@ -32,7 +32,7 @@ try {
     };
   });
   await page.goto("http://127.0.0.1:4173");
-  await page.waitForFunction(() => window.frame?.[2] > 68);
+  await page.waitForFunction(() => window.frame?.[2] > 164);
   assert.equal(await page.locator("body > :not(script)").count(), 1);
   assert.equal(await page.locator("canvas").count(), 1);
   await page.mouse.click(360, 200);
@@ -42,7 +42,7 @@ try {
   await page.keyboard.press("f");
   await page.keyboard.down("w");
   await page.waitForFunction(
-    () => window.frame[2] < 67.5 && window.frame[7] === 1,
+    () => window.frame[2] < 163.5 && window.frame[7] === 1,
     null,
     { timeout: 60000 },
   );

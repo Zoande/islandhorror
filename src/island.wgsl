@@ -16,7 +16,7 @@ struct Frame {
 @group(0) @binding(9) var depthTex:texture_depth_2d;
 
 @group(0) @binding(11) var lanes:texture_2d<f32>;
-struct Bank { lamps:array<Lamp,64>, cells:array<u32,16384> }
+struct Bank { lamps:array<Lamp,256>, cells:array<u32,307200> }
 @group(0) @binding(10) var<storage,read> bank:Bank;
 
 const sun=vec3f(-.284,.311,-.907);
@@ -80,9 +80,9 @@ fn shadowUV(clip:vec4f)->vec3f{
 fn mist(color:vec3f,p:vec3f,d:f32)->vec3f{
  let tuft=noise(p.xz*.077-vec2f(.069*f.eye.w,0));
  let level=sat(1.-(p.y-2.)*.13);
- let amount=1.-exp(-d*(.0063+.005*tuft+.006*level*tuft)*smoothstep(0.,25.,d));
+ let amount=1.-exp(-d*(.0042+.0031*tuft+.0033*level*tuft)*smoothstep(0.,25.,d));
  let tint=haze*(.68+.34*tuft)+f.fx.x*cold*.54;
- return mix(color,tint,amount);
+ return mix(color,tint,max(amount,smoothstep(165.,235.,d)));
 }
 fn material(p:vec3f,n:vec3f,kind:i32,base:vec3f)->vec3f{
  let u=select(select(p.zy,p.xy,abs(n.z)>abs(n.x)),p.xz,abs(n.y)>.68);
@@ -93,7 +93,7 @@ fn material(p:vec3f,n:vec3f,kind:i32,base:vec3f)->vec3f{
  case 0:{
    let beach=vec3f(.76,.67,.5);
    let grass=mix(vec3f(.09,.17,.096),vec3f(.4,.42,.18),grime);
-   let lanesAt=textureSampleLevel(lanes,repeatSampler,p.xz/128.+.5,0.).rg*2.;
+   let lanesAt=textureSampleLevel(lanes,repeatSampler,p.xz/384.+.5,0.).rg*2.;
    let edge=(grime-.5)*.49+(grit-.5)*.22;
    let d=lanesAt.x*1.86;
    let gravel=noise(u*26.+vec2f(grit,grime)*1.48);
@@ -150,8 +150,8 @@ fn shade(v:Surf,reflection:bool)->vec4f{
  var fleck=noise(p.xz*15.)*.64+.37;
  if k==0 { fleck*=.28+1.84*smoothstep(.53,.69,fbm(p.xz*1.37)); }
  var spec=wet*cold*sunlit*pow(sat(dot(reflect(-sun,n),view)),18.);
- let cell=vec2u(clamp(floor(p.xz*.2)+16.,vec2f(0),vec2f(31)));
- let slot=(cell.x+cell.y*32u)*16u;
+ let cell=vec2u(clamp(floor(p.xz*.2)+40.,vec2f(0),vec2f(79)));
+ let slot=(cell.x+cell.y*80u)*48u;
  for(var j=1u;j<=bank.cells[slot];j++){
   let l=bank.lamps[bank.cells[slot+j]];
   let diff=l.pos.xyz-p;
@@ -194,7 +194,7 @@ fn shade(v:Surf,reflection:bool)->vec4f{
 }
 @vertex fn seaVert(@builtin(vertex_index)i:u32)->@builtin(position) vec4f{
  let corner=array<vec2f,6>(vec2f(-1,-1),vec2f(1,-1),vec2f(1,1),vec2f(-1,-1),vec2f(1,1),vec2f(-1,1));
- let p=corner[i]*205.;
+ let p=corner[i]*540.;
  return f.vp*vec4f(p.x,0,p.y,1);
 }
 @fragment fn sea(@builtin(position)coord:vec4f)->@location(0) vec4f{
@@ -207,14 +207,14 @@ fn shade(v:Surf,reflection:bool)->vec4f{
  let n=normalize(vec3f(ripples.x*.43,1.,ripples.y*.69));
  let shine=pow(sat(dot(reflect(v,n),sun)),180.);
  var reflection=textureSampleLevel(mirror,linearSampler,uv+ripples*vec2f(.091,.165),0.).rgb;
- if f.lens.w>0. || length(f.eye.xz)<31. { reflection=clouds(reflect(v,n)); }
+ if f.lens.w>0. || length(f.eye.xz)<116. { reflection=clouds(reflect(v,n)); }
  let fres=.25+.68*pow(1.-sat(dot(-v,n)),3.);
  var c=mix(vec3f(.015,.096,.112)*(1.+ripples.x),reflection,fres)+shine*cold*.83;
  return vec4f(mix(c,haze,smoothstep(45.,175.,d)),1);
 }
 fn distanceAt(uv:vec2f)->f32{
  let d=textureLoad(depthTex,vec2i(clamp(uv*f.lens.xy,vec2f(0),f.lens.xy-1.)),0);
- return 12./(200.-199.94*d);
+ return 24./(400.-399.94*d);
 }
 fn rain(uv:vec2f,s:f32,t:f32)->f32{
  let p=(uv+vec2f(-uv.y*.14,0.))*vec2f(180,14)*s-vec2f(0,t*8.);

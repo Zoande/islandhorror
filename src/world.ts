@@ -36,42 +36,62 @@ export function rng(seed: number) {
   return () =>
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
 }
+export const sites = [
+  // x,z, footprint width/depth, elevation
+  [14, 86, 10, 9, 5],
+  [29, 134, 18, 14, 1.3],
+  [28, -108, 18, 28, 8],
+  [108, -96, 20, 16, 10],
+  [-98, -114, 14, 14, 14],
+  [-154, -57, 10, 12, 8],
+  [-126, -36, 25, 24, 7],
+  [-125, 0, 31, 24, 6],
+  [-139, 30, 18, 20, 5],
+  [-19, 112, 12, 9, 4],
+];
 export function shore(x: number, z: number) {
   const a = Math.atan2(z, x);
   return (
-    (1 -
-      Math.pow(
-        Math.pow(Math.abs(x) / 64, 3) + Math.pow(Math.abs(z) / 54, 3),
-        1 / 3,
-      )) *
-      55 +
-    1.7 * Math.sin(5 * a) +
-    1.4 * Math.cos(9 * a) +
-    0.75 * Math.sin(0.53 * x + 0.28 * z)
+    (1 - Math.cbrt((Math.abs(x) / 180) ** 3 + (Math.abs(z) / 155) ** 3)) * 155 +
+    3.2 * Math.sin(5 * a) +
+    2.4 * Math.cos(9 * a) +
+    1.2 * Math.sin(0.28 * x + 0.17 * z)
   );
 }
 export function drive(z: number) {
-  return 9 * smooth(22, 48, z);
+  return (
+    9 * smooth(75, 144, z) +
+    7 *
+      Math.sin((z - 76) * 0.088) *
+      smooth(76, 88, z) *
+      (1 - smooth(126, 144, z))
+  );
 }
 export function terrain(x: number, z: number) {
+  const rim = Math.max(Math.abs(x) - 98, Math.abs(z) - 78);
+  if (rim <= 0) return 5;
   const s = shore(x, z),
     n =
-      Math.sin(0.37 * x + z * 0.18) * Math.sin(0.41 * z) +
-      0.4 * Math.cos(0.92 * x - 0.41 * z);
-  const rim = Math.min(40 - Math.abs(x), z + 35, 23 - z);
-  const coast =
-    Math.min(5, (s - 2) * 0.31) +
-    n * 0.48 +
-    (0.8 + 1.6 * Math.cos(0.16 * z + 0.12 * x)) * smooth(1, 10, s);
-  const road = 1.3 + 3.7 * smooth(48, 23, z);
-  let h =
-    coast +
-    (road - coast) * smooth(12, 2, Math.abs(x - drive(z))) * smooth(53, 48, z);
-  h += (5 - h) * smooth(-11, 0, rim);
+      Math.sin(0.117 * x + z * 0.18) * Math.sin(0.21 * z) +
+      0.4 * Math.cos(0.32 * x - 0.11 * z);
+  const cliff = smooth(24, -66, z);
+  const hill = 5.7 + 2.35 * n + cliff * 3.1 + Math.cos(0.1 * x) * 1.47;
+  let h = Math.min((s - 3) * (0.26 + cliff * 1.16), hill);
+  const road = 1.3 + 3.7 * smooth(144, 90, z);
+  h +=
+    (road - h) *
+    smooth(16, 3, Math.abs(x - drive(z))) *
+    smooth(153, 144, z) *
+    smooth(74, 82, z);
+  h += (5 - h) * smooth(18, 0, rim);
+  for (const [a, b, w, d, y] of sites) {
+    const margin = Math.max(Math.abs(x - a) - w / 2, Math.abs(z - b) - d / 2);
+    if (margin < 11) h += (y - h) * smooth(11, 1, margin);
+  }
   return h;
 }
 export function deck(x: number, z: number) {
-  return Math.abs(x - 9) < 1.9 && z >= 48 && z < 70;
+  return Math.abs(x - 9) < 1.9 && z >= 144 && z < 166;
 }
 export function ground(x: number, z: number) {
   if (deck(x, z)) return 1.3;
@@ -178,8 +198,8 @@ export class World {
   free(x: number, z: number, r = 0.28, level = 0) {
     if (this.blocked(x, z, r, false, level)) return false;
     if (level !== 0) return !!this.floor(x, z, level);
-    if (deck(x, z)) return Math.abs(x - 9) < 1.9 - r && z < 70 - r;
-    return terrain(x, z) > 0.24 && !(Math.abs(x - 9) < 2.1 && z >= 48);
+    if (deck(x, z)) return Math.abs(x - 9) < 1.9 - r && z < 166 - r;
+    return terrain(x, z) > 0.24 && !(Math.abs(x - 9) < 2.1 && z >= 144);
   }
   private advance(p: Point, x: number, z: number) {
     const level = this.transition(x, z, p.level ?? 0);
@@ -297,16 +317,18 @@ export class World {
   }
 }
 export function sheltered(x: number, z: number) {
-  return (
-    (Math.abs(x) < 19 && z < 8 && z > -10) ||
-    (x > 28.8 && x < 39.2 && z >= 0.5 && z < 4.4) ||
-    (Math.abs(x) < 10.3 && z >= 8 && z < 12.6) ||
-    [
-      [-29, -25, 11, 8],
-      [-10, -27, 9, 9],
-      [15, -27, 11, 9],
-      [34, -3, 8, 7],
-      [-32, 11, 10, 9],
-    ].some(([a, b, w, d]) => Math.abs(x - a) < w / 2 && Math.abs(z - b) < d / 2)
-  );
+  return [
+    [0, -10, 58, 36],
+    [0, 10, 21, 5],
+    [-46, -53, 11, 8],
+    [-20, -59, 9, 9],
+    [20, -59, 11, 9],
+    [79, 22, 9, 14],
+    [-58, 0, 10, 9],
+    [60, -7, 22, 20],
+    [52, 40, 22, 16],
+    [-64, 41, 20, 16],
+    [48, -52, 14, 14],
+    ...sites.slice(0, 6),
+  ].some(([a, b, w, d]) => Math.abs(x - a) < w / 2 && Math.abs(z - b) < d / 2);
 }

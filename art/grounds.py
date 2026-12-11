@@ -149,14 +149,16 @@ blocks.append([0,z,1.53,1.53,1])
 for s in (-1,1):
     garden_light(s*3.47,5,-18.04)
     bench(s*3.9,5,-25)
-    lamp(s*6.53,7.2,-10.51,.71,7)
-    urn(s*2.71,Y,-10.68,.78)
-    for j in range(3):box(tile,0,4.995,-13.7-j*1.28,3.15,.048,1.23)
-for x in (-26,27):
+    lamp(s*6.53,7.2,-7.51,.71,7)
+    urn(s*2.71,Y,-8.19,.78)
+    if s==1:
+        for j in range(3):box(tile,0,4.995,-11.7-j*1.28,3.15,.048,1.23)
+finish("15 • Fountain")
+for x in (-38,38):
     for z in (-11,-7,-3):vine(x,8.13,z+.09,2,18)
     lamp(x+1.33,7.54,-3,.88,7)
     bench(x+1.37,5,-8.5)
-finish('15 • Fountain and arbours')
+finish('Garden arbours')
 
 # East service lane. Rusted corrugated lean-to, an open yard and detached tank.
 def drum(x,z,c=rust):

@@ -36,7 +36,21 @@ def face(c,*points):
     verts.extend((x,-z,y) for x,y,z in points)
     colors.append(c)
 
+# Each module moves as a unit with its lights and colliders.
+placement = {'05':(-17,-28),'06':(-10,-32),'07':(5,-32),'08':(45,25),'09':(-26,-11),
+ 'Pool':(35,-26),'11':(0,96),'12':(0,96),'14 • Canvas loggia -29':(-17,-28),'14 • Canvas loggia -10':(-10,-32),'14 • Canvas loggia 15':(5,-32),'15':(0,-21),'16':(45,25),'17':(35,-26),'18':(-26,-11)}
+last_block=last_light=0
 def finish(name):
+    global last_block,last_light
+    dx,dz=placement.get(name,placement.get(name[:2],(0,0)))
+    for b in blocks[last_block:]:
+        b[0]+=dx
+        b[1]+=dz
+    for light in lights[last_light:]:
+        light[0]+=dx
+        light[2]+=dz
+    last_block,last_light=len(blocks),len(lights)
+    verts[:]=[(x+dx,y-dz,z) for x,y,z in verts]
     mesh=bpy.data.meshes.new(name)
     mesh.from_pydata(verts,[],faces)
     palette=list(dict.fromkeys(colors))
@@ -261,6 +275,7 @@ for s in (-1,1):
         if s==1:
             box(white,x,5.32,z-.38,1.98,.12,.87,0)
             face('adc3b801',(x+.62,5.4,z),(x+.62,5.4,z-.8),(x+1.2,6,z-.8),(x+1.2,6,z))
+finish("Pool")
 for i in range(2):
     for j in (-1,1):
         x=(-21,23)[i]
@@ -277,10 +292,10 @@ for x in (-5.8,5.8):
         b=x+s*i*.45
         box(metal,b,5,21,.058,1.9+.38*cos(i*.53),.058,0)
     for h in (5.32,6.34):box(metal,x+2.75*s,h,21,5.5,.07,.07)
-for x,z,w,d in [(-23,-2,.54,20),(26,4,.54,15),(-14,-18,18,.48),(12,-18,13,.48),(-38,-13,.48,22)]:
+for x,z,w,d in [(-50,-13,.54,19),(44,13,.54,15),(-18,-45,15,.48),(18,-45,15,.48),(-76,-13,.48,22)]:
     box(stone,x,4.81,z,w,1.96,d,1)
     box(lime,x,6.77,z,w+.14,.12,d+.14)
-for x in (-26,27):
+for x in (-38,38):
     for i in range(5):
         box(wood,x,5,-11+i*2,.24,2.95,.24,1)
         box(wood,x,7.8,-11+i*2,4.2,.26,.25)
@@ -341,6 +356,7 @@ pillar(glow,5.2,3.94,56,.072,.15)
 box(black,5.2,.21,61,.64,.99,.6)
 finish('12 • Launch')
 exec((root/'art/grounds.py').read_text())
+exec((root/'art/perimeter.py').read_text())
 # Bake triangles from Blender meshes. Packed sRGB and surface occupy one word.
 with gzip.GzipFile(filename=str(root/'public/estate.bin'),mode='wb',mtime=0,compresslevel=6) as out:
     for obj in bpy.context.scene.objects:

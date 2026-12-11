@@ -6,13 +6,13 @@ const w = new World([
   [9, 0, 1, 1, 0],
 ]);
 test("dock joins the driveway without a step or gap", () => {
-  for (let z = 66; z >= 16; z -= 0.1) {
+  for (let z = 164; z >= 16; z -= 0.1) {
     assert.ok(w.free(drive(z), z));
     assert.ok(
       Math.abs(ground(drive(z), z) - ground(drive(z - 0.1), z - 0.1)) < 0.05,
     );
   }
-  assert.equal(w.free(9, 71), false);
+  assert.equal(w.free(9, 167), false);
 });
 test("opaque walls interrupt sight, low barriers only stop movement", () => {
   for (const x of [0, 9]) {

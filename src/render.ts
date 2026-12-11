@@ -26,8 +26,8 @@ const layout: GPUVertexBufferLayout = {
 };
 function projection(origin: V, dir: V, angle: number, ratio = 1) {
   const p = angle
-    ? mat4.perspectiveZO(mat4.create(), angle, ratio, 0.06, 200)
-    : mat4.orthoZO(mat4.create(), -89, 89, -89, 89, 0.1, 220);
+    ? mat4.perspectiveZO(mat4.create(), angle, ratio, 0.06, 400)
+    : mat4.orthoZO(mat4.create(), -210, 210, -210, 210, 0.1, 510);
   return mat4.multiply(
     p,
     p,
@@ -150,7 +150,7 @@ export async function createRenderer(
         GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
     });
   const depthFormat = "depth32float";
-  const moon = tex(3072, 3072, depthFormat),
+  const moon = tex(4096, 4096, depthFormat),
     beam = tex(768, 768, depthFormat);
   const field = gpu.createTexture({
     size: [256, 256],
@@ -284,7 +284,7 @@ export async function createRenderer(
     bind(film, 0, 4, 5, 7, 8, 9);
   }
   const sun: V = [-0.284, 0.311, -0.907];
-  const moonVP = projection(scale(sun, 108), scale(sun, -1), 0);
+  const moonVP = projection(scale(sun, 249), scale(sun, -1), 0);
   let baked = false,
     serial = 0;
   return {
@@ -298,7 +298,7 @@ export async function createRenderer(
         -Math.cos(yaw) * Math.cos(pitch),
       ];
       const plane =
-        Math.hypot(eye[0] - 32, eye[2] + 23) < 22 && eye[1] > 5.2 ? 5.08 : 0;
+        Math.hypot(eye[0] - 67, eye[2] + 49) < 22 && eye[1] > 5.2 ? 5.08 : 0;
       const fov = 1.12 + 0.047 * fear - 0.19 * shock;
       const vp = projection(eye, dir, fov, width / height);
       frame.set(vp);
@@ -394,7 +394,7 @@ export async function createRenderer(
         solids(p, torch);
         p.end();
       }
-      if (serial++ === 0 || plane || Math.hypot(eye[0], eye[2]) > 31) {
+      if (serial++ === 0 || plane || Math.hypot(eye[0], eye[2]) > 116) {
         const p = pass(mirror, mirrorZ);
         set(p, cloud);
         p.draw(3);

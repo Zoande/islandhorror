@@ -221,7 +221,7 @@ export class Keeper {
 
 export class Session {
   world: World;
-  player = pos(9.26, 68.65);
+  player = pos(9.26, 164.65);
   enemy = new Keeper();
   time = 0;
   stride = 0;
@@ -311,8 +311,8 @@ export class Session {
     if (Math.floor(start / Math.PI) !== Math.floor(this.stride / Math.PI)) {
       const side = Math.floor(this.stride / Math.PI) % 2 === 0 ? 1 : -1;
       const hard = sheltered(p.x, p.z) || ground(p.x, p.z) === 5.54;
-      this.cues.push(p.z > 48 ? "wood" : hard ? "tile" : "gravel");
-      sound = (cmd.quiet ? 1.9 : run ? 24 : 8) * (p.z > 48 ? 1.32 : 1);
+      this.cues.push(p.z > 144 ? "wood" : hard ? "tile" : "gravel");
+      sound = (cmd.quiet ? 1.9 : run ? 24 : 8) * (p.z > 144 ? 1.32 : 1);
       if (!cmd.quiet)
         this.trail.push({
           x: p.x + 0.12 * side * Math.cos(yaw),
