@@ -18,11 +18,11 @@ export type Camera = {
   black: number;
 };
 const layout: GPUVertexBufferLayout = {
-  arrayStride: 28,
+  arrayStride: 20,
   attributes: [
     { format: "float32x3", offset: 0, shaderLocation: 0 },
-    { format: "float32x3", offset: 12, shaderLocation: 1 },
-    { format: "unorm8x4", offset: 24, shaderLocation: 2 },
+    { format: "snorm8x4", offset: 12, shaderLocation: 1 },
+    { format: "unorm8x4", offset: 16, shaderLocation: 2 },
   ],
 };
 function projection(origin: V, dir: V, angle: number, ratio = 1) {
@@ -36,8 +36,20 @@ function projection(origin: V, dir: V, angle: number, ratio = 1) {
   );
 }
 
+// Only positions need full precision. Pack both static and animated normals.
+function packVertex(mesh: Mesh, j: number, out: Uint32Array, at: number) {
+  const n = (v: number) => Math.round(v * 127) & 255;
+  out[at] = mesh.bytes[j];
+  out[at + 1] = mesh.bytes[j + 1];
+  out[at + 2] = mesh.bytes[j + 2];
+  out[at + 3] =
+    n(mesh.data[j + 3]) |
+    (n(mesh.data[j + 4]) << 8) |
+    (n(mesh.data[j + 5]) << 16);
+  out[at + 4] = mesh.bytes[j + 6];
+}
 // Reorder once into spatial batches. Camera and beam reuse the same vertex buffer.
-function indexMesh(mesh: Mesh) {
+function indexMesh(mesh: Mesh, vertices: Uint32Array) {
   const buckets = new Map<number, number[]>();
   // Cull sub-pixel debris in bulk. Keep long, thin geometry such as wires.
   const extent = (i: number) =>
@@ -50,14 +62,15 @@ function indexMesh(mesh: Mesh) {
       Math.abs(mesh.data[i + 16] - mesh.data[i + 2]),
     );
   for (let i = 0; i < mesh.size; i += 21) {
+    const size = extent(i);
     const id =
-      (extent(i) < 0.185 ? 10000 : 0) +
+      (size < 0.19 ? 20000 : size < 0.61 ? 10000 : 0) +
       Math.floor(mesh.data[i] / 13) +
       100 * Math.floor(mesh.data[i + 2] / 13);
     if (!buckets.has(id)) buckets.set(id, []);
     buckets.get(id)!.push(i);
   }
-  const vertices = new Uint32Array(mesh.size);
+
   let first = 0;
   const chunks = Array.from(buckets.entries(), ([key, ids]) => {
     let x0 = 1e3,
@@ -68,9 +81,9 @@ function indexMesh(mesh: Mesh) {
       y1 = -1e3;
     const start = first;
     for (const i of ids) {
-      vertices.set(mesh.bytes.subarray(i, i + 21), first);
-      first += 21;
       for (let j = i; j < i + 21; j += 7) {
+        packVertex(mesh, j, vertices, first);
+        first += 5;
         const x = mesh.data[j],
           y = mesh.data[j + 1],
           z = mesh.data[j + 2];
@@ -83,16 +96,16 @@ function indexMesh(mesh: Mesh) {
       }
     }
     return {
-      detail: key > 5000,
-      first: start / 7,
-      count: (first - start) / 7,
+      limit: key > 15000 ? 34 : key > 5000 ? 72 : 236,
+      first: start / 5,
+      count: (first - start) / 5,
       x: (x0 + x1) / 2,
       y: (y0 + y1) / 2,
       z: (z0 + z1) / 2,
       r: 0.51 * Math.hypot(x1 - x0, y1 - y0, z1 - z0) + 0.2,
     };
   });
-  return { vertices, chunks };
+  return chunks;
 }
 export async function createRenderer(
   canvas: HTMLCanvasElement,
@@ -114,14 +127,15 @@ export async function createRenderer(
   );
   if (errors.length)
     throw Error(errors.map((e) => e.lineNum + ": " + e.message).join("\n"));
-  const { vertices, chunks } = indexMesh(mesh);
+
   const world = gpu.createBuffer({
-    size: vertices.byteLength,
+    size: (mesh.size / 7) * 20,
     usage: GPUBufferUsage.VERTEX,
     mappedAtCreation: true,
   });
-  new Uint32Array(world.getMappedRange()).set(vertices);
+  const chunks = indexMesh(mesh, new Uint32Array(world.getMappedRange()));
   world.unmap();
+  const packedActors = new Uint32Array(2 ** 19);
   const actors = gpu.createBuffer({
     size: 2 ** 21,
     usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
@@ -328,14 +342,17 @@ export async function createRenderer(
       const nearby = lamps.slice().sort((a, b) => dist(a) - dist(b));
       nearby.slice(0, 12).forEach((l, i) => frame.set([...l, 0], 80 + i * 8));
       gpu.queue.writeBuffer(uniform, 0, frame);
-      if (dynamic.size)
+      if (dynamic.size) {
+        for (let j = 0; j < dynamic.size; j += 7)
+          packVertex(dynamic, j, packedActors, (j / 7) * 5);
         gpu.queue.writeBuffer(
           actors,
           0,
-          dynamic.bytes.buffer,
+          packedActors.buffer,
           0,
-          dynamic.size * 4,
+          (dynamic.size / 7) * 20,
         );
+      }
       const cmd = gpu.createCommandEncoder();
       function pass(color?: GPUTexture, z?: GPUTexture) {
         return cmd.beginRenderPass({
@@ -372,7 +389,8 @@ export async function createRenderer(
             dot = x * dir[0] + y * dir[1] + z * dir[2];
           if (
             pipe !== lunar &&
-            ((c.detail && d - c.r > 36) ||
+            (d - c.r > c.limit ||
+              (cam.underground && d - c.r > 98) ||
               dot < Math.cos(theta) * d - 1.5 * c.r ||
               (pipe === torch && d > 36 + c.r))
           )
@@ -395,7 +413,11 @@ export async function createRenderer(
         solids(p, torch);
         p.end();
       }
-      if (serial++ === 0 || plane || Math.hypot(eye[0], eye[2]) > 116) {
+      if (
+        serial++ === 0 ||
+        plane ||
+        (!cam.underground && Math.hypot(eye[0], eye[2]) > 116)
+      ) {
         const p = pass(mirror, mirrorZ);
         set(p, cloud);
         p.draw(3);

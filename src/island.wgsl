@@ -16,7 +16,7 @@ struct Frame {
 @group(0) @binding(9) var depthTex:texture_depth_2d;
 
 @group(0) @binding(11) var lanes:texture_2d<f32>;
-struct Bank { lamps:array<Lamp,512>, cells:array<u32,307200> }
+struct Bank { lamps:array<Lamp,512>, cells:array<u32,1228800> }
 @group(0) @binding(10) var<storage,read> bank:Bank;
 
 const sun=vec3f(-.284,.311,-.907);
@@ -159,7 +159,8 @@ fn shade(v:Surf,reflection:bool)->vec4f{
  if k==0 { fleck*=.28+1.84*smoothstep(.53,.69,fbm(p.xz*1.37)); }
  var spec=wet*cold*sunlit*pow(sat(dot(reflect(-sun,n),view)),18.);
  let cell=vec2u(clamp(floor(p.xz*.2)+40.,vec2f(0),vec2f(79)));
- let slot=(cell.x+cell.y*80u)*48u;
+ let layer=u32(clamp(floor(p.y*.2),0.,5.));
+ let slot=(cell.x+cell.y*80u+layer*6400u)*32u;
  for(var j=1u;j<=bank.cells[slot];j++){
   let l=bank.lamps[bank.cells[slot+j]];
   let diff=l.pos.xyz-p;

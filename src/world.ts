@@ -1,3 +1,4 @@
+import { Frontier } from "./frontier.ts";
 // Metres, Y up. Bearings start at north (-Z), clockwise.
 export type Point = { x: number; z: number; level?: number };
 export type Block = [number, number, number, number, number, number?]; // centre, full extents, eye obstruction (0/1)
@@ -186,7 +187,7 @@ export class World {
     const s = this.ramp(x, z, level);
     if (!s) return level;
     const seam = s.z - s.run / 2;
-    const next = s.low + Number(z <= seam);
+    const next = s.low + Number(z <= seam + 1e-8);
     // A grid step can span the seam but must never jump over an end rail
     // and land a whole storey away on the other end of the flight.
     return next === level || Math.abs(z - seam) <= 0.501 ? next : NaN;
@@ -289,12 +290,54 @@ export class World {
       goal = nearest(to, false);
     if (start < 0 || goal < 0) return [];
     const prev = new Map([[start, -1]]),
-      queue = [start];
+      cost = new Map([[start, 0]]);
+    const queue = new Frontier(),
+      closed = new Set<number>();
+    queue.push(start, 0, 0);
+    const target = point(goal);
+    // Weighted Manhattan distance via a possible stair seam. A search for a
+    // different floor should approach a stair, not circle the floor below it.
+    // Detached towers share numeric levels. Prefer the staircase whose first
+    // landing is in the destination building, even for higher floors.
+    const arrival =
+      target.level! > 0 ? this.floor(target.x, target.z, 1) : undefined;
+    const estimate = (q: Point) => {
+      const manhattan = Math.abs(target.x - q.x) + Math.abs(target.z - q.z);
+      if (q.level === target.level) return manhattan;
+      let via = Infinity;
+      const low = q.level! < target.level! ? q.level! : q.level! - 1;
+      for (const s of this.stairs) {
+        if (s.low !== low) continue;
+        if (
+          arrival &&
+          q.level! < target.level! &&
+          (Math.abs(s.x - arrival.x) > arrival.w / 2 ||
+            Math.abs(s.z - arrival.z) > arrival.d / 2)
+        )
+          continue;
+        const z = s.z - s.run / 2;
+        via = Math.min(
+          via,
+          Math.abs(s.x - q.x) +
+            Math.abs(z - q.z) +
+            Math.abs(target.x - s.x) +
+            Math.abs(target.z - z),
+        );
+      }
+      return (
+        Math.min(via, manhattan + 100) + Math.abs(q.level! - target.level!) * 34
+      );
+    };
     let end = start,
       best = Infinity;
-    for (let i = 0; i < queue.length; i++) {
-      const id = queue[i],
-        p = point(id),
+    // An unreachable sound should yield the closest investigated position.
+    for (let i = 0; i < 35000; i++) {
+      const entry = queue.pop();
+      if (!entry) break;
+      const { id, cost: g } = entry;
+      if (g !== cost.get(id) || closed.has(id)) continue;
+      closed.add(id);
+      const p = point(id),
         level = p.level!;
       const d =
         (p.x - to.x) ** 2 +
@@ -314,9 +357,14 @@ export class World {
         this.cell(p.x, p.z + 0.5, level),
         this.cell(p.x, p.z - 0.5, level),
       ]) {
-        if (next >= 0 && !prev.has(next)) {
+        if (
+          next >= 0 &&
+          !closed.has(next) &&
+          (cost.get(next) ?? Infinity) > g + 0.5
+        ) {
           prev.set(next, id);
-          queue.push(next);
+          cost.set(next, g + 0.5);
+          queue.push(next, g + 0.5, g + 0.5 + estimate(point(next)) * 1.29);
         }
       }
     }

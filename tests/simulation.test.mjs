@@ -148,3 +148,40 @@ test("keeper completes a circuit of the manor via the galleries and the labyrint
   }
   assert.fail(JSON.stringify(s.enemy.target));
 });
+test("routes reach the correct island building and level, including both ends of the tunnels", () => {
+  const from = { x: 0, z: 0, level: 0 };
+  for (const [x, z, level = 0] of [
+    [0, 21, -1],
+    [-138, 32, -1],
+    [58, -42, -1],
+    [-138, 20],
+    [58, -54],
+    [0, -24, 3],
+    [27, -21, 2],
+    [-27, -21, 2],
+    [60, -7, 1],
+    [-64, 41, 1],
+    [-98, -119, 3],
+    [108, -99, 1],
+    [28, -108],
+    [-154, -54],
+    [20, 86],
+    [29, 134],
+    [52, 40],
+    [48, -48],
+    [-126, -36],
+    [-125, 0],
+  ]) {
+    const goal = { x, z, level };
+    const path = w.route(from, goal);
+    assert.deepEqual(path.at(-1), goal);
+    const p = { ...from };
+    for (const node of path) {
+      w.move(p, node.x - p.x, node.z - p.z);
+      assert.ok(
+        distance(p, node) < 0.01 && p.level === node.level,
+        JSON.stringify({ goal, p, node }),
+      );
+    }
+  }
+});
