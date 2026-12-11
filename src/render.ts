@@ -1,3 +1,4 @@
+import { paths, resolution } from "./paths.ts";
 import { lightGrid } from "./lights.ts";
 import { mat4 } from "gl-matrix";
 import { Mesh, type V, add, scale } from "./mesh.ts";
@@ -150,6 +151,17 @@ export async function createRenderer(
     { bytesPerRow: 256 },
     [256, 256],
   );
+  const lanes = gpu.createTexture({
+    size: [resolution, resolution],
+    format: "rg8unorm",
+    usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING,
+  });
+  gpu.queue.writeTexture(
+    { texture: lanes },
+    paths,
+    { bytesPerRow: resolution * 2 },
+    [resolution, resolution],
+  );
   const compare = gpu.createSampler({
     compare: "less-equal",
     minFilter: "linear",
@@ -235,6 +247,7 @@ export async function createRenderer(
       scene.createView(),
       depth.createView(),
       { buffer: bank },
+      lanes.createView(),
     ];
     function bind(pipe: GPURenderPipeline, ...ids: number[]) {
       groups.set(
@@ -252,8 +265,8 @@ export async function createRenderer(
     bind(torch, 0);
     bind(sky, 0, 4, 5);
     bind(cloud, 0, 4, 5);
-    bind(island, 0, 1, 2, 3, 4, 5, 6, 7, 10);
-    bind(reflect, 0, 1, 2, 3, 4, 5, 10);
+    bind(island, 0, 1, 2, 3, 4, 5, 6, 7, 10, 11);
+    bind(reflect, 0, 1, 2, 3, 4, 5, 10, 11);
     bind(water, 0, 4, 5, 6, 7);
     bind(film, 0, 4, 5, 7, 8, 9);
   }
@@ -271,7 +284,8 @@ export async function createRenderer(
         Math.sin(pitch),
         -Math.cos(yaw) * Math.cos(pitch),
       ];
-      const plane = Math.hypot(eye[0]-32,eye[2]+23)<22 && eye[1]>5.2 ? 5.08:0;
+      const plane =
+        Math.hypot(eye[0] - 32, eye[2] + 23) < 22 && eye[1] > 5.2 ? 5.08 : 0;
       const fov = 1.12 + 0.047 * fear - 0.19 * shock;
       const vp = projection(eye, dir, fov, width / height);
       frame.set(vp);
@@ -338,7 +352,7 @@ export async function createRenderer(
           theta = pipe === torch ? 0.9 : angle;
         for (const c of chunks) {
           const x = c.x - eye[0],
-            y = c.y * reflectY + (1-reflectY)*plane - eye[1],
+            y = c.y * reflectY + (1 - reflectY) * plane - eye[1],
             z = c.z - eye[2];
           const d = Math.hypot(x, y, z),
             dot = x * dir[0] + y * dir[1] + z * dir[2];

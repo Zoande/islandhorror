@@ -1,3 +1,4 @@
+import { litter } from "./paths.ts";
 import { drive, terrain, rng, shore, type Estate } from "./world.ts";
 export type V = [number, number, number];
 const { sin, cos, PI } = Math;
@@ -311,5 +312,6 @@ export function landscape(estate: Estate, asset: ArrayBuffer) {
       estate.lights.push([...bulb, 10, 1.52, 0.62, 0.2]);
     }
   }
+  litter(m);
   return m;
 }

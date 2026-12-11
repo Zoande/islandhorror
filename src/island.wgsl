@@ -15,6 +15,7 @@ struct Frame {
 @group(0) @binding(8) var scene:texture_2d<f32>;
 @group(0) @binding(9) var depthTex:texture_depth_2d;
 
+@group(0) @binding(11) var lanes:texture_2d<f32>;
 struct Bank { lamps:array<Lamp,64>, cells:array<u32,16384> }
 @group(0) @binding(10) var<storage,read> bank:Bank;
 
@@ -83,15 +84,6 @@ fn mist(color:vec3f,p:vec3f,d:f32)->vec3f{
  let tint=haze*(.68+.34*tuft)+f.fx.x*cold*.54;
  return mix(color,tint,amount);
 }
-fn road(p:vec2f)->f32{
- let x=9.*smoothstep(22.,48.,p.y);
- let drive=abs(p.x-x)+max(0.,14.-p.y)+max(0.,p.y-49.);
- let spur=length(p-clamp(p,vec2f(0,24),vec2f(34,24)));
- let side=length(p-clamp(p,vec2f(34,0),vec2f(34,24)));
- let north=length(p-clamp(p,vec2f(-34,-15),vec2f(32,-15)));
- let west=length(p-clamp(p,vec2f(-28,-20),vec2f(-28,5)));
- return min(drive-.65,min(min(side,spur),min(west,north)));
-}
 fn material(p:vec3f,n:vec3f,kind:i32,base:vec3f)->vec3f{
  let u=select(select(p.zy,p.xy,abs(n.z)>abs(n.x)),p.xz,abs(n.y)>.68);
  let grime=fbm(u*1.87);
@@ -101,11 +93,16 @@ fn material(p:vec3f,n:vec3f,kind:i32,base:vec3f)->vec3f{
  case 0:{
    let beach=vec3f(.76,.67,.5);
    let grass=mix(vec3f(.09,.17,.096),vec3f(.4,.42,.18),grime);
-   let d=road(p.xz);
-   let path=mix(vec3f(.27,.238,.218),vec3f(.63,.585,.52),grime);
-   let tracks=1.-.28*smoothstep(.62,.81,d)*(1.-smoothstep(1.,1.22,d));
-   c=mix(mix(grass,beach,1.-smoothstep(.43,1.6,p.y+grime-.5)),path*tracks,1.-smoothstep(1.38,1.82,d+.57*(grime-.5)));
-   c*=.77+.37*grit;
+   let lanesAt=textureSampleLevel(lanes,repeatSampler,p.xz/128.+.5,0.).rg*2.;
+   let edge=(grime-.5)*.49+(grit-.5)*.22;
+   let d=lanesAt.x*1.86;
+   let gravel=noise(floor(u*16.+grime)*2.3);
+   let path=mix(vec3f(.28,.225,.19),vec3f(.76,.7,.59),grime*.72+gravel*.28);
+   let tracks=1.-.33*smoothstep(.57,.74,d)*(1.-smoothstep(.95,1.21,d));
+   let dirt=mix(vec3f(.26,.177,.092),vec3f(.6,.476,.353),grime);
+   let worn=mix(mix(grass,beach,1.-smoothstep(.43,1.6,p.y+grime-.5)),dirt,1.-smoothstep(.44,1.21,lanesAt.y+edge*1.51));
+   c=mix(worn,path*tracks,1.-smoothstep(.77,1.12,lanesAt.x+edge));
+   c*=.64+.53*grit+.18*gravel;
  }
  case 2:{
    let st=u*vec2f(1.73,3.68)+grime*.22;
@@ -149,7 +146,8 @@ fn shade(v:Surf,reflection:bool)->vec4f{
  if indoor {ambient*=.31;}
  var lighting=ambient+cold*sunlit*moonlight*(.74+f.fx.x*1.46)+f.fx.x*cold*.22;
  let wet=select(.075,.52,(k==5||k==9||k==0||k==3||k==10)&&n.y>.38);
- let fleck=noise(p.xz*15.)*.64+.37;
+ var fleck=noise(p.xz*15.)*.64+.37;
+ if k==0 { fleck*=.28+1.84*smoothstep(.53,.69,fbm(p.xz*1.37)); }
  var spec=wet*cold*sunlit*pow(sat(dot(reflect(-sun,n),view)),18.);
  let cell=vec2u(clamp(floor(p.xz*.2)+16.,vec2f(0),vec2f(31)));
  let slot=(cell.x+cell.y*32u)*16u;
