@@ -52,8 +52,31 @@ try {
   await page.keyboard.up("ArrowLeft");
   await page.keyboard.press("f");
   await page.waitForFunction(() => window.frame[7] === 0);
+  await page.keyboard.press("F6");
+  await page.keyboard.down("Shift");
+  await page.keyboard.down("e");
+  await page.waitForFunction(() => window.frame[1] > 15);
+  await page.keyboard.up("e");
+  await page.keyboard.up("Shift");
+  const origin = await page.evaluate(() => window.frame);
+  await page.keyboard.press("f");
+  await page.keyboard.press("o");
+  await page.waitForFunction(
+    () =>
+      window.frame[1] === 230 &&
+      window.frame[5] < -0.999 &&
+      window.frame[7] === 1,
+  );
+  await page.keyboard.press("v");
+  await page.waitForFunction(
+    () => window.frame[1] < 4 && window.frame[2] > 140 && window.frame[7] === 0,
+  );
+  const resumed = await page.evaluate(() => window.frame);
+  for (const i of [0, 2, 4, 6])
+    assert.ok(Math.abs(origin[i] - resumed[i]) < 0.01);
+  assert.equal(await page.evaluate(() => !!document.pointerLockElement), true);
   console.log(
-    "Production input smoke passed",
+    "Production input and free camera smoke passed",
     await page.evaluate(() => window.frame),
   );
   assert.deepEqual(errors, []);

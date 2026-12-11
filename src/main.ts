@@ -1,3 +1,4 @@
+import { FreeCamera } from "./free-camera.ts";
 import { blend } from "./motion.ts";
 import { landscape } from "./mesh.ts";
 import { Mesh } from "./geometry.ts";
@@ -30,12 +31,27 @@ canvas.addEventListener("click", () => {
 window.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   unlock();
-  if (e.code === "KeyF" && !e.repeat) light = !light;
+  if (e.code === "F6" || e.code === "KeyV") {
+    e.preventDefault();
+    if (!e.repeat && !sim.death) {
+      free = free ? undefined : new FreeCamera(view);
+      keys.clear();
+    }
+    return;
+  }
+  if (free && e.code === "Space") e.preventDefault();
+  if (e.repeat) return;
+  if (e.code === "KeyO") free?.overview();
+  if (e.code === "KeyF") {
+    if (free) free.flash = 1 - free.flash;
+    else light = !light;
+  }
   keys.add(e.code);
 });
 window.addEventListener("keyup", (e) => keys.delete(e.code));
 window.addEventListener("mousemove", (e) => {
   if (document.pointerLockElement !== canvas || sim.death) return;
+  if (free) return free.look(e.movementX * 0.00224, -e.movementY * 0.00224);
   yaw += e.movementX * 0.00224;
   pitch = clamp(pitch - e.movementY * 0.00224, -1.47, 1.47);
 });
@@ -48,13 +64,17 @@ document.addEventListener("visibilitychange", () => {
 });
 const axis = (a: string, b: string) => +keys.has(a) - +keys.has(b);
 let previous = sim.snapshot(yaw);
+let view = shot(sim, dynamic, yaw, pitch, previous.player, previous.keeper);
+let free: FreeCamera | undefined;
 let prev = performance.now(),
   sum = 0,
   queued = 0;
 function frame(now: number) {
   requestAnimationFrame(frame);
-  sum += clamp((now - prev) / 1000, 0, 0.15);
+  const dt = clamp((now - prev) / 1000, 0, 0.15);
   prev = now;
+  if (free) free.move(dt, keys);
+  else sum += dt;
   while (sum >= step) {
     const cycle = sim.cycle;
     yaw += axis("ArrowRight", "ArrowLeft") * step * 1.99;
@@ -82,18 +102,18 @@ function frame(now: number) {
     sum -= step;
   }
   if (queued >= 2) return;
-  const nowPose = sim.snapshot(yaw);
-  renderer.draw(
-    shot(
+  if (!free) {
+    const nowPose = sim.snapshot(yaw);
+    view = shot(
       sim,
       dynamic,
       yaw,
       pitch,
       blend(previous.player, nowPose.player, sum / step),
       blend(previous.keeper, nowPose.keeper, sum / step),
-    ),
-    dynamic,
-  );
+    );
+  }
+  renderer.draw(free?.view() ?? view, dynamic);
   queued++;
   void renderer.gpu.queue.onSubmittedWorkDone().then(() => queued--);
 }

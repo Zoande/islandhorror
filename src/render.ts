@@ -2,7 +2,7 @@ import { paths, resolution } from "./paths.ts";
 import { lightGrid } from "./lights.ts";
 import { mat4 } from "gl-matrix";
 import { Mesh, type V, add, scale } from "./geometry.ts";
-import { rng, sheltered, type Lamp } from "./world.ts";
+import { rng, smooth, sheltered, type Lamp } from "./world.ts";
 import source from "./island.wgsl?raw";
 
 export type Camera = {
@@ -314,7 +314,12 @@ export async function createRenderer(
       ];
       const plane =
         Math.hypot(eye[0] - 67, eye[2] + 49) < 22 && eye[1] > 5.2 ? 5.08 : 0;
-      const fov = 1.12 + 0.047 * fear - 0.19 * shock;
+      // Only flight reaches these altitudes. Frame the full coast from overhead.
+      const aerial = smooth(40, 195, eye[1]);
+      const overview =
+        2 * Math.atan(Math.max(177, (197 * height) / width) / 230);
+      const fov =
+        1.12 + 0.047 * fear - 0.19 * shock + aerial * (overview - 1.12);
       const vp = projection(eye, dir, fov, width / height);
       frame.set(vp);
       frame.set(mat4.invert(mat4.create(), vp)!, 16);
@@ -389,7 +394,7 @@ export async function createRenderer(
             dot = x * dir[0] + y * dir[1] + z * dir[2];
           if (
             pipe !== lunar &&
-            (d - c.r > c.limit ||
+            (d - c.r > (c.limit === 236 && eye[1] > 40 ? 400 : c.limit) ||
               (cam.underground && d - c.r > 98) ||
               dot < Math.cos(theta) * d - 1.5 * c.r ||
               (pipe === torch && d > 36 + c.r))

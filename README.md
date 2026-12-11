@@ -23,6 +23,30 @@ Open the address Vite prints. Click the scene to capture the mouse and enable so
 | Hold C | Move quietly and leave no fresh footprints |
 | F | Toggle flashlight |
 | Escape | Release mouse capture |
+| F6 or V | Toggle free camera |
+
+### Free camera
+
+Press **F6** to pause the chase and fly through walls, floors and terrain. Use **V** if the browser reserves F6. Toggle again to resume at your original position with your previous view and flashlight state.
+
+| Input | While flying |
+| --- | --- |
+| Mouse or arrows | Look around |
+| W / S | Fly along the view direction |
+| A / D | Strafe |
+| E or Space / Q or C | Rise / descend |
+| Hold Shift | Fly fast |
+| O | Jump to a north-up aerial view of the island |
+| F | Toggle the camera flashlight |
+
+From overhead, aim at a building and hold **Shift + W** to dive toward it.
+
+<details>
+<summary>Show the aerial camera</summary>
+
+![The island from the free camera](docs/overview.webp)
+
+</details>
 
 The Keeper patrols the house and its approaches. A light makes you easier to spot. Lose him around corners and change direction before he can follow your trail. If he catches you, the screen fades and you wake on the dock again.
 

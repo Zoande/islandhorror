@@ -77,12 +77,14 @@ fn breeze(v:In)->vec3f{
 fn shadowUV(clip:vec4f)->vec3f{
  return clip.xyz/clip.w*vec3f(.5,-.5,1)+vec3f(.5,.5,0);
 }
+fn survey()->f32{return smoothstep(40.,130.,f.eye.y);}
 fn mist(color:vec3f,p:vec3f,d:f32)->vec3f{
+ let fogDistance=d*mix(1.,.069,survey());
  let tuft=noise(p.xz*.077-vec2f(.069*f.eye.w,0));
  let level=sat(1.-(p.y-2.)*.13);
- let amount=1.-exp(-d*(.0042+.0031*tuft+.0033*level*tuft)*smoothstep(0.,25.,d));
+ let amount=1.-exp(-fogDistance*(.0042+.0031*tuft+.0033*level*tuft)*smoothstep(0.,25.,d));
  let tint=haze*(.68+.34*tuft)+f.fx.x*cold*.54;
- return mix(color,tint,max(amount,smoothstep(165.,235.,d)));
+ return mix(color,tint,max(amount,smoothstep(165.,235.,fogDistance)));
 }
 fn material(p:vec3f,n:vec3f,kind:i32,base:vec3f)->vec3f{
  let u=select(select(p.zy,p.xy,abs(n.z)>abs(n.x)),p.xz,abs(n.y)>.68);
@@ -236,7 +238,7 @@ fn shade(v:Surf,reflection:bool)->vec4f{
  if f.lens.w>0. || length(f.eye.xz)<116. { reflection=clouds(reflect(v,n)); }
  let fres=.25+.68*pow(1.-sat(dot(-v,n)),3.);
  var c=mix(vec3f(.015,.096,.112)*(1.+ripples.x),reflection,fres)+shine*cold*.83;
- return vec4f(mix(c,haze,smoothstep(45.,175.,d)),1);
+ return vec4f(mix(c,haze,smoothstep(45.,175.,d*mix(1.,.069,survey()))),1);
 }
 fn distanceAt(uv:vec2f)->f32{
  let d=textureLoad(depthTex,vec2i(clamp(uv*f.lens.xy,vec2f(0),f.lens.xy-1.)),0);
@@ -283,12 +285,12 @@ fn rain(uv:vec2f,s:f32,t:f32)->f32{
  let grain=seed+noise(uv.yx*f.lens.yx*1.83)-1.;
  let fall=rain(uv,1.,t)+rain(uv,1.79,t+34.);
  col+=cold*fall*(1.-f.lens.z)*.22*smoothstep(1.,6.,z);
- col=col*(1.12+.18*f.fx.y);
+ col=col*(1.12+.18*f.fx.y+1.6*survey());
  col=mix(col,vec3f(dot(col,vec3f(.25,.65,.1))),.09);
  col=col/(.89+col*.54);
  col=max(vec3f(0),col-.019);
  col+=grain*(.055+.04*f.fx.y);
- col*=1.-.63*smoothstep(.22,1.12,r);
+ col*=1.-(.63-.43*survey())*smoothstep(.22,1.12,r);
  col*=vec3f(1.,1.-.36*f.fx.z,1.-.51*f.fx.z);
  return vec4f(floor(col*96.+seed)/96.*(1.-f.fx.w),1.);
 }
