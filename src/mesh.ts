@@ -228,6 +228,7 @@ export function landscape(estate: Estate, asset: ArrayBuffer) {
       }
     }
   }
+  estate.cover = [];
   for (const [x, z, w, d] of [
     [-14, 15.9, 10, 1],
     [14, 15.9, 10, 1],
@@ -253,6 +254,7 @@ export function landscape(estate: Estate, asset: ArrayBuffer) {
     [-7, 140, 12, 7],
     [18, 139, 2, 6],
   ]) {
+    estate.cover.push([x, z, w, d]);
     for (let i = 0; i < Math.max(w, d) * 4; i++)
       bush(
         x + (rand() - 0.5) * w,

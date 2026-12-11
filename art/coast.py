@@ -33,6 +33,24 @@ for s in (-1,1):
     lamp(28+2.13*s,y+2.67,-93.41,1.27,10)
     box(stone,28+s*2.35,y,-93.76,.66,9,.81,1)
     for z in (-119,-115):urn(28+s*7.3,y,z,1.34)
+# A pair of carved confessionals. A narrow break in each curtain
+# looks down the nave toward the doors.
+for u in (22,34):
+    z=-116.4
+    blocks.append([u,z,1.81,1.51,1])
+    box(wood,u,y,z-.7,1.82,3.04,.13)
+    for h in (.06,2.77,3.01):
+        box(wood,u,y+h,z,1.96,.14,1.64)
+        box(brass,u,y+h+.09,z,1.98,.036,1.67)
+    for s in (-1,1):
+        box(panels,u+s*.84,y,z,.147,2.84,1.48)
+        pillar(wood,u+s*.78,y+.14,z+.744,.105,2.72)
+        for h in (.21,.38,2.49,2.63):pillar(brass,u+s*.78,y+h,z+.744,.12,.064)
+        for j in range(8):
+            box('65203107' if j%2 else '4a192007',u+s*(.163+j*.071),y+.21,z+.71+.027*(j%2),.083,2.42,.09)
+    box(wood,u,y+.21,z-.43,1.52,.38,.45)
+    cross(u,y+3.11,z,.34,brass)
+    fixture('booth',u,y,z+.77,1.56)
 rug(28,y,-105,3.01,21.6)
 shrine(28,y,-118.16,3.43)
 cross(28,y+1.01,-121.4,1.97,brass)

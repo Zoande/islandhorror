@@ -341,4 +341,6 @@ vine(-28.5,8.89,15.87,1.49)
 vine(-35.6,8.91,15.87,1.45)
 bench(-32,5,16.51)
 garden_light(-28,5,17.41)
+for x in (-35.01,-29.24):
+    fixture('linen',x,5,2.76,1.34)
 finish('18 • West laundry court')

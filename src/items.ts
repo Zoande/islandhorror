@@ -107,7 +107,14 @@ export function stock(fit: Fittings) {
   put("bandage", -16.89, 6.41, 4.76);
   put("battery", 25.48, 6.45, -17.67);
   // Explicit compartment locations resolve to stable fixture IDs at load.
-  function stash(kind: string, type: string, x: number, z: number, level = 0) {
+  function stash(
+    kind: string,
+    type: string,
+    x: number,
+    z: number,
+    level = 0,
+    drawer = 0,
+  ) {
     const id = fit.list.findIndex(
       (f) =>
         f.kind === type &&
@@ -116,26 +123,30 @@ export function stock(fit: Fittings) {
         Math.abs(f.z - z) < 0.08,
     );
     if (id < 0) return;
-    const f = fit.list[id];
+    const f = fit.list[id + drawer];
     put(
       kind,
       f.x,
       f.y + (type === "drawer" ? 0.035 : -0.38),
       f.z,
       level,
-      String(id),
+      String(id + drawer),
     );
   }
-  stash("wedge", "drawer", 16.67, 87.89);
-  stash("ward", "drawer", 55.03, -0.13);
+  stash("wedge", "drawer", 16.67, 87.89, 0, 2);
+  stash("ward", "drawer", 55.03, -0.13, 0, 1);
   stash("staff", "chest", -68, 37.74, 1);
   stash("bandage", "chest", -62.24, 47.74, 1);
-  stash("battery", "drawer", -11.47, 4.04);
+  stash("battery", "drawer", -11.47, 4.04, 0, 2);
   stash("wedge", "drawer", -11.11, -6.88);
   stash("clock", "chest", -17.42, -56.42);
   stash("glow", "drawer", 23.23, -5.58);
   stash("kit", "drawer", 66.23, -7.03, 1);
   stash("driver", "drawer", -17.37, -6.12);
+  stash("glow", "chest", 3.5, -28, -1);
+  stash("bandage", "chest", 10.5, -28, -1);
+  stash("battery", "drawer", 4.23, -5.85, 2, 2);
+  stash("bottle", "drawer", 4.23, 5.04, 2, 1);
   return out;
 }
 export function displayed(d: Drop, fit: Fittings, t: number): Drop | undefined {

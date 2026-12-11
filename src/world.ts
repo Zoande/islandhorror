@@ -21,6 +21,7 @@ export type Stair = {
   low: number;
 };
 export type Estate = {
+  cover?: number[][];
   fixtures?: import("./fittings.ts").Fixture[];
   stairs?: Stair[];
   floors?: Floor[];
@@ -128,6 +129,16 @@ const bucket = (x: number, z: number, level: number) =>
   Math.floor(x / 4) + 128 * Math.floor(z / 4) + level * 16384;
 
 export class World {
+  cover: number[][] = [];
+  concealed(p: Point) {
+    return (
+      !p.level &&
+      this.cover.some(
+        ([x, z, w, d]) =>
+          Math.abs(p.x - x) < w / 2 + 0.24 && Math.abs(p.z - z) < d / 2 + 0.24,
+      )
+    );
+  }
   windows: import("./fittings.ts").Fixture[] = [];
   fences?: World;
   doors?: World;
@@ -147,6 +158,7 @@ export class World {
     } = Array.isArray(data) ? ({ blocks: data } as Estate) : data;
     if (!Array.isArray(data))
       this.windows = data.fixtures?.filter((f) => f.kind === "window") ?? [];
+    if (!Array.isArray(data)) this.cover = data.cover ?? [];
     this.stairs = stairs;
     this.floors = floors;
     for (const b of blocks) {

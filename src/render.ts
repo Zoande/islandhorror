@@ -143,6 +143,23 @@ export async function createRenderer(
     size: 2 ** 23,
     usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
   });
+  const fittings = gpu.createBuffer({
+    size: 2 ** 23,
+    usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+  });
+  let fittingCount = 0;
+  function upload(target: GPUBuffer, mesh: Mesh) {
+    if (!mesh.size) return;
+    for (let j = 0; j < mesh.size; j += 7)
+      packVertex(mesh, j, packedActors, (j / 7) * 5);
+    gpu.queue.writeBuffer(
+      target,
+      0,
+      packedActors.buffer,
+      0,
+      (mesh.size / 7) * 20,
+    );
+  }
   const grid = lightGrid(lamps);
   const bank = gpu.createBuffer({
     size: grid.byteLength,
@@ -308,6 +325,10 @@ export async function createRenderer(
   return {
     gpu,
     cast,
+    setPanels(mesh: Mesh) {
+      fittingCount = mesh.size / 7;
+      upload(fittings, mesh);
+    },
     draw(
       cam: Camera,
       dynamic: Mesh,
@@ -359,17 +380,7 @@ export async function createRenderer(
       frame.fill(0, 1520);
       beams.slice(0, 6).forEach((beam, i) => frame.set(beam, 1520 + i * 8));
       gpu.queue.writeBuffer(uniform, 0, frame);
-      if (dynamic.size) {
-        for (let j = 0; j < dynamic.size; j += 7)
-          packVertex(dynamic, j, packedActors, (j / 7) * 5);
-        gpu.queue.writeBuffer(
-          actors,
-          0,
-          packedActors.buffer,
-          0,
-          (dynamic.size / 7) * 20,
-        );
-      }
+      upload(actors, dynamic);
       const cmd = gpu.createCommandEncoder();
       function pass(color?: GPUTexture, z?: GPUTexture) {
         return cmd.beginRenderPass({
@@ -420,6 +431,10 @@ export async function createRenderer(
             if (arms && pipe !== island) continue;
             p.draw(rig.offsets[b] - rig.offsets[a], 1, rig.offsets[a], +arms);
           }
+        }
+        if (pipe !== lunar && fittingCount) {
+          p.setVertexBuffer(0, fittings);
+          p.draw(fittingCount);
         }
         if (pipe !== lunar && dynamic.size) {
           p.setVertexBuffer(0, actors);

@@ -293,7 +293,10 @@ export class Round {
       const slot = held ? p.slots.indexOf("") : p.selected;
       if (!d || slot < 0 || !inReach(d) || !displayed(d, this.fit, this.time))
         return;
-      this.drops[key] = this.moved[key] = null;
+      if (key.startsWith("id")) {
+        delete this.drops[key];
+        delete this.moved[key];
+      } else this.drops[key] = this.moved[key] = null;
       p.slots[slot] = d.kind;
       p.selected = slot;
       this.gesture(p, "take");
@@ -338,7 +341,8 @@ export class Round {
     if (verb.startsWith("Hide")) {
       if (this.people.some((n) => n.online && n.hidden === key) || p.drag >= 0)
         return;
-      if (locker(f) && p.z < f.z) return;
+      if ((locker(f) || f.kind === "booth" || f.kind === "linen") && p.z < f.z)
+        return;
       const k = this.sim.enemy;
       if (
         distance(k, p) < 13 &&
@@ -651,7 +655,14 @@ export class Round {
     for (const p of active) {
       const d = distance(k, p);
       if (
-        d > (p.light ? 39 : p.crouch > 0.5 ? 11 : 24) ||
+        d >
+          (p.light
+            ? 39
+            : p.crouch > 0.5
+              ? s.world.concealed(p)
+                ? 3.1
+                : 11
+              : 24) ||
         (d > 2 &&
           Math.abs(wrap(angle(k, p) - k.yaw)) >
             (this.focus === p.id ? 1.68 : 1.04)) ||

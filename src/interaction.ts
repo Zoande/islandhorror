@@ -92,6 +92,12 @@ export function choices(
     };
   }
   if (f.kind === "wire") return { id };
+  if (f.kind === "booth" || f.kind === "linen")
+    return {
+      id,
+      hold: f.kind === "linen" ? "Hide between sheets" : "Hide in confessional",
+      seconds: 0.6,
+    };
   if (f.kind === "window")
     return {
       id,

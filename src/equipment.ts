@@ -198,14 +198,9 @@ export function equipment(
     if (!d || Math.abs(d.x - eye[0]) + Math.abs(d.z - eye[2]) > 28) continue;
     const q = displayed(d, fit, t);
     if (!q) continue;
-    const standing = [
-      "bottle",
-      "glass",
-      "ring",
-      "lit",
-      "votive",
-      "battery",
-    ].includes(q.kind);
+    const standing =
+      !q.inside &&
+      ["bottle", "glass", "ring", "lit", "votive", "battery"].includes(q.kind);
     const h = standing
       ? q.kind === "battery"
         ? 0.081

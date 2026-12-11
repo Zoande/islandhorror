@@ -34,6 +34,21 @@ const renderer = await createRenderer(canvas, mesh, [
   [10.78, 2.45, 165.74, 4, 0.93, 0.57, 0.29],
 ]);
 const dynamic = new Mesh();
+const nearbyPanels = new Mesh();
+let panelKey = "";
+// Cache the whole batch between interactions. A door in motion still
+// gets a fresh transform on every rendered frame.
+function refreshPanels(eye: typeof view.eye) {
+  const cell = eye.map((n) => Math.floor(n / 3)).join(",");
+  const key = cell + fit.last;
+  if (panelKey === key) return;
+  nearbyPanels.size = 0;
+  panels(nearbyPanels, fit, lobby.time, eye);
+  renderer.setPanels(nearbyPanels);
+  panelKey = Object.values(fit.changes).some((c) => lobby.time - c.at < 0.61)
+    ? ""
+    : key;
+}
 const lobby = new Lobby(estate);
 let yaw = -0.058,
   pitch = -0.038,
@@ -68,6 +83,9 @@ lobby.onStart = () => {
 };
 lobby.onLeave = () => {
   clearHud();
+  panelKey = "";
+  nearbyPanels.size = 0;
+  renderer.setPanels(nearbyPanels);
   document.exitPointerLock();
   keys.clear();
   free = undefined;
@@ -79,7 +97,7 @@ lobby.onFrame = (f) => {
     sim.player = { x: p.x, z: p.z, level: p.level };
   if (p.hidden !== self.hidden && p.hidden) {
     pitch = 0;
-    if (locker(fit.list[+p.hidden])) yaw = Math.PI;
+    if (!["bed", "clinic"].includes(fit.list[+p.hidden].kind)) yaw = Math.PI;
   }
   if (p.epoch !== self.epoch) {
     sim.vault = undefined;
@@ -407,6 +425,9 @@ function frame(now: number) {
         view.eye = [f.x, f.y + 1.754, f.z - 0.285];
         view.yaw = Math.PI + clamp(wrap(yaw - Math.PI), -1.08, 1.08);
         view.pitch = clamp(pitch, -0.62, 0.62);
+      } else if (f.kind === "booth" || f.kind === "linen") {
+        view.eye = [f.x, f.y + (f.kind === "booth" ? 1.43 : 0.58), f.z - 0.63];
+        view.yaw = Math.PI + clamp(wrap(yaw - Math.PI), -1.28, 1.28);
       } else view.eye = [f.x, f.y + 0.183, f.z];
       view.black = 0.16;
     }
@@ -451,7 +472,7 @@ function frame(now: number) {
         !lobby.multi,
       );
     const eye = free?.eye ?? view.eye;
-    panels(dynamic, fit, lobby.time, eye);
+    refreshPanels(eye);
     equipment(dynamic, drops, fit, lobby.time, eye, beams);
     const crew = [...(lobby.state?.people ?? lobby.people)].sort(
       (a, b) => +(a.id === lobby.id) - +(b.id === lobby.id),
