@@ -178,10 +178,15 @@ try {
     stalk: [0, 7.18, 4, 0, -0.03, 1, 4, 1],
     catch: [0, 7.56, 0, 0, 0.035, 0.56, 4, 2],
   };
-  for (const name of process.argv.length > 2
-    ? process.argv.slice(2)
-    : Object.keys(scenes)) {
-    const data = await page.evaluate((cam) => window.render(cam), scenes[name]);
+  const args = process.argv.slice(2);
+  const atlas = args[0] === "--atlas";
+  if (atlas) args.shift();
+  const views = atlas
+    ? JSON.parse(await fs.readFile("docs/phase3/cameras.json", "utf8"))
+    : scenes;
+  for (const name of args.length ? args : Object.keys(views)) {
+    if (!Object.hasOwn(views, name)) throw new Error("Unknown view " + name);
+    const data = await page.evaluate((cam) => window.render(cam), views[name]);
     await fs.writeFile(
       ".review/" + name + ".webp",
       Buffer.from(data, "base64"),
