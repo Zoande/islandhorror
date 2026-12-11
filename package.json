@@ -9,12 +9,18 @@
     "model": "blender -b --factory-startup --python-exit-code 1 -P art/estate.py",
     "review": "node tests/review.mjs",
     "smoke": "npm run build && node tests/smoke.mjs",
-    "plan": "node art/plan.mjs"
+    "plan": "node art/plan.mjs",
+    "build:server": "tsc && node server/bake.ts",
+    "start:server": "node server/start.ts",
+    "play": "node server/dev.mjs"
   },
   "dependencies": {
-    "gl-matrix": "^3.4.4"
+    "gl-matrix": "^3.4.4",
+    "ws": "^8.23.2"
   },
   "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
     "@webgpu/types": "^0.1.74",
     "playwright-core": "^1.66.0",
     "prettier": "^3.10.2",

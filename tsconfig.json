@@ -3,7 +3,7 @@
     "target": "ES2023",
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "types": ["vite/client", "@webgpu/types"],
+    "types": ["vite/client", "node", "@webgpu/types"],
     "lib": ["ES2023", "DOM"],
     "strict": true,
     "noEmit": true,
@@ -11,5 +11,5 @@
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true
   },
-  "include": ["src"]
+  "include": ["src", "server"]
 }

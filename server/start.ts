@@ -1,0 +1,10 @@
+import { readFileSync } from "node:fs";
+import { serve } from "./rooms.ts";
+const allowed = process.env.CLIENT_ORIGIN?.split(",").map((s) => s.trim());
+if (process.env.NODE_ENV === "production" && !allowed?.length)
+  throw Error("Set CLIENT_ORIGIN");
+const port = Number(process.env.PORT ?? 3016);
+serve(
+  JSON.parse(readFileSync("dist-server/island.json", "utf8")),
+  allowed,
+).listen(port, "127.0.0.1", () => console.log("Saltwake listening on", port));
