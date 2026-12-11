@@ -245,7 +245,7 @@ export async function createRenderer(
     bind(island, 0, 1, 2, 3, 4, 5);
     bind(reflect, 0, 1, 2, 3, 4, 5);
     bind(water, 0, 4, 5, 6, 7);
-    bind(film, 0, 7, 8, 9);
+    bind(film, 0, 4, 5, 7, 8, 9);
   }
   const sun: V = [-0.284, 0.311, -0.907];
   const moonVP = projection(scale(sun, 108), scale(sun, -1), 0);

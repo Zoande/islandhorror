@@ -15,8 +15,8 @@ try {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 720 },
   });
-  page.on("console", (m) => console.log(m.text()));
-  page.on("pageerror", (m) => console.log(m.message));
+  page.on("console", (m) => {if(m.type()==="error"&&!m.text().includes("404")) process.exitCode=1; console.log(m.text())});
+  page.on("pageerror", (m) => { process.exitCode=1;console.log(m.message)});
   await page.goto("http://localhost:5173/estate.json");
   await page.setContent('<canvas style="width:1280px;height:720px"></canvas>');
   await page.evaluate(async () => {
