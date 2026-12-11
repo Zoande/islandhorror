@@ -245,7 +245,7 @@ vine(36.75,8.12,4.32,.65,6)
 finish('16 • Service lane and header tank')
 
 # Pool deck. Canvas parasols, wet towels, maintenance steps and lifebuoy.
-for x,z in [(24.8,-25.1),(24.8,-20.9),(38.33,-28.3)]:
+for x,z in [(40.4,-25.1),(40.4,-20.9),(38.33,-28.3)]:
     pillar(wood,x,5,z,.052,3.37)
     pillar(lime,x,5,z,.32,.16)
     blocks.append([x,z,.31,.31,0])
@@ -268,8 +268,8 @@ for x,z in [(37.95,-18.7),(37.95,-23.6),(25.42,-27.76)]:
         pillar(copper,x+.24*j,6.13,z,.022,.057)
 for j in range(9):
     c=white if j%2 else '347e8d07'
-    box(c,24.38,5.445,-23.34+.09*j,.68,.02,.09)
-    box(c,24.11,5.19,-23.34+.09*j,.08,.28,.09)
+    box(c,41.38,5.445,-23.34+.09*j,.68,.02,.09)
+    box(c,41.11,5.19,-23.34+.09*j,.08,.28,.09)
 for x in (29.3,30.1):
     for i in range(10):
         def rail(t):return x,5.59+.47*sin(pi*t),-15.15+.52*cos(pi*t)

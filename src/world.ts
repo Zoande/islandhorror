@@ -38,7 +38,7 @@ export function rng(seed: number) {
 }
 export const sites = [
   // x,z, footprint width/depth, elevation
-  [14, 86, 10, 9, 5],
+  [20, 86, 10, 9, 5],
   [29, 134, 18, 14, 1.3],
   [28, -108, 18, 28, 8],
   [108, -96, 20, 16, 10],
@@ -184,7 +184,12 @@ export class World {
   // lateral transitions, while vertical height is continuous across the seam.
   private transition(x: number, z: number, level: number) {
     const s = this.ramp(x, z, level);
-    return s ? s.low + Number(z <= s.z - s.run / 2) : level;
+    if (!s) return level;
+    const seam = s.z - s.run / 2;
+    const next = s.low + Number(z <= seam);
+    // A grid step can span the seam but must never jump over an end rail
+    // and land a whole storey away on the other end of the flight.
+    return next === level || Math.abs(z - seam) <= 0.501 ? next : NaN;
   }
   private floor(x: number, z: number, level: number) {
     return this.floors.find(
@@ -201,7 +206,8 @@ export class World {
     return this.floor(x, z, level)?.y ?? ground(x, z);
   }
   free(x: number, z: number, r = 0.28, level = 0) {
-    if (this.blocked(x, z, r, false, level)) return false;
+    if (!Number.isFinite(level) || this.blocked(x, z, r, false, level))
+      return false;
     if (level !== 0) return !!this.floor(x, z, level);
     if (deck(x, z)) return Math.abs(x - 9) < 1.9 - r && z < 166 - r;
     return terrain(x, z) > 0.24 && !(Math.abs(x - 9) < 2.1 && z >= 144);
@@ -231,6 +237,7 @@ export class World {
         x = a.x + (b.x - a.x) * t,
         z = a.z + (b.z - a.z) * t;
       level = this.transition(x, z, level);
+      if (!Number.isFinite(level)) return false;
       if (
         walk
           ? !this.free(x, z, 0.28, level)

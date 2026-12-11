@@ -126,7 +126,7 @@ export function landscape(estate: Estate, asset: ArrayBuffer) {
   for (let z = 32; z < 137; z += 11) {
     for (const s of [-1, 1])
       palm(
-        drive(z) + s * (6 + rand() * 2),
+        drive(z) + s * (z === 87 && s > 0 ? 5.2 : 6 + rand() * 2),
         z,
         8 + rand() * 6,
         1.8,
@@ -243,7 +243,7 @@ export function landscape(estate: Estate, asset: ArrayBuffer) {
     [-41, 30, 19, 1],
     [32, 5, 1, 12],
     [-33, 8, 1, 9],
-    [-47, -44, 8, 2],
+    [-51, -44, 4, 2],
     [-61, 29, 18, 1],
     [69, 4, 9, 2],
     [68, 23, 1, 10],
@@ -251,7 +251,7 @@ export function landscape(estate: Estate, asset: ArrayBuffer) {
     [27, 64, 17, 1],
     [-26, 62, 18, 2],
     [-7, 140, 12, 7],
-    [20, 139, 6, 6],
+    [18, 139, 2, 6],
   ]) {
     for (let i = 0; i < Math.max(w, d) * 4; i++)
       bush(

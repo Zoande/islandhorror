@@ -251,7 +251,7 @@ for s in (-1,1):
     box(lime,32+s*5.15,5,-23,.3,.2,16.6)
     box(lime,32,5,-23+s*8.15,10,.2,.3)
     for j in range(3):
-        x,z=24,-27+j*4+s*.38
+        x,z=41,-27+j*4+s*.38
         rod(metal,(x,5,z),(x+1.1,5.76,z),.045)
         rod(metal,(x+1.1,5.76,z),(x+1.7,5,z),.045)
         if s==1:
@@ -343,6 +343,8 @@ exec((root/'art/house.py').read_text())
 exec((root/'art/cellar.py').read_text())
 exec((root/'art/fittings.py').read_text())
 exec((root/'art/rooms.py').read_text())
+exec((root/'art/campus.py').read_text())
+exec((root/'art/coast.py').read_text())
 # Bake triangles from Blender meshes. Packed sRGB and surface occupy one word.
 with gzip.GzipFile(filename=str(root/'public/estate.bin'),mode='wb',mtime=0,compresslevel=6) as out:
     for obj in bpy.context.scene.objects:

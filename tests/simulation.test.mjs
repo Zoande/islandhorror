@@ -119,3 +119,32 @@ test("the Keeper cannot catch through windows or lose contact along an open wall
   s.tick(idle);
   assert.ok(s.death > 0);
 });
+test("all built flights can be ascended and descended without a jump or blocked landing", () => {
+  assert.equal(e.stairs.length, 15);
+  for (const { x, z, run, low } of e.stairs) {
+    const p = { x, z: z + 1, level: low };
+    const id = JSON.stringify(p);
+    for (const dir of [-1, 1]) {
+      const n = 20 * (run + 2);
+      for (let i = 0; i < n; i++) {
+        const h = w.height(p);
+        w.move(p, 0, 0.05 * dir);
+        assert.ok(Math.abs(w.height(p) - h) < 0.11, id);
+      }
+      assert.equal(p.level, dir < 0 ? low + 1 : low, id);
+      assert.ok(Math.abs(p.z - (dir < 0 ? z - run - 1 : z + 1)) < 0.01, id);
+    }
+  }
+});
+test("keeper completes a circuit of the manor via the galleries and the labyrinth", () => {
+  const s = new Session(w);
+  let up = false,
+    cellar = false;
+  for (let i = 0; i < 60 * 355; i++) {
+    s.tick(idle);
+    if (s.enemy.level === 1) up = true;
+    if (s.enemy.level === -1 && s.enemy.z > -10) cellar = true;
+    if (up && cellar && s.enemy.level === 0 && s.enemy.z > 5) return;
+  }
+  assert.fail(JSON.stringify(s.enemy.target));
+});
