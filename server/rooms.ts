@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
-import { createServer } from "node:http";
+import { createServer, type RequestListener } from "node:http";
 import { Round, approach, type Seat } from "../src/round.ts";
 import type { Estate } from "../src/world.ts";
 
@@ -18,10 +18,15 @@ type Room = {
   start: number;
   round?: Round;
 };
-export function serve(data: Estate, origins: string[] = []) {
+export function serve(
+  data: Estate,
+  origins: string[] = [],
+  staticClient?: RequestListener,
+) {
   const rooms = new Map<string, Room>();
   const server = createServer((req, res) => {
     if (req.url !== "/api/health") {
+      if (staticClient) return staticClient(req, res);
       res.writeHead(404).end();
       return;
     }

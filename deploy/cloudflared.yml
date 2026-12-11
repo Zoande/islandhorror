@@ -1,0 +1,7 @@
+# Merge the first hostname rule before the existing catch-all for a shared tunnel.
+tunnel: YOUR-TUNNEL-UUID
+credentials-file: /etc/cloudflared/YOUR-TUNNEL-UUID.json
+ingress:
+  - hostname: island.example.com
+    service: http://127.0.0.1:3016
+  - service: http_status:404

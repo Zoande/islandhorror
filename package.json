@@ -13,7 +13,8 @@
     "build:server": "tsc && node server/bake.ts",
     "start:server": "node server/start.ts",
     "play": "node server/dev.mjs",
-    "cast": "blender -b --factory-startup --python-exit-code 1 -P art/cast.py"
+    "cast": "blender -b --factory-startup --python-exit-code 1 -P art/cast.py",
+    "smoke:coop": "npm run build && npm run build:server && node tests/co-op.mjs"
   },
   "dependencies": {
     "gl-matrix": "^3.4.4",
