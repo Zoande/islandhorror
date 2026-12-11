@@ -26,14 +26,35 @@ try {
   await page.goto("http://localhost:5173/estate.json");
   await page.setContent('<canvas style="width:1280px;height:720px"></canvas>');
   await page.evaluate(async () => {
+    const { keeper } = await import("/src/keeper.ts");
     const { landscape, Mesh } = await import("/src/mesh.ts");
     const { createRenderer } = await import("/src/render.ts");
     const e = await (await fetch("/estate.json")).json();
     const m = landscape(e, await (await fetch("/estate.bin")).arrayBuffer());
     const canvas = document.querySelector("canvas");
     const r = await createRenderer(canvas, m, e.lights);
-    window.render = async ([x, y, z, yaw, pitch, flash = 0, time = 4]) => {
+    window.render = async ([
+      x,
+      y,
+      z,
+      yaw,
+      pitch,
+      flash = 0,
+      time = 4,
+      monster = 0,
+    ]) => {
       const actor = new Mesh();
+      if (monster)
+        keeper(
+          actor,
+          0,
+          monster === 2 ? -0.7 : -4,
+          Math.PI,
+          1,
+          1.8,
+          time,
+          monster === 2 ? 1 : 0,
+        );
       r.draw(
         {
           eye: [x, y, z],
@@ -43,7 +64,7 @@ try {
           flash,
           storm: 0,
           fear: 0,
-          shock: 0,
+          shock: monster === 2 ? 1 : 0,
           black: 0,
         },
         actor,
@@ -62,7 +83,14 @@ try {
     palm: [8, 3.55, 43, -0.31, 0.1],
     sea: [9, 2.94, 65, -1.23, 0],
     hall: [-10, 7.18, -1, 1.57, 0, 1],
-    pool: [24, 6.6, -14, 2.45, -0.08],
+    pool: [28, 6.65, -11, 0.34, -0.16],
+    shed: [30, 6.65, 10, 0.39, 0.01],
+    court: [0, 7.18, -10, 0, -0.02],
+    bath: [-19, 6.65, -15, -0.82, 0.05],
+    side: [18, 6.65, 23, -0.72, 0.1],
+    lodge: [-3, 6.65, -17, -0.55, 0.09],
+    stalk: [0, 7.18, 4, 0, -0.03, 1, 4, 1],
+    catch: [0, 7.56, 0, 0, 0.035, 0.56, 4, 2],
   };
   for (const name of process.argv.length > 2
     ? process.argv.slice(2)
