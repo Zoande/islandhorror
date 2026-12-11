@@ -341,6 +341,8 @@ exec((root/'art/grounds.py').read_text())
 exec((root/'art/perimeter.py').read_text())
 exec((root/'art/house.py').read_text())
 exec((root/'art/cellar.py').read_text())
+exec((root/'art/fittings.py').read_text())
+exec((root/'art/rooms.py').read_text())
 # Bake triangles from Blender meshes. Packed sRGB and surface occupy one word.
 with gzip.GzipFile(filename=str(root/'public/estate.bin'),mode='wb',mtime=0,compresslevel=6) as out:
     for obj in bpy.context.scene.objects:

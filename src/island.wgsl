@@ -125,6 +125,12 @@ fn material(p:vec3f,n:vec3f,kind:i32,base:vec3f)->vec3f{
    let seam=max(abs(fract(p.x*1.25)-.5),abs(fract(p.z*1.25)-.5));
    c*=.82+.31*grime-.23*smoothstep(.47,.5,seam);
  }
+ case 14:{
+   let lozenge=abs(fract((u*vec2f(2.5,2.1))+.5)-.5);
+   let thread=abs(lozenge.x+lozenge.y-.34);
+   c=mix(c,vec3f(.82,.55,.3),.69*(1.-smoothstep(.012,.065,thread)));
+   c*=.39+grit*.41+grime*.72;
+ }
  case 10:{c*=.75+.6*fbm(u*5.+f.eye.w*.34);}
  default:{c*=.7+.51*grime+.13*grit;}
  }

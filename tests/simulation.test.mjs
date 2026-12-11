@@ -23,10 +23,10 @@ test("dock connects to each wing, outbuilding and the north shore", () => {
   const s = new Session(w);
   for (const [x, z] of [
     [0, 0],
-    [10, 4],
-    [-10, 4],
+    [10, 2],
+    [-10, 2],
     [16, -6],
-    [-16, 4],
+    [-16, 3],
     [79, 22],
     [-58, 0],
     [20, -59],
