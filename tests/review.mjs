@@ -23,11 +23,13 @@ try {
     process.exitCode = 1;
     console.log(m.message);
   });
+  await page.route("**/favicon.ico", (r) => r.fulfill({ status: 204 }));
   await page.goto("http://localhost:5173/estate.json");
   await page.setContent('<canvas style="width:1280px;height:720px"></canvas>');
   await page.evaluate(async () => {
     const { keeper } = await import("/src/keeper.ts");
-    const { landscape, Mesh } = await import("/src/mesh.ts");
+    const { Mesh } = await import("/src/geometry.ts");
+    const { landscape } = await import("/src/mesh.ts");
     const { createRenderer } = await import("/src/render.ts");
     const { loadEstate } = await import("/src/load.ts");
     const [e, asset] = await loadEstate();
@@ -70,7 +72,7 @@ try {
         },
         actor,
       );
-      const img = canvas.toDataURL();
+      const img = canvas.toDataURL("image/webp", 0.95);
       await r.gpu.queue.onSubmittedWorkDone();
       return img.split(",")[1];
     };
@@ -82,7 +84,7 @@ try {
     entrance: [0.8, 7.18, 10, -0.1, 0.07],
     aerial: [43, 67, 84, -0.46, -0.61],
     gravel: [6.5, 4.27, 37, -0.31, -0.42, 1],
-    shortcut: [26, 6.65, 13, 0.44, -0.26, 1],
+    shortcut: [27.9, 6.65, 13, 0.44, -0.26, 1],
     palm: [8, 3.55, 43, -0.31, 0.1],
     sea: [9, 2.94, 65, -1.23, 0],
     hall: [-10, 7.18, -1, 1.57, 0, 1],
@@ -101,7 +103,10 @@ try {
     ? process.argv.slice(2)
     : Object.keys(scenes)) {
     const data = await page.evaluate((cam) => window.render(cam), scenes[name]);
-    await fs.writeFile(".review/" + name + ".png", Buffer.from(data, "base64"));
+    await fs.writeFile(
+      ".review/" + name + ".webp",
+      Buffer.from(data, "base64"),
+    );
     console.log(name, data.length);
   }
 } finally {

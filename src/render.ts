@@ -1,7 +1,7 @@
 import { paths, resolution } from "./paths.ts";
 import { lightGrid } from "./lights.ts";
 import { mat4 } from "gl-matrix";
-import { Mesh, type V, add, scale } from "./mesh.ts";
+import { Mesh, type V, add, scale } from "./geometry.ts";
 import { distance, rng, sheltered, type Lamp } from "./world.ts";
 import source from "./island.wgsl?raw";
 
@@ -38,15 +38,27 @@ function projection(origin: V, dir: V, angle: number, ratio = 1) {
 // Reorder once into spatial batches. Camera and beam reuse the same vertex buffer.
 function indexMesh(mesh: Mesh) {
   const buckets = new Map<number, number[]>();
+  // Cull sub-pixel debris in bulk. Keep long, thin geometry such as wires.
+  const extent = (i: number) =>
+    Math.max(
+      Math.abs(mesh.data[i + 7] - mesh.data[i]),
+      Math.abs(mesh.data[i + 14] - mesh.data[i]),
+      Math.abs(mesh.data[i + 8] - mesh.data[i + 1]),
+      Math.abs(mesh.data[i + 15] - mesh.data[i + 1]),
+      Math.abs(mesh.data[i + 9] - mesh.data[i + 2]),
+      Math.abs(mesh.data[i + 16] - mesh.data[i + 2]),
+    );
   for (let i = 0; i < mesh.size; i += 21) {
     const id =
-      Math.floor(mesh.data[i] / 13) + 100 * Math.floor(mesh.data[i + 2] / 13);
+      (extent(i) < 0.185 ? 10000 : 0) +
+      Math.floor(mesh.data[i] / 13) +
+      100 * Math.floor(mesh.data[i + 2] / 13);
     if (!buckets.has(id)) buckets.set(id, []);
     buckets.get(id)!.push(i);
   }
   const vertices = new Uint32Array(mesh.size);
   let first = 0;
-  const chunks = Array.from(buckets.values(), (ids) => {
+  const chunks = Array.from(buckets.entries(), ([key, ids]) => {
     let x0 = 1e3,
       x1 = -1e3,
       z0 = 1e3,
@@ -70,6 +82,7 @@ function indexMesh(mesh: Mesh) {
       }
     }
     return {
+      detail: key > 5000,
       first: start / 7,
       count: (first - start) / 7,
       x: (x0 + x1) / 2,
@@ -358,7 +371,8 @@ export async function createRenderer(
             dot = x * dir[0] + y * dir[1] + z * dir[2];
           if (
             pipe !== lunar &&
-            (dot < Math.cos(theta) * d - 1.5 * c.r ||
+            ((c.detail && d - c.r > 36) ||
+              dot < Math.cos(theta) * d - 1.5 * c.r ||
               (pipe === torch && d > 36 + c.r))
           )
             continue;

@@ -1,4 +1,4 @@
-import { Mesh, color, type V } from "./mesh.ts";
+import { Mesh, color, type V } from "./geometry.ts";
 import { clamp, ground, distance, smooth } from "./world.ts";
 import { Session, angle } from "./simulation.ts";
 import type { Camera } from "./render.ts";

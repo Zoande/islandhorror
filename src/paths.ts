@@ -1,5 +1,5 @@
 import { drive, rng, terrain, clamp } from "./world.ts";
-import { type Mesh, type V, color } from "./mesh.ts";
+import { type Mesh, type V, color } from "./geometry.ts";
 
 // Rasterize distance from each path once, in metres relative to its half-width.
 // The renderer and the scatter pass sample the same field.

@@ -1,4 +1,5 @@
-import { landscape, Mesh } from "./mesh.ts";
+import { landscape } from "./mesh.ts";
+import { Mesh } from "./geometry.ts";
 import { createRenderer } from "./render.ts";
 import { loadEstate } from "./load.ts";
 import { World, clamp } from "./world.ts";

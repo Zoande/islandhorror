@@ -96,13 +96,14 @@ fn material(p:vec3f,n:vec3f,kind:i32,base:vec3f)->vec3f{
    let lanesAt=textureSampleLevel(lanes,repeatSampler,p.xz/128.+.5,0.).rg*2.;
    let edge=(grime-.5)*.49+(grit-.5)*.22;
    let d=lanesAt.x*1.86;
-   let gravel=noise(floor(u*16.+grime)*2.3);
+   let gravel=noise(u*26.+vec2f(grit,grime)*1.48);
+   let grains=smoothstep(.57,.84,noise(u*61.+gravel*2.));
    let path=mix(vec3f(.28,.225,.19),vec3f(.76,.7,.59),grime*.72+gravel*.28);
    let tracks=1.-.33*smoothstep(.57,.74,d)*(1.-smoothstep(.95,1.21,d));
    let dirt=mix(vec3f(.26,.177,.092),vec3f(.6,.476,.353),grime);
    let worn=mix(mix(grass,beach,1.-smoothstep(.43,1.6,p.y+grime-.5)),dirt,1.-smoothstep(.44,1.21,lanesAt.y+edge*1.51));
    c=mix(worn,path*tracks,1.-smoothstep(.77,1.12,lanesAt.x+edge));
-   c*=.64+.53*grit+.18*gravel;
+   c*=.58+.52*grit+.31*gravel+grains*.29;
  }
  case 2:{
    let st=u*vec2f(1.73,3.68)+grime*.22;
