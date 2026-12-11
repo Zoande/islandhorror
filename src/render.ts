@@ -1,3 +1,4 @@
+import { lightGrid } from "./lights.ts";
 import { mat4 } from "gl-matrix";
 import { Mesh, type V, add, scale } from "./mesh.ts";
 import { distance, rng, sheltered, type Lamp } from "./world.ts";
@@ -110,6 +111,14 @@ export async function createRenderer(
     size: 2 ** 21,
     usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
   });
+  const grid = lightGrid(lamps);
+  const bank = gpu.createBuffer({
+    size: grid.byteLength,
+    mappedAtCreation: true,
+    usage: GPUBufferUsage.STORAGE,
+  });
+  new Uint32Array(bank.getMappedRange()).set(new Uint32Array(grid.buffer));
+  bank.unmap();
   const frame = new Float32Array(80 + 12 * 8);
   const uniform = gpu.createBuffer({
     size: frame.byteLength,
@@ -225,6 +234,7 @@ export async function createRenderer(
       linear,
       scene.createView(),
       depth.createView(),
+      { buffer: bank },
     ];
     function bind(pipe: GPURenderPipeline, ...ids: number[]) {
       groups.set(
@@ -242,8 +252,8 @@ export async function createRenderer(
     bind(torch, 0);
     bind(sky, 0, 4, 5);
     bind(cloud, 0, 4, 5);
-    bind(island, 0, 1, 2, 3, 4, 5);
-    bind(reflect, 0, 1, 2, 3, 4, 5);
+    bind(island, 0, 1, 2, 3, 4, 5, 10);
+    bind(reflect, 0, 1, 2, 3, 4, 5, 10);
     bind(water, 0, 4, 5, 6, 7);
     bind(film, 0, 4, 5, 7, 8, 9);
   }

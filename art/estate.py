@@ -339,6 +339,7 @@ pillar(metal,5.2,1.78,56,.036,2.16)
 pillar(glow,5.2,3.94,56,.072,.15)
 box(black,5.2,.21,61,.64,.99,.6)
 finish('12 • Launch')
+exec((root/'art/grounds.py').read_text())
 # Bake triangles from Blender meshes. Packed sRGB and surface occupy one word.
 with (root/'public/estate.bin').open('wb') as out:
     for obj in bpy.context.scene.objects:

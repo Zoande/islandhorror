@@ -15,6 +15,9 @@ struct Frame {
 @group(0) @binding(8) var scene:texture_2d<f32>;
 @group(0) @binding(9) var depthTex:texture_depth_2d;
 
+struct Bank { lamps:array<Lamp,64>, cells:array<u32,16384> }
+@group(0) @binding(10) var<storage,read> bank:Bank;
+
 const sun=vec3f(-.284,.311,-.907);
 const haze=vec3f(.235,.368,.422);
 const cold=vec3f(.54,.79,.92);
@@ -80,7 +83,7 @@ fn mist(color:vec3f,p:vec3f,d:f32)->vec3f{
  return mix(color,tint,amount);
 }
 fn road(p:vec2f)->f32{
- let x=9.*(1.-smoothstep(22.,48.,p.y));
+ let x=9.*smoothstep(22.,48.,p.y);
  let drive=abs(p.x-x)+max(0.,14.-p.y)+max(0.,p.y-49.);
  let spur=length(p-clamp(p,vec2f(0,24),vec2f(34,24)));
  let side=length(p-clamp(p,vec2f(34,0),vec2f(34,24)));
@@ -147,8 +150,10 @@ fn shade(v:Surf,reflection:bool)->vec4f{
  let wet=select(.075,.52,(k==5||k==9||k==0||k==3||k==10)&&n.y>.38);
  let fleck=noise(p.xz*15.)*.64+.37;
  var spec=wet*cold*sunlit*pow(sat(dot(reflect(-sun,n),view)),18.);
- for(var j=0;j<12;j++){
-  let l=f.lamps[j];
+ let cell=vec2u(clamp(floor(p.xz*.2)+16.,vec2f(0),vec2f(31)));
+ let slot=(cell.x+cell.y*32u)*16u;
+ for(var j=1u;j<=bank.cells[slot];j++){
+  let l=bank.lamps[bank.cells[slot+j]];
   let diff=l.pos.xyz-p;
   let dd=dot(diff,diff);
   if(dd<l.pos.w*l.pos.w){
