@@ -269,7 +269,7 @@ export class Lobby {
     const y =
       2.94 +
       wave * (4.85 + 0.022 * Math.sin(t * 0.57)) +
-      (0.52+(164.4-p.z)*0.28) * Math.sin(Math.PI * u);
+      (0.52 + (164.4 - p.z) * 0.28) * Math.sin(Math.PI * u);
     return {
       eye: [x, y, z],
       yaw: -0.058 - 0.563 * wave,

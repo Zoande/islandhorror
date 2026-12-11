@@ -1,0 +1,178 @@
+import { color, Mesh, type V } from "./geometry.ts";
+import {
+  amount,
+  bed,
+  leaves,
+  locker,
+  lock,
+  type Fittings,
+} from "./fittings.ts";
+const brass = color(0xca9656, 4),
+  steel = color(0x677574, 4),
+  iron = color(0x242827, 4),
+  oak = color(0x805034, 5),
+  teak = color(0x462e23, 5),
+  pine = color(0xa98258, 5),
+  jade = color(0x32625e, 4),
+  black = color(0x110e0d, 7);
+export function joinery(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  r = 0,
+  tilt = 0,
+) {
+  const c = Math.cos(r),
+    s = Math.sin(r),
+    a = Math.cos(tilt),
+    b = Math.sin(tilt);
+  function point(u: number, v: number, w: number): V {
+    return [
+      x + c * u - s * (w * a + v * b),
+      y + v * a - w * b,
+      z + s * u + c * (w * a + v * b),
+    ];
+  }
+  function box(
+    col: number,
+    u: number,
+    v: number,
+    w: number,
+    X: number,
+    Y: number,
+    Z: number,
+  ) {
+    const corner = (i: number, j: number, k: number) =>
+      point(u + (X * i) / 2, v + (Y * j) / 2, w + (Z * k) / 2);
+    const A = corner(-1, -1, -1),
+      B = corner(1, -1, -1),
+      C = corner(1, 1, -1),
+      D = corner(-1, 1, -1),
+      E = corner(-1, -1, 1),
+      F = corner(1, -1, 1),
+      G = corner(1, 1, 1),
+      H = corner(-1, 1, 1);
+    m.quad(A, D, C, B, col);
+    m.quad(E, F, G, H, col);
+    m.quad(A, E, H, D, col);
+    m.quad(F, B, C, G, col);
+    m.quad(D, H, G, C, col);
+    m.quad(A, B, F, E, col);
+  }
+  return { point, box };
+}
+export function panels(m: Mesh, fixtures: Fittings, t: number, eye: V) {
+  fixtures.list.forEach((f, i) => {
+    const { kind: k, x, y, z, w } = f;
+    const d = (x - eye[0]) ** 2 + (z - eye[2]) ** 2 + (y - eye[1]) ** 2;
+    if (
+      d > (k === "wire" ? 72 ** 2 : k === "door" ? 44 ** 2 : 24 ** 2) ||
+      bed(f) ||
+      k === "window"
+    )
+      return;
+    const c = fixtures.changes[i],
+      a = amount(c, t);
+    const { box } = joinery(m, x, y, z, f.side ? Math.PI / 2 : 0);
+    if (k === "wire") {
+      if (a > 0.5) {
+        for (const s of [-1, 1])
+          box(steel, s * (w / 2 - 0.025), 1.1, 0, 0.045, 2.2, 0.045);
+        return;
+      }
+      for (let j = 0; j <= 7; j++)
+        box(steel, 0, j * 0.31, 0, w, j ? 0.017 : 0.08, 0.023);
+      for (let j = 0; j < 4; j++)
+        box(iron, w * (j / 4 - 0.5), 1.12, 0, 0.026, 2.24, 0.026);
+    } else if (k === "cage") {
+      const u = a * w;
+      for (let j = -3; j <= 3; j++)
+        box(steel, u + j * 0.225, 1.46, 0, 0.05, 2.92, 0.05);
+      for (const h of [0.14, 1.04, 2.78]) box(iron, u, h, 0, w, 0.09, 0.12);
+      box(brass, u + w * 0.36, 1.07, 0, 0.19, 0.24, 0.14);
+    } else if (k === "drawer") {
+      const s = f.s,
+        h = s * a * 0.49;
+      box(oak, 0, 0.116, h, w, 0.225, 0.053);
+      box(brass, 0, 0.116, h + s * 0.052, 0.18, 0.04, 0.055);
+      if (a) {
+        box(teak, 0, 0.014, h - 0.34 * s, w, 0.03, 0.67);
+        for (const sign of [-1, 1])
+          box(teak, sign * 0.26, 0.085, h - 0.34 * s, 0.036, 0.158, 0.68);
+      }
+    } else if (k === "chest") {
+      const lid = joinery(m, x, y, z - 0.34, 0, -1.69 * a).box;
+      lid(teak, 0, 0.105, 0.34, 1.29, 0.21, 0.69);
+      for (const q of [-1, 1])
+        lid(brass, 0.42 * q, 0.11, 0.34, 0.07, 0.224, 0.71);
+      lid(brass, 0, 0, 0.707, 0.16, 0.29, 0.037);
+    } else if (k === "door" || locker(f)) {
+      for (const l of leaves(f, c, t)) {
+        const { box: b } = joinery(m, l.x, y, l.z, l.angle);
+        const W = l.w;
+        if (locker(f)) {
+          const paint = k === "wardrobe" ? teak : jade;
+          b(paint, 0, 0.81, 0, W, 1.62, 0.054);
+          b(paint, 0, 2.045, 0, W, 0.313, 0.054);
+          for (let j = 0; j < 4; j++)
+            b(paint, 0, 1.653 + j * 0.069, 0, W, 0.044, 0.067);
+          b(brass, W * 0.33, 1, 0.05, 0.046, 0.2, 0.08);
+          if (d < 70) {
+            b(iron, 0, 1.35, 0.03, W * 0.42, 0.095, 0.013);
+            b(pine, 0, 1.35, 0.042, W * 0.36, 0.056, 0.013);
+          }
+          continue;
+        }
+        const cellar = f.level < 0;
+        b(cellar ? jade : teak, 0, 1.63, 0, W - 0.02, 3.26, 0.096);
+        if (d < 480) {
+          for (const q of [-1, 1]) {
+            for (const h of [0.57, 1.92, 2.93]) {
+              const H = h === 0.57 ? 0.78 : h === 1.92 ? 1.54 : 0.35;
+              b(cellar ? steel : oak, 0, h, q * 0.055, W - 0.23, H, 0.034);
+              if (d < 100)
+                b(
+                  cellar ? jade : teak,
+                  0,
+                  h,
+                  q * 0.075,
+                  W - 0.34,
+                  H - 0.11,
+                  0.023,
+                );
+            }
+            b(
+              iron,
+              l.s * (W * 0.5 - 0.164),
+              1.17,
+              q * 0.076,
+              0.116,
+              0.34,
+              0.05,
+            );
+            b(
+              brass,
+              l.s * (W * 0.5 - 0.222),
+              1.21,
+              q * 0.115,
+              0.198,
+              0.044,
+              0.068,
+            );
+          }
+        }
+      }
+      if (!c?.forced && lock(f)) {
+        if (lock(f) === "bar")
+          for (const sign of [-1, 1])
+            box(pine, 0, 1.28 + sign * 0.34, 0, w + 0.26, 0.18, 0.27);
+        else if (lock(f) === "driver")
+          for (let j = 0; j < 6; j++)
+            box(steel, 0, 1 + j * 0.21, 0, w + 0.04, 0.134, 0.21);
+        else box(brass, 0, 1.24, 0, 0.24, 0.34, 0.25);
+      }
+      if (c?.wedge) box(pine, 0, 0.058, 0, 0.21, 0.116, 0.47);
+    }
+  });
+}

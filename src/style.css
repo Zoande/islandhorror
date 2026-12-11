@@ -203,10 +203,8 @@ button.back:hover {
   .panel {
     max-width: 45vw;
   }
-
 }
 @media (max-height: 540px) {
-
   #actions {
     gap: 7px;
   }

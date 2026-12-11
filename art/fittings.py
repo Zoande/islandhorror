@@ -68,10 +68,9 @@ def lampstand(x,y,z):
     lights.append([x,y+.45,z,6,1.16,.52,.163])
 def desk(x,y,z,s=1,c=wood):
     table(x,y,z,2.42,1.12,c)
-    box(c,x-.77,y,z,.61,.77,.9)
-    for j in range(3):
-        box(oak,x-.77,y+.25*j,z+.47*s,.57,.23,.05)
-        box(brass,x-.77,y+.25*j+.1,z+.51*s,.2,.04,.05)
+    for t in (-1,1):box(c,x-.77+.297*t,y,z,.032,.77,.9)
+    box(black,x-.77,y,z-.43*s,.61,.77,.043)
+    for j in range(3):fixture('drawer',x-.77,y+.25*j,z+.47*s,.57,False,s)
     chair(x+.18,y,z+s*1.09,s)
     lampstand(x-.79,y+.87,z-.15*s)
     notes(x,y+.87,z)
@@ -108,21 +107,30 @@ def shelf(x,y,z,w=2.5,mode='books',s=1):
     box(c,x,y+2.67,z,w+.14,.12,.73)
     blocks.append([x,z,w,.59,1])
 def locker(x,y,z,w=2,c=patina):
-    box(c,x,y,z,w,2.36,.71,1)
+    blocks.append([x,z,w,.71,1])
+    box(black,x,y,z-.34,w,2.36,.06)
+    for h in (0,2.28):box(c,x,y+h,z,w,.08,.74)
+    for i in range(4):box(c,x+(i-1.5)*w/3,y,z,.042,2.36,.72)
     for i in range(3):
         a=x+(i-1)*w/3
-        box(black,a,y+.08,z,w*.328,2.21,.74)
-        box(c,a,y+.1,z,w*.314,2.17,.77)
-        for j in range(4):box(black,a,y+1.83+j*.063,z,w*.156,.022,.78)
-        box(steel,a-w*.11,y+.95,z,.046,.2,.84)
+        fixture('wardrobe' if c in (oak,wood) else 'locker',a,y+.08,z+.36,w*.333-.039)
 def chest(x,y,z,c=leather):
-    box(c,x,y,z,1.28,.73,.68,0)
-    for t in (-1,1):box(brass,x+t*.42,y,z,.07,.74,.71)
-    box(black,x,y+.52,z,1.3,.04,.7)
-    box(brass,x,y+.34,z,.16,.21,.76)
+    if z>120:
+        box(c,x,y,z,1.28,.73,.68,0)
+        for t in (-1,1):box(brass,x+t*.42,y,z,.07,.74,.71)
+        box(brass,x,y+.34,z,.16,.21,.76)
+        return
+    blocks.append([x,z,1.28,.68,0])
+    box(black,x,y,z,1.28,.13,.68)
+    for t in (-1,1):
+        box(c,x+.6*t,y,z,.08,.52,.68)
+        box(c,x,y,z+.31*t,1.28,.52,.06)
+        box(brass,x+t*.42,y,z+.35,.07,.52,.02)
+    fixture('chest',x,y+.52,z,1.3)
 def bed(x,y,z,c=wine,medical=False):
     frame=steel if medical else wood
     w=1.16 if medical else 2
+    fixture('clinic' if 49<x<71 and -17<z<3 else 'bed',x,y,z,w)
     table(x,y,z,w,2.58,frame,.53)
     box(linen,x,y+.53,z,w,.24,2.58)
     box(c,x,y+.73,z+.45,w+.09,.12,1.74)

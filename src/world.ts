@@ -21,6 +21,7 @@ export type Stair = {
   low: number;
 };
 export type Estate = {
+  fixtures?: import("./fittings.ts").Fixture[];
   stairs?: Stair[];
   floors?: Floor[];
   blocks: Block[];
@@ -127,6 +128,12 @@ const bucket = (x: number, z: number, level: number) =>
   Math.floor(x / 4) + 128 * Math.floor(z / 4) + level * 16384;
 
 export class World {
+  fences?: World;
+  doors?: World;
+  private routing = false;
+  invalidate() {
+    this.cells.clear();
+  }
   buckets = new Map<number, Block[]>();
   floors: Floor[];
   stairs: Stair[];
@@ -158,6 +165,11 @@ export class World {
     }
   }
   blocked(x: number, z: number, r: number, vision = false, level = 0) {
+    if (
+      this.fences?.blocked(x, z, r, vision, level) ||
+      (!this.routing && this.doors?.blocked(x, z, r, vision, level))
+    )
+      return true;
     const blocks = this.buckets.get(bucket(x, z, level));
     if (blocks)
       for (const [a, b, w, d, tall] of blocks) {
@@ -261,6 +273,14 @@ export class World {
     return res;
   }
   route(from: Point, to: Point) {
+    this.routing = true;
+    try {
+      return this.search(from, to);
+    } finally {
+      this.routing = false;
+    }
+  }
+  private search(from: Point, to: Point) {
     const nearest = (p: Point, requireLine: boolean) => {
       let best = Infinity,
         selected = -1;

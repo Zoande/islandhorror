@@ -34,6 +34,9 @@ class Barriers(list):
         super().append(b+[level] if len(b)==5 else b)
 blocks,lights=Barriers(),[]
 mats={}
+fixtures=[]
+def fixture(kind,x,y,z,w=1,side=False,s=1):
+    fixtures.append(dict(kind=kind,x=x,y=y,z=z,w=w,side=side,s=s,level=level))
 
 def face(c,*points):
     faces.append(tuple(range(len(verts),len(verts)+len(points))))
@@ -43,10 +46,14 @@ def face(c,*points):
 # Each module moves as a unit with its lights and colliders.
 placement = {'05':(-17,-28),'06':(-10,-32),'07':(5,-32),'08':(45,25),'09':(-26,-11),
  'Pool':(35,-26),'11':(0,96),'12':(0,96),'14 • Canvas loggia -29':(-17,-28),'14 • Canvas loggia -10':(-10,-32),'14 • Canvas loggia 15':(5,-32),'15':(0,-21),'16':(45,25),'17':(35,-26),'18':(-26,-11)}
-last_block=last_light=0
+last_block=last_light=last_fixture=0
 def finish(name):
-    global last_block,last_light
+    global last_block,last_light,last_fixture
     dx,dz=placement.get(name,placement.get(name[:2],(0,0)))
+    for f in fixtures[last_fixture:]:
+        f['x']+=dx
+        f['z']+=dz
+    last_fixture=len(fixtures)
     for b in blocks[last_block:]:
         b[0]+=dx
         b[1]+=dz
@@ -145,13 +152,20 @@ def wall(x,y,z,length,side,openings,h=4.5,c=stone):
         if not w: break
         top=min(h-.32,3.3 if kind=='door' else 3.08)
         span(c,a,top,w,h-top,.32)
+        fx,fz=(x,z+a) if side else (x+a,z)
+        if kind=='door' and w<=2.45 and (level!=-1 or z==-24):
+            fixture('door',fx,y,fz,w,side)
         bottom=0
         if kind=='win':
             bottom=.83
             span(c,a,0,w,bottom,.32,0)
             span(white,a,bottom-.1,w+.4,.14,.56)
-            for i in range(1,4):span(lime,a+w*(i/4-.5),bottom,.045,top-bottom,.07)
-            for i in (1,2):span(lime,a,bottom+(top-bottom)*i/3,w,.05,.07)
+            if level==0 and a>=0 and w>=1.55:
+                fixture('window',fx,y,fz,w,side)
+                span(lime,a,2.77,w,.06,.12)
+            else:
+                for i in range(1,4):span(lime,a+w*(i/4-.5),bottom,.045,top-bottom,.07)
+                for i in (1,2):span(lime,a,bottom+(top-bottom)*i/3,w,.05,.07)
         for t in (-1,1):
             span(white,a+t*w/2,bottom,.15,top-bottom,.44)
         span(white,a,top,w+.25,.13,.45)
@@ -357,5 +371,5 @@ with gzip.GzipFile(filename=str(root/'public/estate.bin'),mode='wb',mtime=0,comp
             for i in tri.vertices:
                 p=mesh.vertices[i].co
                 out.write(struct.pack('<6f4s',p.x,p.z,-p.y,n.x,n.z,-n.y,c))
-(root/'public/estate.json').write_text(json.dumps(dict(blocks=blocks,lights=lights,floors=floors,stairs=stairs),separators=(',',':')))
+(root/'public/estate.json').write_text(json.dumps(dict(fixtures=fixtures,blocks=blocks,lights=lights,floors=floors,stairs=stairs),separators=(',',':')))
 bpy.ops.wm.save_as_mainfile(filepath=str(root/'art/estate.blend'))

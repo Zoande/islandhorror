@@ -8,10 +8,10 @@ def boundary(axis,side,a,b,wire):
     for j in range(n):
         u=a+pitch*(j+.5)
         if wire:
-            part(metal,u,5,pitch,.093,.083,0)
-            for k in range(1,8):part(metal,u,5+k*.31,pitch,.02,.027)
-            for k in range(12):part(metal,u+(k-6)*pitch/12,5,.026,2.24,.026)
-            part(rust,u-pitch/2,5,.12,2.47,.12)
+            for i in (-1,0,1):
+                q=u+i*pitch/3
+                fixture('wire',side if axis else q,5,q if axis else side,pitch/3,axis)
+            part(rust,u-pitch/2,5,.12,2.47,.12,1)
         else:
             part(stone,u,4.87,pitch,1.35,.48,0)
             part(lime,u,6.22,pitch,.11,.63)

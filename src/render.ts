@@ -138,9 +138,9 @@ export async function createRenderer(
   });
   const chunks = indexMesh(mesh, new Uint32Array(world.getMappedRange()));
   world.unmap();
-  const packedActors = new Uint32Array(2 ** 19);
+  const packedActors = new Uint32Array(2 ** 21);
   const actors = gpu.createBuffer({
-    size: 2 ** 21,
+    size: 2 ** 23,
     usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
   });
   const grid = lightGrid(lamps);
@@ -308,7 +308,12 @@ export async function createRenderer(
   return {
     gpu,
     cast,
-    draw(cam: Camera, dynamic: Mesh) {
+    draw(
+      cam: Camera,
+      dynamic: Mesh,
+      beams: import("./equipment.ts").Beam[] = [],
+      foreground = dynamic.size,
+    ) {
       resize();
       const { pitch, yaw, eye, time, flash, storm, fear, shock, black } = cam;
       const dir: V = [
@@ -351,6 +356,8 @@ export async function createRenderer(
       const nearby = lamps.slice().sort((a, b) => dist(a) - dist(b));
       nearby.slice(0, 12).forEach((l, i) => frame.set([...l, 0], 80 + i * 8));
       frame.set(cast.matrices, 176);
+      frame.fill(0, 1520);
+      beams.slice(0, 6).forEach((beam, i) => frame.set(beam, 1520 + i * 8));
       gpu.queue.writeBuffer(uniform, 0, frame);
       if (dynamic.size) {
         for (let j = 0; j < dynamic.size; j += 7)
@@ -416,7 +423,7 @@ export async function createRenderer(
         }
         if (pipe !== lunar && dynamic.size) {
           p.setVertexBuffer(0, actors);
-          p.draw(dynamic.size / 7);
+          p.draw((pipe === island ? dynamic.size : foreground) / 7);
         }
       }
       if (!baked) {

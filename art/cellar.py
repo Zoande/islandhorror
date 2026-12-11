@@ -85,6 +85,7 @@ for i in range(8):
     x=-37.5+i*9
     for z in (16.25,25.75):
         box(damp,x+4.5,y,z,.33,3.72,4.5,1)
+        if z>20 and i%3!=1:fixture('cage',x,y,23.5,1.62)
         barred(x,18.5 if z<20 else 23.5,9,i%3!=1)
         box('75675805',x-2,y+.46,z,1.05,.17,2.26,0)
         box(metal,x-2,y,z,.8,.47,1.9)

@@ -1,3 +1,7 @@
+import { Fittings } from "./fittings.ts";
+import { panels } from "./panels.ts";
+import { stock } from "./items.ts";
+import { equipment, hands, type Beam } from "./equipment.ts";
 import { FreeCamera } from "./free-camera.ts";
 import { blend } from "./motion.ts";
 import { landscape } from "./mesh.ts";
@@ -16,6 +20,9 @@ const [estate, asset] = await loadEstate();
 const mesh = landscape(estate, asset);
 const world = new World(estate);
 let sim = new Session(world);
+const fit = new Fittings(estate.fixtures);
+const original = stock(fit);
+let drops = { ...original };
 const renderer = await createRenderer(canvas, mesh, [
   ...estate.lights,
   [10.78, 2.45, 165.74, 4, 0.93, 0.57, 0.29],
@@ -39,6 +46,8 @@ function unlock() {
 lobby.onStart = () => {
   self = lobby.people.find((p) => p.id === lobby.id)!;
   sim = new Session(world);
+  fit.sync(world, 0, {});
+  drops = { ...original };
   sim.player = berth(self.id);
   yaw = -0.058;
   pitch = -0.038;
@@ -160,6 +169,8 @@ function frame(now: number) {
   if (queued >= 2) return;
   const delta = clamp((now - lastDraw) / 1000, 0, 0.18);
   lastDraw = now;
+  const beams: Beam[] = [];
+  let foreground: number | undefined;
   const cast = renderer.cast;
   cast.reset();
   if (!lobby.running) {
@@ -191,7 +202,12 @@ function frame(now: number) {
       player,
       blend(previous.keeper, next.keeper, sum / step),
     );
-    const crew = lobby.state?.people ?? lobby.people;
+    const eye = free?.eye ?? view.eye;
+    panels(dynamic, fit, lobby.time, eye);
+    equipment(dynamic, drops, fit, lobby.time, eye, beams);
+    const crew = [...(lobby.state?.people ?? lobby.people)].sort(
+      (a, b) => +(a.id === lobby.id) - +(b.id === lobby.id),
+    );
     for (const p of crew) {
       if (!p.online) continue;
       const mine = p.id === lobby.id;
@@ -215,16 +231,24 @@ function frame(now: number) {
         }) > 100
       )
         continue;
-      cast.animate(
+      if (person.hidden) continue;
+      if (mine) {
+        person.light = light;
+        person.pitch = pitch;
+      }
+      const h = cast.animate(
         person,
         mine ? player.y : world.height(person),
         delta,
         lobby.time,
         mine && !free ? view : undefined,
       );
+      if (mine && !free) foreground = dynamic.size;
+      if (person.status === "free")
+        hands(dynamic, person, h, beams, mine && !free ? view : undefined);
     }
   }
-  renderer.draw(free?.view() ?? view, dynamic);
+  renderer.draw(free?.view() ?? view, dynamic, beams, foreground);
   queued++;
   void renderer.gpu.queue.onSubmittedWorkDone().then(() => queued--);
 }

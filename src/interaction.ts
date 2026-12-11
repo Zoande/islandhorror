@@ -1,0 +1,81 @@
+import {amount,bed,leaves,locker,lock,type Fittings} from "./fittings.ts"
+import type {Survivor} from "./round.ts"
+import {items,displayed,type Drops} from "./items.ts"
+import {distance,type World, type Point} from "./world.ts"
+export type Choice={id:string,tap?:string,hold?:string,seconds?:number,description?:string}
+export function choices(id:string,p:Survivor,fit:Fittings,drops:Drops,crew:Survivor[]):Choice{
+ const held=p.slots[p.selected]
+ if(p.hidden)return {id,tap:"Step out"}
+ if(p.status==="caged")return {id,tap:"Rattle bars"}
+ if(id.startsWith("p")){
+ const q=crew.find(v=>v.id===+id.slice(1))
+ if(q?.status==="down")return {id,tap:p.drag===q.id?"Release":"Drag",hold:held==="kit"?"Revive":undefined,seconds:2.5}
+ if(q?.status==="grab"||q?.status==="taken")return {id,hold:"Pull free",seconds:1.15}
+ if(q&&q.health<100&&held==="bandage")return {id,hold:"Dress wounds",seconds:1.3}
+ return {id}
+ }
+ if(id.startsWith("i")){
+ const d=drops[id]
+ if(!d||!items[d.kind])return {id}
+ const [name,description]=items[d.kind]
+ return {id,tap:p.slots.includes("")?"Take "+name:"Hands full",hold:"Inspect",description}
+ }
+ const f=fit.list[+id]
+ if(!f)return {id}
+ const c=fit.changes[id],open=c?.open
+ const required=lock(f)
+ if(required&&!c?.forced){
+ const force=required==="ward"&&held==="bar"
+ const appropriate=held===required||force
+ if(!appropriate)return {id,hold:"Inspect",description:({bar:"Nailed shut. A pry bar should lift the boards.",driver:"A service shutter on slotted screws.",staff:"Green paint on the lock. A staff entrance.",cutters:"A woven section. The strands would give way to wire cutters.",ward:"A red latch. A ward key would be quiet. A pry bar would be quick."} as Record<string,string>)[required]}
+ return {id,hold:force?"Force grille":({bar:"Pry boards",driver:"Remove shutter",cutters:"Cut fence",staff:"Unlock",ward:"Unlock cell"} as Record<string,string>)[required],seconds:force?2.45:required==="cutters"?1.65:1.1}
+ }
+ if(f.kind==="wire")return {id}
+ if(f.kind==="window")return {id,hold:"Inspect",description:"The sash is missing. Face the sill and press Space to vault."}
+ if(c?.wedge)return {id,tap:"Pull doorstop"}
+ if(bed(f))return p.drag>=0&&f.kind==="clinic"?{id,hold:"Resuscitate",seconds:2.25}:{id,tap:"Hide beneath bed"}
+ if(locker(f))return {id,tap:open?"Close":"Open",hold:"Hide inside",seconds:.6}
+ if(f.kind==="door"&&!open&&held==="wedge")return {id,tap:"Open",hold:"Jam door",seconds:.8}
+ const description=f.kind==="door"?"The hinges are dry. Crouch before opening to keep it quiet.":f.kind==="cage"?"The lock has given way.":"There are scrape marks along the inside."
+ return {id,tap:open?"Close":"Open",hold:"Inspect",description}
+}
+// Project interaction volumes onto the aim line. Stop before the target's
+// own collision shell so a closed door can still be opened from either side.
+export function focus(p:Survivor,w:World,fit:Fittings,drops:Drops,crew:Survivor[],t:number){
+ if(p.hidden||p.status==="caged")return choices(p.hidden||p.cell,p,fit,drops,crew)
+ if(p.status!=="free")return
+ let best=Infinity,choice:Choice|undefined
+ const x=Math.sin(p.yaw),z=-Math.cos(p.yaw),a=Math.sin(p.pitch),b=Math.cos(p.pitch)
+ const y=w.height(p)+1.64-.6*p.crouch+p.lift
+ function check(id:string,q:Point,h:number,r:number,v:number,priority=0){
+ const dx=q.x-p.x,dz=q.z-p.z,dy=h-y
+ const forward=dx*x+dz*z,depth=forward*b+dy*a
+ if(depth<.02||depth>2.65||distance(p,q)>2.58)return
+ const error=Math.hypot((dx*z-dz*x)/r,(dy*b-forward*a)/v)
+ const score=error+.16*depth+priority
+ if(error>1||score>=best)return
+ const len=distance(p,q),k=Math.max(0,1-Math.min(.45,r)/len)
+ if(!w.clear(p,{x:p.x+dx*k,z:p.z+dz*k,level:p.level}))return
+ const c=choices(id,p,fit,drops,crew)
+ if(!c.hold&&!c.tap)return
+ choice=c;best=score
+ }
+ for(const [id,d] of Object.entries(drops)){
+ if(!d||d.level!==p.level||distance(d,p)>2.7)continue
+ const q=displayed(d,fit,t)
+ if(q)check(id,q,q.y+.075,.32,.28,-.85)
+ }
+ for(const q of crew)if(q.online&&q.id!==p.id&&!q.hidden&&p.level===q.level)check("p"+q.id,q,w.height(q)+(q.status==="down"?.26:1),.62,.82,-.4)
+ for(const {id,f} of fit.near(p,3.8)){
+ const c=fit.changes[id]
+ if(f.kind==="door"||locker(f)){
+ for(const l of leaves(f,c,t))check(id,l,f.y+1.36,l.w*.54+.1,1.39)
+ if(c?.open)check(id,f,f.y+1.26,f.w/2,1.22,.42)
+ }else if(f.kind==="drawer")check(id,{...f,z:f.z+f.s*.49*amount(c,t)},f.y+.12,.38,.16)
+ else if(bed(f))check(id,f,f.y+.47,1.26,.78)
+ else if(f.kind==="chest")check(id,f,f.y,.73,.54)
+ else check(id,f,f.y+1.13,f.w/2+.1,1.24)
+ }
+ if(p.drag>=0&&choice?.hold!=="Resuscitate")return choices("p"+p.drag,p,fit,drops,crew)
+ return choice
+}

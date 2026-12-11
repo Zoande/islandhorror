@@ -193,6 +193,19 @@ fn shade(v:Surf,reflection:bool)->vec4f{
     spec+=wet*a*pow(sat(dot(reflect(-dir,n),view)),10.);
   }
  }
+ for(var i=0u;i<6u;i++){
+   let l=f.beams[i];
+   if l.pos.w<=0. {break;}
+   let diff=l.pos.xyz-p;
+   let dd=dot(diff,diff);
+   if dd<l.pos.w*l.pos.w {
+     let dir=normalize(diff);
+     let fade=sat(1.-dd/(l.pos.w*l.pos.w));
+     var tint=l.rgb.xyz*2.7;
+     if l.rgb.w>0. {tint=vec3f(2.2,2.,1.62)*smoothstep(.88,.988,dot(-dir,l.rgb.xyz));}
+     lighting+=tint*fade*fade*(.14+.86*sat(dot(n,dir)))/(1.+dd*.048);
+   }
+ }
  if !reflection && f.look.w>0. {
   let ss=shadowUV(f.torch*vec4f(p+n*.017,1));
   let spot=dot(-view,f.look.xyz);
