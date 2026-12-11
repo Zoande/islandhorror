@@ -1,0 +1,302 @@
+import {
+  World,
+  clamp,
+  distance,
+  ground,
+  rng,
+  sheltered,
+  type Point,
+} from "./world.ts";
+
+export const step = 1 / 60;
+export type Command = {
+  forward: number;
+  right: number;
+  yaw: number;
+  sprint: boolean;
+  quiet: boolean;
+  light: boolean;
+};
+export type Footprint = Point & { yaw: number; side: number; time: number };
+export type Cue =
+  | "wood"
+  | "gravel"
+  | "tile"
+  | "boot"
+  | "catch"
+  | "thunder"
+  | "alert"
+  | "gasp"
+  | "switch";
+const pos = (x: number, z: number) => ({ x, z });
+const copy = (p: Point) => pos(p.x, p.z);
+export const angle = (a: Point, b: Point) => Math.atan2(b.x - a.x, a.z - b.z);
+export const wrap = (v: number) => Math.atan2(Math.sin(v), Math.cos(v));
+const patrol = [
+  pos(0, 6),
+  pos(0, 18),
+  pos(4, 32),
+  pos(0, 15),
+  pos(-18, 17),
+  pos(-22, 0),
+  pos(0, -1),
+  pos(16, -1),
+  pos(22, -12),
+  pos(12, -15),
+  pos(0, -14),
+  pos(0, 4),
+  pos(0, 24),
+  pos(8, 43),
+  pos(0, 17),
+  pos(24, 16),
+  pos(28, 1),
+  pos(20, -1),
+  pos(0, -1),
+];
+type Mode = "patrol" | "chase" | "inspect" | "search";
+export class Keeper {
+  x = -11;
+  z = -1;
+  yaw = Math.PI / 2;
+  stride = 0;
+  speed = 0;
+  mode: Mode = "patrol";
+  target = pos(0, -1);
+  path: Point[] = [];
+  next = 0;
+  pause = 0;
+  repath = 0;
+  searches = 0;
+  lastPrint = -1;
+  scan = 0;
+  anchor = pos(0, -1);
+  seed = rng(391);
+  seek(goal: Point, mode: Mode) {
+    if (distance(this.target, goal) > 0.9 || mode !== this.mode)
+      this.repath = 0;
+    this.target = copy(goal);
+    this.mode = mode;
+    this.pause = 0;
+    if (mode === "inspect" || mode === "chase") {
+      this.anchor = copy(goal);
+      this.searches = 3;
+    }
+  }
+  perceive(sim: Session, sound: number) {
+    const p = sim.player,
+      w = sim.world,
+      d = distance(this, p);
+    const facing = Math.abs(wrap(angle(this, p) - this.yaw));
+    const range =
+      (sim.light ? 39 : sim.quiet ? 12 : 24) *
+      (sheltered(p.x, p.z) && !sim.light ? 0.77 : 1);
+    const visible =
+      d < range &&
+      (facing < (this.mode === "chase" ? 1.68 : 1.04) || d < 2) &&
+      w.clear(this, p);
+    if (visible) {
+      if (this.mode !== "chase" && sim.time > sim.lastAlert + 5) {
+        sim.cues.push("alert");
+        sim.lastAlert = sim.time;
+      }
+      this.seek(p, "chase");
+      return;
+    }
+    if (this.mode === "chase") this.seek(this.target, "inspect");
+    if (sound && d < sound * (w.clear(this, p) ? 1 : 0.59)) {
+      // Footfall bearings give approximate positions, sampled only at the event.
+      const spread = Math.min(d * 0.21, 3.8);
+      this.seek(
+        pos(
+          p.x + (this.seed() - 0.5) * spread,
+          p.z + (this.seed() - 0.5) * spread,
+        ),
+        "inspect",
+      );
+      return;
+    }
+    for (let i = sim.trail.length - 1; i >= 0; i--) {
+      const track = sim.trail[i];
+      if (track.time <= this.lastPrint) break;
+      const dist = distance(this, track);
+      if (
+        dist < 4.8 &&
+        dist > 0.55 &&
+        Math.abs(wrap(angle(this, track) - this.yaw)) < 1.65 &&
+        w.clear(this, track)
+      ) {
+        this.lastPrint = track.time;
+        this.seek(track, "inspect");
+        return;
+      }
+    }
+  }
+  advance(sim: Session, sound: number) {
+    const world = sim.world;
+    if (sound || this.scan-- <= 0) {
+      this.scan = 5;
+      this.perceive(sim, sound);
+    }
+    if (this.pause > 0) {
+      this.pause -= step;
+      this.yaw += step * 1.65;
+      this.speed = 0;
+      return;
+    }
+    const dist = distance(this, this.target);
+    this.repath -= step;
+    if (this.repath <= 0) {
+      this.path = world.clear(this, this.target, true)
+        ? [this.target]
+        : world.route(this, this.target);
+      this.repath = this.mode === "chase" ? 0.28 : 1.35;
+    }
+    while (this.path.length && distance(this, this.path[0]) < 0.115)
+      this.path.shift();
+    if (dist < 0.46 || (!this.path.length && this.repath > 0)) {
+      this.speed = 0;
+      if (this.mode === "chase") return;
+      if (this.searches > 0) {
+        const a = this.seed() * Math.PI * 2,
+          r = 2 + this.seed() * 6;
+        this.searches--;
+        this.seek(
+          pos(this.anchor.x + Math.sin(a) * r, this.anchor.z + Math.cos(a) * r),
+          "search",
+        );
+        this.pause = 0.45 + this.seed() * 0.95;
+      } else {
+        this.seek(patrol[this.next++ % patrol.length], "patrol");
+        this.pause = 0.44;
+      }
+      return;
+    }
+    // Shorten the grid route only where a body, not merely a ray, fits.
+    if (this.path.length > 1 && this.scan === 5) {
+      for (let i = Math.min(11, this.path.length - 1); i > 0; i--) {
+        if (world.clear(this, this.path[i], true)) {
+          this.path.splice(0, i);
+          break;
+        }
+      }
+    }
+    const waypoint = this.path[0];
+    const bearing = angle(this, waypoint);
+    const turn = wrap(bearing - this.yaw);
+    this.yaw += clamp(turn, -step * 5, step * 5);
+    const pace =
+      this.mode === "chase"
+        ? 4.48
+        : this.mode === "patrol"
+          ? 1.79
+          : this.mode === "inspect"
+            ? 3.19
+            : 1.95;
+    this.speed = pace * Math.max(0.1, Math.cos(turn));
+    const prev = copy(this);
+    const length = Math.min(distance(this, waypoint), step * this.speed);
+    world.move(this, Math.sin(bearing) * length, -Math.cos(bearing) * length);
+    const walk = distance(this, prev);
+    if (walk < 0.0001) this.repath = 0;
+    const phase = this.stride;
+    this.stride += walk * 3.48;
+    if (Math.floor(this.stride / Math.PI) !== Math.floor(phase / Math.PI))
+      sim.cues.push("boot");
+  }
+}
+
+export class Session {
+  world: World;
+  player = pos(9, 68.65);
+  enemy = new Keeper();
+  time = 0;
+  stride = 0;
+  speed = 0;
+  stamina = 1;
+  exhausted = false;
+  quiet = false;
+  light = false;
+  trail: Footprint[] = [];
+  cues: Cue[] = [];
+  lastAlert = -10;
+  death = 0;
+  fade = 0;
+  cycle = 0;
+  thunder = 21;
+  storm = 0;
+  weather = rng(384);
+  constructor(world: World) {
+    this.world = world;
+  }
+  tick(cmd: Command) {
+    this.time += step;
+    this.cues.length = 0;
+    this.fade = Math.max(0, this.fade - step * 0.91);
+    if (this.death) {
+      this.death += step;
+      if (this.death >= 2.46) {
+        const cycle = this.cycle + 1;
+        Object.assign(this, new Session(this.world), { cycle, fade: 1 });
+      }
+      return;
+    }
+    const delay = this.time - this.thunder;
+    this.storm =
+      delay < 0
+        ? 0
+        : Math.exp(-delay * 5) * (0.55 + 0.35 * Math.cos(delay * 42));
+    if (delay > 1.17) {
+      this.cues.push("thunder");
+      this.thunder = this.time + 20 + this.weather() * 48;
+    }
+    if (cmd.light !== this.light) this.cues.push("switch");
+    this.light = cmd.light;
+    this.quiet = cmd.quiet;
+    const moving = cmd.forward !== 0 || cmd.right !== 0;
+    const run = cmd.sprint && !cmd.quiet && !this.exhausted && moving;
+    this.stamina = clamp(this.stamina + step * (run ? -0.157 : 0.093));
+    if (this.stamina <= 0) {
+      this.exhausted = true;
+      this.cues.push("gasp");
+    }
+    if (this.stamina > 0.36) this.exhausted = false;
+    const pace = moving ? (cmd.quiet ? 1.32 : run ? 5.95 : 3.04) : 0;
+    this.speed += clamp(pace - this.speed, -step * 24, step * 18);
+    const p = this.player,
+      prev = copy(p);
+    const yaw = cmd.yaw + Math.atan2(cmd.right, cmd.forward);
+    if (moving)
+      this.world.move(
+        p,
+        Math.sin(yaw) * step * this.speed,
+        -Math.cos(yaw) * step * this.speed,
+      );
+    const start = this.stride;
+    this.stride += distance(p, prev) * (run ? 2.91 : 3.87);
+    let sound = 0;
+    if (Math.floor(start / Math.PI) !== Math.floor(this.stride / Math.PI)) {
+      const side = Math.floor(this.stride / Math.PI) % 2 === 0 ? 1 : -1;
+      const hard = sheltered(p.x, p.z) || ground(p.x, p.z) === 5.54;
+      this.cues.push(p.z > 48 ? "wood" : hard ? "tile" : "gravel");
+      sound = (cmd.quiet ? 1.9 : run ? 24 : 8) * (p.z > 48 ? 1.32 : 1);
+      if (!cmd.quiet)
+        this.trail.push({
+          x: p.x + 0.12 * side * Math.cos(yaw),
+          z: p.z + 0.12 * side * Math.sin(yaw),
+          time: this.time,
+          side,
+          yaw,
+        });
+    }
+    while (this.trail.length && this.trail[0].time < this.time - 12)
+      this.trail.shift();
+    this.enemy.advance(this, sound);
+    if (
+      distance(p, this.enemy) < 1.07 &&
+      this.world.clear(this.enemy, p, true)
+    ) {
+      this.death = step;
+      this.cues.push("catch");
+    }
+  }
+}

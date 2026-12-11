@@ -1,0 +1,94 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { World, distance } from "../src/world.ts";
+import { landscape } from "../src/mesh.ts";
+import { Session } from "../src/simulation.ts";
+const e = JSON.parse(fs.readFileSync("public/estate.json"));
+const m = landscape(e, fs.readFileSync("public/estate.bin").buffer);
+const w = new World(e.blocks);
+const idle = {
+  forward: 0,
+  right: 0,
+  yaw: 0,
+  sprint: false,
+  quiet: false,
+  light: false,
+};
+test("dock connects to each wing, outbuilding and the north shore", () => {
+  const s = new Session(w);
+  for (const [x, z] of [
+    [0, 0],
+    [10, 4],
+    [-10, 4],
+    [16, -6],
+    [-16, 4],
+    [34, -3],
+    [-32, 11],
+    [15, -27],
+    [-10, -27],
+    [-29, -25],
+    [0, -40],
+  ]) {
+    const path = w.route(s.player, { x, z });
+    assert.ok(
+      distance(path.at(-1), { x, z }) < 0.4,
+      JSON.stringify([x, z, path.at(-1)]),
+    );
+  }
+  assert.ok(m.size % 21 === 0);
+});
+test("unseen movement leaves the remembered position intact", () => {
+  const sim = new Session(new World([[0, 1, 6, 0.22, 1]]));
+  const k = sim.enemy;
+  Object.assign(k, { x: 0, z: 5, yaw: 0 });
+  sim.player = { x: 0, z: 2 };
+  k.perceive(sim, 0);
+  assert.equal(k.mode, "chase");
+  sim.player.z = -2;
+  k.perceive(sim, 0);
+  assert.equal(k.mode, "inspect");
+  assert.equal(k.target.z, 2);
+  k.perceive(sim, 20);
+  assert.ok(k.target.z < 0);
+});
+test("nearby visible tracks attract inspection and expire", () => {
+  const sim = new Session(w);
+  sim.enemy.x = 0;
+  sim.enemy.z = 3;
+  sim.enemy.yaw = 0;
+  sim.trail.push({ x: 0, z: 1, yaw: 0, time: 0, side: 1 });
+  sim.enemy.perceive(sim, 0);
+  assert.equal(sim.enemy.mode, "inspect");
+  for (let i = 0; i < 750; i++) sim.tick(idle);
+  assert.equal(sim.trail.length, 0);
+});
+test("patrol reaches driveway and returns inside without sensing spawn", () => {
+  const s = new Session(w);
+  let drive = false,
+    returned = false;
+  for (let i = 0; i < 60 * 155; i++) {
+    s.tick(idle);
+    const k = s.enemy;
+    if (k.z > 30) drive = true;
+    if (drive && k.z < 1) returned = true;
+    assert.equal(k.mode, "patrol");
+    assert.ok(w.free(k.x, k.z));
+  }
+  assert.ok(drive && returned);
+});
+test("a chase can cross the entrance, catch, black out and reset on the dock", () => {
+  const sim = new Session(w);
+  sim.player = { x: 0, z: 16 };
+  Object.assign(sim.enemy, { x: 0, z: 3, yaw: Math.PI });
+  let caught = false;
+  for (let i = 0; i < 600; i++) {
+    sim.tick(idle);
+    if (sim.cues.includes("catch")) caught = true;
+    if (sim.cycle) break;
+  }
+  assert.ok(caught);
+  assert.equal(sim.cycle, 1);
+  assert.equal(sim.player.z, 68.65);
+  assert.equal(sim.fade, 1);
+});
