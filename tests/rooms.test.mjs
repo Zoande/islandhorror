@@ -60,5 +60,35 @@ test(
     const frame = (await extra.next("frame")).state;
     assert.equal(frame.people.length, 6);
     assert.equal(frame.people[0].character, 2);
+    // Contend for a single physical cell over two independent sockets.
+    for (const c of [extra, b]) {
+      c.post({ type: "move", motion: { ...frame.people[0], x: 9, z: 159.5 } });
+      c.post({ type: "act", action: { kind: "tap", id: "i0" } });
+    }
+    async function until(c, predicate) {
+      for (let i = 0; i < 12; i++) {
+        const frame = await c.next("frame");
+        if (predicate(frame.state)) return frame;
+      }
+      assert.fail("room did not converge within 12 frames");
+    }
+    const [picked, observed] = await Promise.all(
+      [b, extra].map((c) => until(c, (s) => s.moved.i0 === null)),
+    );
+    for (const { state } of [picked, observed]) {
+      assert.equal(state.moved.i0, null);
+      assert.equal(
+        state.people.filter((p) => p.slots.includes("battery")).length,
+        1,
+      );
+    }
+    const winner = observed.state.people.find((p) =>
+      p.slots.includes("battery"),
+    ).id;
+    const owner = winner === 0 ? extra : b;
+    owner.post({ type: "act", action: { kind: "drop" } });
+    const drop = (await until(peers[2], (s) => s.moved.id0)).state;
+    assert.equal(drop.moved.id0.kind, "battery");
+    assert.equal(drop.people[winner].slots[0], "");
   },
 );

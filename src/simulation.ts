@@ -10,6 +10,19 @@ import {
 } from "./world.ts";
 
 export const step = 1 / 60;
+export function floodedWalk(p: Point) {
+  return (
+    p.level === -1 &&
+    ((p.x < -42 && p.x > -130 && Math.abs(p.z - 20) < 2.78) ||
+      (p.x > 35 && p.x < 55 && Math.abs(p.z + 46.5) < 4.5))
+  );
+}
+export function footfall(p: Point, quiet: boolean, running: boolean) {
+  return (
+    (quiet ? 1.9 : running ? 24 : 8) *
+    (floodedWalk(p) ? 1.55 : p.z > 144 ? 1.32 : 1)
+  );
+}
 export type Command = {
   forward: number;
   right: number;
@@ -410,10 +423,7 @@ export class Session {
       const side = Math.floor(this.stride / Math.PI) % 2 === 0 ? 1 : -1;
       const hard =
         p.level === -1 || sheltered(p.x, p.z) || ground(p.x, p.z) === 5.54;
-      const flooded =
-        p.level === -1 &&
-        ((p.x < -42 && p.x > -130 && Math.abs(p.z - 20) < 2.78) ||
-          (p.x > 35 && p.x < 55 && Math.abs(p.z + 46.5) < 4.5));
+      const flooded = floodedWalk(p);
       this.cues.push(
         flooded
           ? "water"
@@ -423,9 +433,7 @@ export class Session {
               ? "tile"
               : "gravel",
       );
-      sound =
-        (cmd.quiet ? 1.9 : run ? 24 : 8) *
-        (flooded ? 1.55 : p.z > 144 ? 1.32 : 1);
+      sound = footfall(p, cmd.quiet, run);
       if (!cmd.quiet)
         this.trail.push({
           x: p.x + 0.12 * side * Math.cos(yaw),

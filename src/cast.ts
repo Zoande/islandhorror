@@ -45,6 +45,7 @@ export class Cast {
   ranges: [number, number, boolean][] = [];
   phase = Array(6).fill(0);
   facing: number[] = [];
+  readiness = new Float32Array(12);
   reset() {
     this.ranges.length = 0;
     this.matrices.fill(0);
@@ -137,6 +138,13 @@ export class Cast {
       );
       bone(4 + a, joint(hip, 0, -0.42, 0, -bend * 1.88 - knee - jump * 0.59));
       const hold = a ? !!p.slots[p.selected] : p.light;
+      const slot = i * 2 + a;
+      const ready = (this.readiness[slot] += clamp(
+        +hold - this.readiness[slot],
+        -dt * 5,
+        dt * 4.8,
+      ));
+      const raised = ready * ready * (3 - 2 * ready);
       const action =
         p.status === "grab"
           ? 0.75 + 0.14 * sin(t * 16)
@@ -150,9 +158,8 @@ export class Cast {
           s * 0.222,
           0.427,
           0,
-          hold
-            ? 0.52 + p.pitch * 0.65 + action * 0.49
-            : action * 1.21 - s * swing * 0.74 + 0.05 * breath,
+          raised * (0.52 + p.pitch * 0.65 + action * 0.49) +
+            (1 - raised) * (action * 1.21 - s * swing * 0.74 + 0.05 * breath),
           0,
           s * (0.126 + 0.07 * stride),
         ),
@@ -162,7 +169,8 @@ export class Cast {
         0,
         -0.32,
         0,
-        hold ? 1.09 + p.pitch * 0.26 : 0.18 + run * 0.48 + action * 0.28,
+        raised * (1.09 + p.pitch * 0.26) +
+          (1 - raised) * (0.18 + run * 0.48 + action * 0.28),
       );
       if (first) {
         const camera = joint(
@@ -171,14 +179,15 @@ export class Cast {
           first.pitch,
           -first.yaw,
         );
-        const raised = hold || action > 0 || jump > 0;
-        const lift = hold ? 1 : Math.max(action, jump);
+        const lift = Math.max(raised, action, jump);
         elbow = joint(
           camera,
           s * (0.264 + 0.015 * swing - action * 0.072),
-          raised
-            ? -0.49 + 0.196 * lift + 0.017 * breath + action * 0.108
-            : -0.56 - 0.052 * s * swing,
+          -0.56 +
+            0.266 * lift +
+            0.017 * breath +
+            action * 0.108 -
+            0.052 * s * swing * (1 - lift),
           -0.12 - 0.06 * action,
           1.81 + 0.121 * s * swing + 0.07 * breath + action * 0.127,
           s * 0.16,

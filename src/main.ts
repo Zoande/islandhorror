@@ -1,13 +1,9 @@
 import { focus, type Choice } from "./interaction.ts";
 import { report, clearHud, updateHud } from "./hud.ts";
-import { items } from "./items.ts";
-import { prop } from "./equipment.ts";
-import { locker } from "./fittings.ts";
-import { angle, wrap } from "./simulation.ts";
-import { Fittings } from "./fittings.ts";
+import { Fittings, locker } from "./fittings.ts";
 import { panels } from "./panels.ts";
-import { stock } from "./items.ts";
-import { equipment, hands, type Beam } from "./equipment.ts";
+import { stock, items } from "./items.ts";
+import { equipment, hands, prop, type Beam } from "./equipment.ts";
 import { FreeCamera } from "./free-camera.ts";
 import { blend } from "./motion.ts";
 import { landscape } from "./mesh.ts";
@@ -15,14 +11,22 @@ import { Mesh } from "./geometry.ts";
 import { createRenderer } from "./render.ts";
 import { loadEstate } from "./load.ts";
 import { World, clamp, smooth, distance } from "./world.ts";
-import { step, Session } from "./simulation.ts";
+import { step, Session, angle, wrap } from "./simulation.ts";
 import { shot } from "./keeper.ts";
 import { Sound } from "./sound.ts";
 import { Lobby } from "./lobby.ts";
 import { berth, type Survivor } from "./round.ts";
 
 const canvas = document.querySelector("canvas")!;
-const [estate, asset] = await loadEstate();
+function bootError(error: unknown): never {
+  document.getElementById("message")!.textContent =
+    error instanceof Error && error.message.includes("WebGPU")
+      ? "WebGPU unavailable. Use a supported desktop browser on HTTPS or localhost."
+      : "Could not load the island. Refresh to retry.";
+  throw error;
+}
+if (!navigator.gpu) bootError(new Error("WebGPU"));
+const [estate, asset] = await loadEstate().catch(bootError);
 const mesh = landscape(estate, asset);
 const world = new World(estate);
 let sim = new Session(world);
@@ -32,7 +36,7 @@ let drops = { ...original };
 const renderer = await createRenderer(canvas, mesh, [
   ...estate.lights,
   [10.78, 2.45, 165.74, 4, 0.93, 0.57, 0.29],
-]);
+]).catch(bootError);
 const dynamic = new Mesh();
 const nearbyPanels = new Mesh();
 let panelKey = "";
@@ -134,6 +138,16 @@ lobby.onFrame = (f) => {
     stride: f.keeper.stride,
   });
   for (const { sound, at, owner } of f.effects) {
+    if (sound === "step" && owner !== self.id) {
+      const other = f.people.find((n) => n.id === owner);
+      if (other && other.crouch < 0.5)
+        sim.trail.push({
+          ...at,
+          yaw: other.yaw,
+          side: sim.trail.length % 2 ? 1 : -1,
+          time: sim.time,
+        });
+    }
     if (!audio) continue;
     if (
       sound === "alert" ||
@@ -260,6 +274,8 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "F6" || e.code === "KeyV") {
     e.preventDefault();
     if (!e.repeat && !lobby.multi && self.status === "free") {
+      holding = undefined;
+      inspection = "";
       free = free ? undefined : new FreeCamera(view);
       keys.clear();
     }
@@ -280,7 +296,11 @@ window.addEventListener("keydown", (e) => {
       held = 0;
     }
     if (e.code === "Space") jump = true;
-    if (e.code === "KeyQ") lobby.action({ kind: "drop" });
+    if (e.code === "KeyQ") {
+      inspection = "";
+      report("", 0);
+      lobby.action({ kind: "drop" });
+    }
     if (e.code === "KeyR") lobby.action({ kind: "reload" });
     if (/^Digit[123]$/.test(e.code)) select(+e.code.slice(-1) - 1);
     if (e.code === "KeyI" && self.slots[self.selected]) {
@@ -333,6 +353,7 @@ function tick() {
       finishHold();
   }
   const enabled = self.status === "free" && !self.hidden;
+  const wasAirborne = sim.lift > 0;
   sim.tick(
     {
       forward: enabled ? axis("KeyW", "KeyS") : 0,
@@ -346,6 +367,13 @@ function tick() {
     },
     true,
   );
+  if (
+    enabled &&
+    sim.lift === 0 &&
+    sim.cues.some((v) => v === "wood" || v === "gravel") &&
+    wasAirborne
+  )
+    lobby.action({ kind: "land" });
   jump = false;
   lobby.advance({
     ...sim.player,
@@ -437,6 +465,8 @@ function frame(now: number) {
       if (self.status === "taken")
         view.eye[1] += 0.024 * Math.sin(sim.enemy.stride * 2);
     }
+    if (self.status === "grab")
+      view.black = 0.25 * smooth(0.28, 0, self.until - lobby.time);
     if (self.status === "dead") {
       const other = lobby.state?.people.find(
         (n) => n.online && n.status === "free" && !n.hidden,
@@ -457,6 +487,9 @@ function frame(now: number) {
         view.black = 0.18;
       }
     }
+    if (self.status === "dead" && !lobby.multi)
+      view.black =
+        0.25 + 0.75 * smooth(0, 0.62, lobby.time - self.until + 2.35);
     if (lobby.state?.lostAt)
       view.black = Math.max(
         view.black,
@@ -513,6 +546,8 @@ function frame(now: number) {
       if (mine) {
         person.lift = sim.lift;
         person.crouch = sim.crouch;
+        if (holding?.hold && holding.hold !== "Inspect" && held > 0.12)
+          person.gestureEnd = lobby.time + 0.27 + 0.1 * Math.sin(held * 14);
         person.light = light;
         person.pitch = pitch;
       }

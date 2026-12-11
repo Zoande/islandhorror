@@ -1,33 +1,61 @@
 # Saltwake
 
-A single-player, first-person horror game set on a storm-bound island. The game opens on the jetty with the house lights visible through the palms. There are no menus, overlays or HUD.
+A first-person island horror game for one to six players. Arrive on a rain-soaked jetty, explore a walled estate and evade the Keeper. This build focuses on pursuit, scavenging and getting your friends back alive. Escape routes, puzzle chains and cultists are planned for later phases.
 
-![The jetty at spawn](docs/dock.webp)
+![Six survivors on the jetty below the palms](docs/crew.webp)
 
 ## Play
 
-Use Node.js 24 and a desktop browser with WebGPU enabled. Serve over localhost or HTTPS. The page needs a working WebGPU adapter. Startup errors go to the browser console.
+Use Node.js 24 and a desktop browser with WebGPU enabled. Serve over localhost or HTTPS.
 
 ```sh
 npm ci
-npm run dev
+npm run play
 ```
 
-Open the address Vite prints. Click the scene to capture the mouse and enable sound. Keyboard movement works immediately. Expect lightning, a sudden sound and a close-up on capture.
+Open the address Vite prints. For solo play, choose **Host**, leave the count at one and select **Create → Start**. Solo simulation stays in the browser and also works with just `npm run dev`. For co-op, choose a capacity of two to six, then share the four-digit code. Friends can type or paste it into the boxes and select **Join**. The host can start early. Seats are assigned distinct characters without classes or stat bonuses.
+
+The camera moves from the offshore view into your character’s eyes. Click the scene if the browser hasn’t captured your mouse. Expect lightning, sudden sounds and a close-up on capture.
 
 | Input | Action |
 | --- | --- |
-| WASD | Walk |
-| Mouse or arrows | Look |
-| Shift | Sprint until winded |
-| Hold C | Move quietly and leave no fresh footprints |
-| F | Toggle flashlight |
-| Escape | Release mouse capture |
-| F6 or V | Toggle free camera |
+| WASD, mouse or arrows | Walk, look |
+| Shift | Sprint |
+| Hold C or left Ctrl | Crouch and move quietly |
+| Space | Jump or vault a clear ground-floor sill |
+| F, R | Toggle the flashlight, fit a spare cell |
+| E | Take, open, close, hide, exit or drag |
+| Hold E | Inspect an object or complete the indicated action |
+| 1–3 or wheel | Select a slot |
+| Left click | Use the selected consumable or throw a bottle |
+| I | Inspect the selected item |
+| Q | Drop the selected item |
+| Escape | Release mouse capture, press again to leave |
+| F6 or V | Toggle free camera in solo play |
 
-### Free camera
+## Staying alive
 
-Press **F6** to pause the chase and fly through walls, floors and terrain. Use **V** if the browser reserves F6. Toggle again to resume at your original position with your previous view and flashlight state.
+The flashlight has five charge segments and its own hand. Three slots hold everything else. The white stamina line disappears at full recovery. Blood at the edges of the screen and a weakening image show injury.
+
+![First-person cutters and flashlight in the motor pool](docs/equipment.webp)
+
+- The same 32 items appear in the same places each run. Try the crates on the jetty and the workbenches in the boatworks first. Open drawers and trunks to expose their contents.
+- Select a tool and hold E at the matching surface. Wire cutters make a permanent gap in a wire panel. Pry bars lift boards, screwdrivers remove service shutters and the staff key opens green locks. A doorstop buys a few seconds against the Keeper.
+- Bottles break on impact. Set a wind-up alarm for a delayed distraction. Matches and light sticks leave lit markers. Tool use, footfalls and broken glass carry different distances.
+- Crouching leaves no fresh trail. Break sight before entering wardrobes, lockers, beds, the laundry lines or chapel confessionals. The Keeper checks hiding places he saw you enter. Keep your light off and crouch among dense shrubs to shorten sight range.
+- In solo play, click repeatedly during a grab. Breaking away costs 32 health. Bandages can restore health before the next encounter.
+- In co-op, hold E to pull a friend free, including during the entire drag to the ward. The Keeper uses the stairs and corridors, opens a vacant cell, leaves the captive inside and locks the grille. Prisoners can rattle the bars. Use the infirmary’s ward key or force the grille with a pry bar.
+- A third completed capture or depleted health leaves a player down. A medical case revives them on site. Alternatively drag them to an infirmary bed, then hold E to resuscitate. A fourth completed capture is fatal. Survivors can use bandages on each other. When nobody remains able to rescue the crew, the run ends.
+
+## Hosting
+
+[Pi setup, systemd service and Cloudflare Tunnel](deploy/README.md)
+
+The room process runs on loopback port 3016. Vite forwards `/api` in development. Production can serve the build and WebSockets through one hostname, or use a separate static site. Start one process per deployment. Rooms are memory-only. The server transfers host controls when the host disconnects and holds disconnected seats for 60 seconds. Keep the tab open for automatic reconnection.
+
+## Free camera
+
+In solo play, press **F6** to pause the chase and fly through walls, floors and terrain. Use **V** if the browser reserves F6. Toggle again to resume at your original position with your previous view and flashlight state.
 
 | Input | While flying |
 | --- | --- |
@@ -48,13 +76,9 @@ From overhead, aim at a building and hold **Shift + W** to dive toward it.
 
 </details>
 
-The Keeper patrols the house and its approaches. A light makes you easier to spot. Lose him around corners and change direction before he can follow your trail. If he catches you, the screen fades and you wake on the dock again.
-
-## Phase 1 · Explore the estate
+## Explore the estate
 
 The jetty is about 152 metres from the south arcade. Follow the carriage road north past the boatworks and gate office. Inside the fence, the garden lights mark the way to the house. The clinic and motor pool are east of the drive. The staff quarters and laundry are west. North of the house, the pool and guest lodges overlook the fountain court.
-
-The current game is a solo exploration and pursuit build. The boat, radios, beds, cages, and altar are scenery for later gameplay. Escape puzzles, inventory, rescue, additional enemies and online sessions are still to come.
 
 [Island survey](docs/island.svg) · [Ground floor](docs/floor-plan.svg) · [Private floor](docs/suites.svg) · [Observation floor and roof walks](docs/observation.svg) · [Attic](docs/attic.svg) · [Basement](docs/basement.svg)
 
@@ -124,10 +148,14 @@ Outside the compound, the northern path forks toward the lighthouse, chapel and 
 
 ## Project layout
 
+- `npm run cast` runs the Blender rig exporter in `art/cast.py`. Six survivors share a thirteen-joint hierarchy. `src/cast.ts` animates the character meshes and the matching first-person arms locally.
+- `src/round.ts` runs the same shared interactions, pursuit, escort and rescue rules in solo and multiplayer. `server/rooms.ts` handles room membership, starts and reconnects. Movement and camera control respond locally. The server distributes 20 snapshots per second. `src/motion.ts` adapts its interpolation delay to jitter, then coasts for up to 80 ms if a packet is late.
+- `src/fittings.ts` uses the Blender metadata for moving collision and visibility. `src/items.ts` defines the fixed spawns and icons. `src/equipment.ts` builds the held and dropped models. `src/panels.ts` draws articulated furniture and gates.
+
 - `npm run model` runs `art/estate.py` with Blender on PATH (tested with 4.3.2). It rebuilds the editable local `art/estate.blend`, replacing any local edits to that file. Change `house.py`, `cellar.py`, `rooms.py`, `fittings.py`, `campus.py`, `coast.py` and the other construction scripts in `art/` to make lasting edits. Run `npm run plan` after layout changes to regenerate the SVGs. Labels live in `art/plan.mjs`.
-- `public/estate.bin` contains gzip-compressed triangles with float positions and normals plus packed RGB and surface ID. `public/estate.json` contains layered collision rectangles, floor slabs, stair links and lamps. Both are committed so players need no Blender installation.
-- `src/world.ts` defines the island, collision and layered half-metre navigation graph. Coordinates are metres, north is negative Z and the sea is at Y = 0. A shared ramp model handles player and Keeper movement. The Keeper searches with a weighted distance estimate, then checks shortcuts against his body radius. Sight rays can cross low barriers. Collision uses simplified footprints and continuous ramps. There is no swimming, jumping or climbing.
-- `src/simulation.ts` runs at 60 Hz. Inputs, hearing, remembered sightings, transient prints, patrol and capture state are independent of browser rendering. `src/motion.ts` blends local poses between ticks. Its transport-independent pose buffer supports reordered snapshots, adaptive delay and short extrapolation for future remote players. Animations stay local. There is no live transport, server or anti-cheat in this build.
+- `public/estate.bin` contains gzip-compressed triangles with float positions and normals plus packed RGB and surface ID. `public/estate.json` contains layered collision rectangles, floor slabs, stair links, fixtures and lamps. Both are committed so players need no Blender installation.
+- `src/world.ts` defines the island, collision and layered half-metre navigation graph. Coordinates are metres, north is negative Z and the sea is at Y = 0. A shared ramp model handles player and Keeper movement. The Keeper searches with a weighted distance estimate, then checks shortcuts against his body radius. Sight rays can cross low barriers. Collision uses simplified footprints and continuous ramps. Only designated open windows support vaulting.
+- `src/simulation.ts` runs movement, stamina, perception and navigation at 60 Hz. The local controls and rig stay responsive without waiting for a server round trip.
 - `src/mesh.ts` and `src/paths.ts` generate deterministic planting, shoreline detail, paths and debris. `src/keeper.ts` animates the placeholder character and frames the capture. `src/sound.ts` synthesizes the soundscape with Web Audio.
 - `src/render.ts`, `src/lights.ts` and `src/island.wgsl` implement the WebGPU renderer. It batches static geometry by location and size, packs normals, clusters lights in three dimensions, caches moon shadows, renders flashlight shadows and uses a half-resolution reflection target for the nearby sea or pool. The final pass adds grain, halation, exposure changes and peripheral darkening.
 
@@ -137,9 +165,10 @@ Outside the compound, the northern path forks toward the lighthouse, chapel and 
 npm test
 npm run build
 npm run smoke
+npm run smoke:coop
 ```
 
-The tests cover all 15 stair flights in both directions, routes through furnished rooms and detached buildings, patrol, stealth, capture, reset, and simulated packet jitter. The smoke test serves a production build on port 4173 and verifies the direct canvas entry, pointer lock, walking, turning and flashlight state. The browser scripts default to Linux Chromium at `/usr/bin/chromium`. Set `CHROMIUM` to override. They use SwiftShader software WebGPU for repeatable rendering. Hardware frame rates have not been benchmarked.
+The tests cover inventory contention, access to the item spawns, moving doors, wire cuts, hiding, continuous escorts, rescues, six-seat rooms, all 15 stair flights in both directions, routes through furnished rooms and detached buildings, patrol, stealth, capture, reset, and simulated packet jitter. The smoke test serves a production build on port 4173 and verifies the lobby transition, pointer lock, walking, turning, flashlight and free camera. The co-op smoke test uses port 4179 and two browser contexts to verify hosting, joining, live state and disconnection against the production HTTP and WebSocket handler. The browser scripts default to Linux Chromium at `/usr/bin/chromium`. Set `CHROMIUM` to override. They use SwiftShader software WebGPU for repeatable rendering. Hardware frame rates have not been benchmarked.
 
 With `npm run dev -- --port 5173 --strictPort` running, use `npm run review` in a second terminal to render the fixed cameras to `.review/`. For a subset use `npm run review -- dock house pool shed`. The images here are captures from that renderer. The encounter fixture below places the Keeper in the gallery for inspection.
 

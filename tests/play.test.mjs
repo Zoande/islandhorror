@@ -244,3 +244,46 @@ test("a teammate can pull someone free well into the journey", () => {
   assert.equal(a.cell, "");
   assert.ok(a.z > 50);
 });
+test("an alarm delays investigation, glow sticks expire, doorstops are recoverable", () => {
+  const r = game(1),
+    p = r.people[0],
+    k = r.sim.enemy;
+  p.slots = ["clock", "glow", "wedge"];
+  near(p, { x: 20, z: 90.5, level: 0 });
+  Object.assign(k, { x: 0, z: 68, level: 0, yaw: 0 });
+  k.pause = 12;
+  r.act(0, { kind: "use" });
+  ticks(r, 450);
+  assert.ok(!r.effects.some((e) => e.sound === "ring"));
+  ticks(r, 36);
+  assert.ok(r.effects.some((e) => e.sound === "ring"));
+  assert.equal(k.mode, "inspect");
+  r.act(0, { kind: "use", slot: 1 });
+  assert.equal(r.drops.id1.kind, "lit");
+  r.drops.id1.expires = r.time + 0.03;
+  ticks(r, 3);
+  assert.ok(!r.drops.id1);
+  const id = String(r.fit.list.findIndex((f) => f.x === 20 && f.z === 90.5));
+  r.act(0, { kind: "hold", slot: 2, id });
+  assert.ok(r.fit.changes[id].wedge);
+  ticks(r, 40);
+  r.act(0, { kind: "tap", id });
+  assert.ok(p.slots.includes("wedge"));
+});
+test("a witnessed hiding place is checked while an unseen occupant stays safe", () => {
+  for (const watched of [true, false]) {
+    const r = game(1),
+      p = r.people[0],
+      k = r.sim.enemy;
+    const id = String(
+      r.fit.list.findIndex((f) => f.kind === "locker" && f.x > 15 && f.z > 80),
+    );
+    near(p, r.fit.list[id]);
+    Object.assign(k, { x: p.x, z: p.z + 1.4, level: 0, yaw: 0 });
+    if (!watched) k.z += 14;
+    r.act(0, { kind: "hold", id });
+    assert.equal(p.hidden, id);
+    ticks(r, 80);
+    assert.equal(p.status, watched ? "grab" : "free");
+  }
+});

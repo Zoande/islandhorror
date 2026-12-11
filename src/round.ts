@@ -2,7 +2,7 @@ import { Fittings, locker, lock } from "./fittings.ts";
 import { choices } from "./interaction.ts";
 import { stock, displayed, type Drops } from "./items.ts";
 import { World, type Estate, type Point, clamp, distance } from "./world.ts";
-import { Session, step, angle, wrap, type Cue } from "./simulation.ts";
+import { Session, step, angle, wrap, footfall } from "./simulation.ts";
 import { pose } from "./motion.ts";
 
 export type Seat = { id: number; character: number; online: boolean };
@@ -108,12 +108,12 @@ export class Round {
       return;
     if (!p.hidden) {
       const d = distance(p, m);
-      if (d < 3) p.steps += d;
+      if (d < 3 && lift <= 0) p.steps += d;
       if (p.steps > (speed > 4 ? 1.07 : 0.83)) {
         p.steps = 0;
         if (crouch < 0.5)
           this.sim.trail.push({ x, z, level, time: this.time, side: 1, yaw });
-        this.noise(p, "step", crouch > 0.5 ? 2 : speed > 4 ? 25 : 8, p.id);
+        this.noise(m, "step", footfall(m, crouch > 0.5, speed > 4), p.id);
       }
       Object.assign(p, {
         x,
@@ -243,6 +243,10 @@ export class Round {
     if (Number.isInteger(a.slot) && a.slot! >= 0 && a.slot! < 3)
       p.selected = a.slot!;
     const held = p.slots[p.selected];
+    if (a.kind === "land") {
+      this.noise(p, "step", 16, p.id);
+      return;
+    }
     if (a.kind === "select") return;
     if (a.kind === "reload" || (a.kind === "use" && held === "battery")) {
       const i = p.slots.indexOf("battery");
