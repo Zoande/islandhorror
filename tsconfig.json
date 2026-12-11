@@ -1,9 +1,15 @@
 {
   "compilerOptions": {
-    "target":"ES2023", "module":"ESNext", "moduleResolution":"bundler",
-    "types":["vite/client","@webgpu/types"], "lib":["ES2023","DOM"],
-    "strict":true, "noEmit":true, "skipLibCheck":true,
-    "allowImportingTsExtensions":true, "erasableSyntaxOnly":true
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "types": ["vite/client", "@webgpu/types"],
+    "lib": ["ES2023", "DOM"],
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true
   },
-  "include":["src"]
+  "include": ["src"]
 }

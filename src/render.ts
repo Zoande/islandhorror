@@ -1,0 +1,379 @@
+import { mat4 } from "gl-matrix";
+import { Mesh, type V, add, scale } from "./mesh.ts";
+import { distance, rng, sheltered, type Lamp } from "./world.ts";
+import source from "./island.wgsl?raw";
+
+export type Camera = {
+  eye: V;
+  yaw: number;
+  pitch: number;
+  time: number;
+  flash: number;
+  storm: number;
+  fear: number;
+  shock: number;
+  black: number;
+};
+const layout: GPUVertexBufferLayout = {
+  arrayStride: 28,
+  attributes: [
+    { format: "float32x3", offset: 0, shaderLocation: 0 },
+    { format: "float32x3", offset: 12, shaderLocation: 1 },
+    { format: "unorm8x4", offset: 24, shaderLocation: 2 },
+  ],
+};
+function projection(origin: V, dir: V, angle: number, ratio = 1) {
+  const p = angle
+    ? mat4.perspectiveZO(mat4.create(), angle, ratio, 0.06, 200)
+    : mat4.orthoZO(mat4.create(), -89, 89, -89, 89, 0.1, 220);
+  return mat4.multiply(
+    p,
+    p,
+    mat4.lookAt(mat4.create(), origin, add(origin, dir), [0, 1, 0]),
+  );
+}
+
+// Reorder once into spatial batches. Camera and beam reuse the same vertex buffer.
+function indexMesh(mesh: Mesh) {
+  const buckets = new Map<number, number[]>();
+  for (let i = 0; i < mesh.size; i += 21) {
+    const id =
+      Math.floor(mesh.data[i] / 13) + 100 * Math.floor(mesh.data[i + 2] / 13);
+    if (!buckets.has(id)) buckets.set(id, []);
+    buckets.get(id)!.push(i);
+  }
+  const vertices = new Uint32Array(mesh.size);
+  let first = 0;
+  const chunks = Array.from(buckets.values(), (ids) => {
+    let x0 = 1e3,
+      x1 = -1e3,
+      z0 = 1e3,
+      z1 = -1e3,
+      y0 = 1e3,
+      y1 = -1e3;
+    const start = first;
+    for (const i of ids) {
+      vertices.set(mesh.bytes.subarray(i, i + 21), first);
+      first += 21;
+      for (let j = i; j < i + 21; j += 7) {
+        const x = mesh.data[j],
+          y = mesh.data[j + 1],
+          z = mesh.data[j + 2];
+        x0 = Math.min(x, x0);
+        x1 = Math.max(x, x1);
+        y0 = Math.min(y, y0);
+        y1 = Math.max(y, y1);
+        z0 = Math.min(z, z0);
+        z1 = Math.max(z, z1);
+      }
+    }
+    return {
+      first: start / 7,
+      count: (first - start) / 7,
+      x: (x0 + x1) / 2,
+      y: (y0 + y1) / 2,
+      z: (z0 + z1) / 2,
+      r: 0.51 * Math.hypot(x1 - x0, y1 - y0, z1 - z0) + 0.2,
+    };
+  });
+  return { vertices, chunks };
+}
+export async function createRenderer(
+  canvas: HTMLCanvasElement,
+  mesh: Mesh,
+  lamps: Lamp[],
+) {
+  const adapter = await navigator.gpu?.requestAdapter({
+    powerPreference: "high-performance",
+  });
+  if (!adapter) throw Error("Saltwake needs WebGPU on localhost or HTTPS.");
+  const gpu = await adapter.requestDevice();
+  gpu.onuncapturederror = (e) => console.error(e.error.message);
+  const ctx = canvas.getContext("webgpu")!;
+  const format = navigator.gpu.getPreferredCanvasFormat();
+  ctx.configure({ device: gpu, format, alphaMode: "opaque" });
+  const module = gpu.createShaderModule({ code: source });
+  const errors = (await module.getCompilationInfo()).messages.filter(
+    (m) => m.type === "error",
+  );
+  if (errors.length)
+    throw Error(errors.map((e) => e.lineNum + ": " + e.message).join("\n"));
+  const { vertices, chunks } = indexMesh(mesh);
+  const world = gpu.createBuffer({
+    size: vertices.byteLength,
+    usage: GPUBufferUsage.VERTEX,
+    mappedAtCreation: true,
+  });
+  new Uint32Array(world.getMappedRange()).set(vertices);
+  world.unmap();
+  const actors = gpu.createBuffer({
+    size: 2 ** 21,
+    usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+  });
+  const frame = new Float32Array(80 + 12 * 8);
+  const uniform = gpu.createBuffer({
+    size: frame.byteLength,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
+  const tex = (
+    width: number,
+    height: number,
+    format: GPUTextureFormat = "rgba16float",
+  ) =>
+    gpu.createTexture({
+      size: [width, height],
+      format,
+      usage:
+        GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    });
+  const depthFormat = "depth32float";
+  const moon = tex(3072, 3072, depthFormat),
+    beam = tex(768, 768, depthFormat);
+  const field = gpu.createTexture({
+    size: [256, 256],
+    format: "r8unorm",
+    usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING,
+  });
+  const rand = rng(1134);
+  gpu.queue.writeTexture(
+    { texture: field },
+    Uint8Array.from({ length: 65536 }, () => rand() * 256),
+    { bytesPerRow: 256 },
+    [256, 256],
+  );
+  const compare = gpu.createSampler({
+    compare: "less-equal",
+    minFilter: "linear",
+    magFilter: "linear",
+  });
+  const linear = gpu.createSampler({
+    minFilter: "linear",
+    magFilter: "linear",
+  });
+  const repeat = gpu.createSampler({
+    minFilter: "linear",
+    magFilter: "linear",
+    addressModeU: "repeat",
+    addressModeV: "repeat",
+  });
+  function pipeline(v: string, frag?: string) {
+    const screen = v === "full",
+      post = frag === "printFilm";
+    return gpu.createRenderPipeline({
+      label: v + " " + frag,
+      layout: "auto",
+      vertex: {
+        module,
+        entryPoint: v,
+        buffers: screen || v === "seaVert" ? [] : [layout],
+      },
+      fragment: frag
+        ? {
+            module,
+            entryPoint: frag,
+            targets: [{ format: post ? format : "rgba16float" }],
+          }
+        : undefined,
+      depthStencil: post
+        ? undefined
+        : {
+            format: depthFormat,
+            depthWriteEnabled: !screen,
+            depthCompare: "less-equal",
+            depthBias: frag ? 0 : 1,
+            depthBiasSlopeScale: frag ? 0 : 1.2,
+          },
+    });
+  }
+  const lunar = pipeline("shadow"),
+    torch = pipeline("beam"),
+    sky = pipeline("full", "sky"),
+    island = pipeline("vert", "solid"),
+    water = pipeline("seaVert", "sea"),
+    reflect = pipeline("mirrored", "reflected"),
+    cloud = pipeline("full", "skyMirror"),
+    film = pipeline("full", "printFilm");
+  let width = 0,
+    height = 0,
+    scene: GPUTexture,
+    depth: GPUTexture,
+    mirror: GPUTexture,
+    mirrorZ: GPUTexture;
+  const groups = new Map<GPURenderPipeline, GPUBindGroup>();
+  function resize() {
+    const w = Math.min(800, Math.round(canvas.clientWidth * devicePixelRatio)),
+      h = Math.min(
+        800,
+        Math.round((w * canvas.clientHeight) / canvas.clientWidth),
+      );
+    if (w === width && h === height) return;
+    width = canvas.width = Math.max(w, 2);
+    height = canvas.height = Math.max(h, 2);
+    for (const target of [scene, depth, mirror, mirrorZ]) target?.destroy();
+    scene = tex(width, height);
+    depth = tex(width, height, depthFormat);
+    mirror = tex(width >> 1, height >> 1);
+    mirrorZ = tex(width >> 1, height >> 1, depthFormat);
+    const resources: GPUBindingResource[] = [
+      { buffer: uniform },
+      moon.createView(),
+      beam.createView(),
+      compare,
+      field.createView(),
+      repeat,
+      mirror.createView(),
+      linear,
+      scene.createView(),
+      depth.createView(),
+    ];
+    function bind(pipe: GPURenderPipeline, ...ids: number[]) {
+      groups.set(
+        pipe,
+        gpu.createBindGroup({
+          layout: pipe.getBindGroupLayout(0),
+          entries: ids.map((binding) => ({
+            binding,
+            resource: resources[binding],
+          })),
+        }),
+      );
+    }
+    bind(lunar, 0);
+    bind(torch, 0);
+    bind(sky, 0, 4, 5);
+    bind(cloud, 0, 4, 5);
+    bind(island, 0, 1, 2, 3, 4, 5);
+    bind(reflect, 0, 1, 2, 3, 4, 5);
+    bind(water, 0, 4, 5, 6, 7);
+    bind(film, 0, 7, 8, 9);
+  }
+  const sun: V = [-0.284, 0.311, -0.907];
+  const moonVP = projection(scale(sun, 108), scale(sun, -1), 0);
+  let baked = false,
+    serial = 0;
+  return {
+    gpu,
+    draw(cam: Camera, dynamic: Mesh) {
+      resize();
+      const { pitch, yaw, eye, time, flash, storm, fear, shock, black } = cam;
+      const dir: V = [
+        Math.sin(yaw) * Math.cos(pitch),
+        Math.sin(pitch),
+        -Math.cos(yaw) * Math.cos(pitch),
+      ];
+      const fov = 1.12 + 0.047 * fear - 0.19 * shock;
+      const vp = projection(eye, dir, fov, width / height);
+      frame.set(vp);
+      frame.set(mat4.invert(mat4.create(), vp)!, 16);
+      frame.set(moonVP, 32);
+      frame.set(projection(eye, dir, 1.33), 48);
+      frame.set(
+        [
+          ...eye,
+          time,
+          ...dir,
+          flash,
+          storm,
+          fear,
+          shock,
+          black,
+          width,
+          height,
+          +sheltered(eye[0], eye[2]),
+          0,
+        ],
+        64,
+      );
+      const dist = (l: Lamp) =>
+        distance({ x: l[0], z: l[2] }, { x: eye[0], z: eye[2] });
+      const nearby = lamps.slice().sort((a, b) => dist(a) - dist(b));
+      nearby.slice(0, 12).forEach((l, i) => frame.set([...l, 0], 80 + i * 8));
+      gpu.queue.writeBuffer(uniform, 0, frame);
+      if (dynamic.size)
+        gpu.queue.writeBuffer(
+          actors,
+          0,
+          dynamic.bytes.buffer,
+          0,
+          dynamic.size * 4,
+        );
+      const cmd = gpu.createCommandEncoder();
+      function pass(color?: GPUTexture, z?: GPUTexture) {
+        return cmd.beginRenderPass({
+          colorAttachments: color
+            ? [{ view: color.createView(), loadOp: "clear", storeOp: "store" }]
+            : [],
+          depthStencilAttachment: z
+            ? {
+                view: z.createView(),
+                depthLoadOp: "clear",
+                depthClearValue: 1,
+                depthStoreOp: "store",
+              }
+            : undefined,
+        });
+      }
+      function set(p: GPURenderPassEncoder, pipe: GPURenderPipeline) {
+        p.setPipeline(pipe);
+        p.setBindGroup(0, groups.get(pipe)!);
+      }
+      const angle = Math.atan(
+        Math.tan(fov / 2) * Math.hypot(width / height, 1),
+      );
+      function solids(p: GPURenderPassEncoder, pipe: GPURenderPipeline) {
+        set(p, pipe);
+        p.setVertexBuffer(0, world);
+        const reflectY = pipe === reflect ? -1 : 1,
+          theta = pipe === torch ? 0.9 : angle;
+        for (const c of chunks) {
+          const x = c.x - eye[0],
+            y = c.y * reflectY - eye[1],
+            z = c.z - eye[2];
+          const d = Math.hypot(x, y, z),
+            dot = x * dir[0] + y * dir[1] + z * dir[2];
+          if (
+            pipe !== lunar &&
+            (dot < Math.cos(theta) * d - 1.5 * c.r ||
+              (pipe === torch && d > 36 + c.r))
+          )
+            continue;
+          p.draw(c.count, 1, c.first);
+        }
+        if (pipe !== lunar && dynamic.size) {
+          p.setVertexBuffer(0, actors);
+          p.draw(dynamic.size / 7);
+        }
+      }
+      if (!baked) {
+        const p = pass(undefined, moon);
+        solids(p, lunar);
+        p.end();
+        baked = true;
+      }
+      if (flash > 0) {
+        const p = pass(undefined, beam);
+        solids(p, torch);
+        p.end();
+      }
+      if (serial++ === 0 || Math.hypot(eye[0], eye[2]) > 31) {
+        const p = pass(mirror, mirrorZ);
+        set(p, cloud);
+        p.draw(3);
+        solids(p, reflect);
+        p.end();
+      }
+      const p = pass(scene, depth);
+      set(p, sky);
+      p.draw(3);
+      solids(p, island);
+      set(p, water);
+      p.draw(6);
+      p.end();
+      const out = pass(ctx.getCurrentTexture());
+      set(out, film);
+      out.draw(3);
+      out.end();
+      gpu.queue.submit([cmd.finish()]);
+    },
+  };
+}
