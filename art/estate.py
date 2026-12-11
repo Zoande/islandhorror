@@ -1,0 +1,354 @@
+"""Generate the editable island architecture in Blender and bake gameplay data.
+Run with npm run model. Construction coordinates are Y up, south is +Z.
+"""
+import bpy
+import json
+import random
+import struct
+from math import sin, cos, pi, sqrt
+from mathutils import Vector
+from pathlib import Path
+
+root = Path(__file__).resolve().parents[1]
+bpy.ops.wm.read_factory_settings(use_empty=True)
+random.seed(810)
+# Last byte selects the surface in the island shader.
+lime='e0d5bd01'
+white='fff4da01'
+stone='766e6202'
+roof='62b9c503'
+metal='37343104'
+gold='bd865004'
+wood='64423105'
+black='231e1f05'
+light='ffba6306'
+tile='c8bda509'
+red='8e242209'
+glow='ff522406'
+water='16565c0a'
+verts,faces,colors=[],[],[]
+blocks,lights=[],[]
+mats={}
+
+def face(c,*points):
+    faces.append(tuple(range(len(verts),len(verts)+len(points))))
+    verts.extend((x,-z,y) for x,y,z in points)
+    colors.append(c)
+
+def finish(name):
+    mesh=bpy.data.meshes.new(name)
+    mesh.from_pydata(verts,[],faces)
+    palette=list(dict.fromkeys(colors))
+    for c in palette:
+        if c not in mats:
+            m=bpy.data.materials.new(c)
+            m.diffuse_color=[(v/255)**2.2 for v in bytes.fromhex(c)[:3]]+[1]
+            mats[c]=m
+        mesh.materials.append(mats[c])
+    mesh.polygons.foreach_set('material_index',[palette.index(c) for c in colors])
+    mesh.update()
+    obj=bpy.data.objects.new(name,mesh)
+    bpy.context.collection.objects.link(obj)
+    verts.clear()
+    faces.clear()
+    colors.clear()
+
+def box(c,x,y,z,w,h,d,block=None):
+    if block is not None: blocks.append([x,z,w,d,block])
+    a,b=x-w/2,x+w/2
+    l,r=z-d/2,z+d/2
+    for v in (a,b): face(c,(v,y,l),(v,y,r),(v,y+h,r),(v,y+h,l))
+    for v in (l,r): face(c,(a,y,v),(b,y,v),(b,y+h,v),(a,y+h,v))
+    for v in (y,y+h): face(c,(a,v,l),(b,v,l),(b,v,r),(a,v,r))
+
+def rod(c,a,b,r,t=None,n=8):
+    a,b=Vector(a),Vector(b)
+    axis=(a-b).normalized()
+    u=axis.orthogonal().normalized()
+    v=axis.cross(u)
+    ring=[cos(i*2*pi/n)*u+sin(i*2*pi/n)*v for i in range(n)]
+    for i,p in enumerate(ring):
+        q=ring[i-1]
+        face(c,a+p*r,a+q*r,b+q*(t or r),b+p*(t or r))
+    face(c,*[a+p*r for p in ring])
+    face(c,*[b+p*(t or r) for p in ring])
+
+def pillar(c,x,y,z,r,h,t=None,n=10):
+    rod(c,(x,y,z),(x,y+h,z),r,t,n)
+
+def hip(x,y,z,w,d,h):
+    box(black,x,y-.26,z,w,.16,d)
+    box(white,x,y-.1,z,w+.14,.12,d+.14)
+    a,b=w/2,d/2
+    j,k=max(.03,a-b),max(.03,b-a)
+    for s in (-1,1):
+        face(roof,(x-a,y,z+s*b),(x+a,y,z+s*b),(x+j,y+h,z+s*k),(x-j,y+h,z+s*k))
+        face(roof,(x+s*a,y,z-b),(x+s*a,y,z+b),(x+s*j,y+h,z+k),(x+s*j,y+h,z-k))
+        for t in (-1,1):
+            rod('92cdd203',(x+s*a,y,z+t*b),(x+s*j,y+h,z+t*k),.095,n=5)
+    rod(roof,(x-j,y+h,z-k),(x+j,y+h,z+k),.13)
+
+def lamp(x,y,z,p=1,r=8,color=(1,.45,.17)):
+    lights.append([x,y,z,r,*[q*p for q in color]])
+    pillar(metal,x,y-.31,z,.17,.08)
+    pillar(light if color[1]>.22 else glow,x,y-.23,z,.11,.44,.145)
+    pillar(metal,x,y+.21,z,.24,.18,.045)
+    for i in (-1,1):
+        for j in (-1,1): box(metal,x+i*.102,y-.24,z+j*.102,.019,.48,.019)
+
+def arch(x,y,z,w,h):
+    a=w/2
+    box(lime,x,y+3.99,z,w,h-3.99,.6)
+    for i in range(20):
+        u,v=i*pi/20,(i+1)*pi/20
+        def at(t,ofs=0,d=.31):
+            return x+cos(t)*(a+ofs),y+2.55+sin(t)*(1.44+ofs),z+d
+        for s in (-.3,.3):
+            p,q=at(u,0,s),at(v,0,s)
+            face(lime,p,q,(q[0],y+4,z+s),(p[0],y+4,z+s))
+            face(white,at(u,0,s*1.1),at(v,0,s*1.1),at(v,.135,s*1.1),at(u,.135,s*1.1))
+        face(lime,at(u,0,-.3),at(v,0,-.3),at(v,0,.3),at(u,0,.3))
+    box(white,x,y+3.91,z+.32,.26,.38,.16)
+
+def wall(x,y,z,length,side,openings,h=4.5,c=stone):
+    """Openings are local centre, clear width and type (door/window)."""
+    def span(col,u,v,w,height,depth,block=None):
+        if side: box(col,x,y+v,z+u,depth,height,w,block)
+        else: box(col,x+u,y+v,z,w,height,depth,block)
+    cursor=-length/2
+    for a,w,kind in sorted(openings)+[(length/2,0,'end')]:
+        size=a-w/2-cursor
+        if size>.001:
+            mid=cursor+size/2
+            span(c,mid,0,size,h,.32,1)
+            span(lime,mid,0,size,.26,.42)
+            span(white,mid,.26,size,.07,.45)
+        if not w: break
+        top=min(h-.32,3.3 if kind=='door' else 3.08)
+        span(c,a,top,w,h-top,.32)
+        bottom=0
+        if kind=='win':
+            bottom=.83
+            span(c,a,0,w,bottom,.32,0)
+            span(white,a,bottom-.1,w+.4,.14,.56)
+            for i in range(1,4):span(lime,a+w*(i/4-.5),bottom,.045,top-bottom,.07)
+            for i in (1,2):span(lime,a,bottom+(top-bottom)*i/3,w,.05,.07)
+        for t in (-1,1):
+            span(white,a+t*w/2,bottom,.15,top-bottom,.44)
+        span(white,a,top,w+.25,.13,.45)
+        span(lime,a,top+.13,w+.46,.09,.54)
+        cursor=a+w/2
+    span(lime,0,h-.3,length,.31,.47)
+
+Y=5.54
+box(stone,0,4.7,1,40.4,.78,24.4)
+box(tile,0,5.48,1,40.4,.06,24.4)
+for i in range(3):
+    for s in (-1,1):
+        box(lime,0,4.9,1+s*(12.5+i*.6),40.4,.46-i*.18,.6)
+        box(lime,s*(20.5+i*.6),4.9,1,.6,.46-i*.18,24.4)
+finish('01 • Limestone terrace')
+for z in (-10,8):
+    wall(0,Y,z,38,False,[(0,3.2,'door')]+[(s*u,2.4,'win') for s in (-1,1) for u in (3.85,7.8,12,16.5)])
+for x in (-19,19):
+    wall(x,Y,-1,18,True,[(-6.1,2.6,'win'),(0,2,'door'),(5.5,2.6,'win')])
+# Four rooms per wing around a continuous east-west passage
+for s in (-1,1):
+    for x in (5.6,13.8):
+        wall(x*s,Y,-1,18,True,[(0,2.7,'door'),(-6,1.65,'door'),(5,1.65,'door')],c=lime)
+    for z in (-2.65,.65):
+        wall(s*12.3,Y,z,13.4,False,[(-2.6*s,1.9,'door'),(4*s,1.8,'door')],c=lime)
+    box(wood,s*12.3,Y+4.49,-1,13.4,.15,18)
+    hip(s*12.3,Y+4.8,-1,14.6,19.5,3.35)
+    for z in (-8,4):
+        box(stone,s*10,Y+6,z,1.1,2.4,1.1)
+        box(lime,s*10,Y+8.28,z,1.38,.26,1.38)
+finish('02 • East and west suites')
+# Clerestory over the full height gallery
+for z in (-10,8):
+    box(lime,0,Y+4.5,z,11.3,.52,.38)
+    box(lime,0,Y+6.6,z,11.3,.52,.38)
+    for x in range(-5,6):box(wood,x,Y+5,z,.12,1.6,.16)
+    box(wood,0,Y+5.8,z,11.2,.06,.12)
+for s in (-1,1):
+    box(lime,s*5.6,Y+4.5,-1,.38,2.64,18)
+box(wood,0,Y+7,-1,11.4,.28,18.3)
+hip(0,Y+7.3,-1,12.7,19.5,3.8)
+for i in range(-2,3):arch(i*4.05,Y,12.42,3.64,4.65)
+for i in range(6):
+    x=(i-2.5)*4.05
+    box(lime,x,Y,12.42,.45,4.65,.6,1)
+    for y,h,w in [(0,.45,.72),(.45,.1,.76),(2.43,.16,.71),(2.59,.08,.8)]:
+        box(white,x,Y+y,12.42,w,h,w)
+    if i in (1,4):
+        box(metal,x,Y+2.25,12.91,.09,.07,.6)
+        lamp(x,Y+2.52,13.14,1.4,9)
+box(lime,0,Y+4.55,10.48,21,.3,5.3)
+hip(0,Y+4.99,10.45,21.5,5.6,1.65)
+for x in (-3.75,3.75):
+    for z in (-8.2,-2.8,.85,6.45):
+        pillar(lime,x,Y,z,.31,5,.235,14)
+        blocks.append([x,z,.65,.65,1])
+        for h,r in [(0,.47),(.22,.38),(4.6,.39),(4.81,.49)]:
+            pillar(white,x,Y+h,z,r,.2)
+        box(wood,x,Y+5,z,.45,2,.45)
+    box(wood,x,Y+5,-1,.6,.3,18)
+for z in (-8.2,-2.8,.85,6.45):box(wood,0,Y+6.75,z,11.3,.3,.38)
+finish('03 • Arcade and gallery')
+for i in range(-7,7):
+    for j in range(-12,10):
+        box('36343409' if (i+j)%2 else 'd7cdb409',(i+.5)*.775,Y,j*.8+.4,.771,.016,.796)
+box('7b201607',0,Y+.017,-1,2.52,.012,17.92)
+for s in (-1,1):
+    for x in (1.07,1.18):box(gold,x*s,Y+.029,-1,.028,.004,17.85)
+    # Panelled doors left standing open
+    x=s*1.67
+    box(wood,x,Y,7.17,.16,3.26,1.57,1)
+    for z in (6.83,7.5):
+        for y in (.22,1.69):
+            box(black,x,Y+y,z,.196,1.3,.54)
+            box(wood,x,Y+y+.085,z,.21,1.13,.42)
+    box(gold,x,Y+1.23,6.57,.34,.29,.07)
+    for z in (-4.65,4.35):
+        box(wood,s*5.05,Y+.85,z,.76,.14,2.7,0)
+        for j in (-1,1):
+            for k in (-1,1):pillar(black,s*5.05+j*.3,Y,z+k*1.2,.068,.88)
+        box(gold,s*5.35,Y+1.58,z,.075,2.26,1.86)
+        box('1b282705',s*5.29,Y+1.67,z,.08,2.08,1.68)
+        for j in (-1,1):
+            pillar(white,s*4.86,Y+1,z+j*.9,.061,.4)
+            pillar(light,s*4.86,Y+1.4,z+j*.9,.04,.14,.006)
+        lights.append([s*4.72,Y+1.5,z,4,.9,.28,.08])
+for z in (3.5,-5.5):
+    pillar(metal,0,Y+4,z,.026,3)
+    pillar(gold,0,Y+3.35,z,.12,.87,.04)
+    for i in range(10):
+        a,b=i*pi/5,(i+1)*pi/5
+        p,q=cos(a),sin(a)
+        rod(gold,(p,Y+3.55,z+q),(cos(b),Y+3.55,z+sin(b)),.048)
+        rod(gold,(0,Y+4,z),(p,Y+3.55,z+q),.018)
+        pillar(light,p,Y+3.58,z+q,.058,.27,.032)
+        pillar(gold,p,Y+3.25,z+q,.009,.29,.04)
+    lights.append([0,Y+3.37,z,8,1.28,.6,.22])
+finish('04 • Reception and chandeliers')
+def cottage(name,x,z,w,d,front=1,y=5):
+    box(tile,x,y-.22,z,w,.27,d)
+    wall(x,y,z+d*front/2,w,False,[(0,1.9,'door'),(-w*.32,1.42,'win'),(w*.32,1.42,'win')],3.7)
+    wall(x,y,z-d*front/2,w,False,[(0,2.4,'win')],3.7)
+    for s in (-1,1):
+        wall(x+w*s/2,y,z,d,True,[(0,1.8,'win')],3.7)
+        for t in (-1,1):box(lime,x+w*s/2,y,z+t*d/2,.56,3.8,.56)
+    box(wood,x,y+3.68,z,w,.16,d)
+    hip(x,y+3.98,z,w+1.6,d+1.6,2.37)
+    lamp(x+1.44,y+2.55,z+(d*.5+.42)*front,.83,7)
+    finish(name)
+cottage('05 • Bathhouse',-29,-25,11,8)
+cottage('06 • North lodge',-10,-27,9,9)
+cottage('07 • Treatment rooms',15,-27,11,9)
+cottage('08 • Generator shed',34,-3,8,7)
+cottage('09 • Staff bungalow',-32,11,10,9,-1)
+# Swimming pool and raised coping
+box(tile,32,4.96,-23,14,.08,20)
+box(water,32,5.05,-23,10,.03,16,0)
+for s in (-1,1):
+    box(lime,32+s*5.15,5,-23,.3,.2,16.6)
+    box(lime,32,5,-23+s*8.15,10,.2,.3)
+    for j in range(3):
+        x,z=24,-27+j*4+s*.38
+        rod(metal,(x,5,z),(x+1.1,5.76,z),.045)
+        rod(metal,(x+1.1,5.76,z),(x+1.7,5,z),.045)
+        if s==1:
+            box(white,x,5.32,z-.38,1.98,.12,.87,0)
+            face('adc3b801',(x+.62,5.4,z),(x+.62,5.4,z-.8),(x+1.2,6,z-.8),(x+1.2,6,z))
+for i in range(2):
+    for j in (-1,1):
+        x=(-21,23)[i]
+        box(stone,x,4.87,20,20,1.25,.48,0) if j==1 else None
+        box(lime,x,6.12,20,20,.14,.67) if j==1 else None
+        box(stone,x+j*10,4.8,20,.85,1.74,.85,1)
+        box(lime,x+j*10,6.54,20,1,.14,1)
+for x in (-5.8,5.8):
+    box(stone,x,4.85,21,1.26,2.9,1.26,1)
+    box(lime,x,7.75,21,1.58,.23,1.58)
+    lamp(x,8.29,21,1,7)
+    s=1 if x>0 else -1
+    for i in range(13):
+        b=x+s*i*.45
+        box(metal,b,5,21,.058,1.9+.38*cos(i*.53),.058,0)
+    for h in (5.32,6.34):box(metal,x+2.75*s,h,21,5.5,.07,.07)
+for x,z,w,d in [(-23,-2,.54,20),(26,4,.54,15),(-14,-18,18,.48),(12,-18,13,.48),(-38,-13,.48,22)]:
+    box(stone,x,4.81,z,w,1.96,d,1)
+    box(lime,x,6.77,z,w+.14,.12,d+.14)
+for x in (-26,27):
+    for i in range(5):
+        box(wood,x,5,-11+i*2,.24,2.95,.24,1)
+        box(wood,x,7.8,-11+i*2,4.2,.26,.25)
+    for i in range(-2,3):box(wood,x+i*.9,8.04,-7,.16,.17,9)
+finish('10 • Pool court and gardens')
+# Wharf with timber joists, sagging hemp ropes, fixtures and cargo
+for i in range(86):
+    c=random.choice(['79543c05','83624c05','96745805','684d3905'])
+    z=48+i*.256+.128
+    box(c,9,1.143,z,3.85+random.uniform(-.05,.05),.157,.247)
+    for s in (-1,1):box(metal,9+1.53*s,1.3,z,.029,.006,.029)
+for s in (-1,1):
+    x=9+s*1.78
+    box(wood,x,.92,59,.22,.24,22)
+    for i in range(7):
+        z=48.2+i*3.59
+        pillar(wood,x,-1,z,.172,3.32,.154)
+        blocks.append([x,z,.36,.36,0])
+        pillar(metal,x,2.24,z,.163,.093)
+        for j in range(3):pillar('b5946107',x,1.91+j*.056,z,.168,.044)
+        if i:
+            def rope(t):return x,1.97-.4*sin(t*pi),z-3.59*t
+            for j in range(9):rod('ab845807',rope(j/9),rope((j+1)/9),.032,n=5)
+        if (s,i) in [(-1,5),(1,3),(-1,1)]:
+            lamp(x,2.6,z,.97,7)
+    for i in (0,1,2,3,4):
+        z=49+3.6*i
+        pillar(black,x,.6,z,.34,.28)
+for x,y,z,w in [(7.68,1.3,59,.8),(7.7,2.1,59,.57),(7.7,1.3,58,.88),(10.32,1.3,63,.77),(10.3,1.3,53,.86)]:
+    box(wood,x,y,z,w,w,w,0)
+    for i in (-1,1):
+        for j in (-1,1):
+            box('ae865e05',x+i*w*.45,y,z+j*w*.45,.09,w,.09)
+            box('a47a5105',x,y+w*.46+i*w*.44,z+j*w*.49,w,.08,.07)
+    rod('a87a5205',(x-w*.44,y,z+w*.51),(x+w*.44,y+w,z+w*.51),.056,n=4)
+for i in range(36):
+    def ring(j):return 10.51,1.86+sin(j*pi/18)*.455,55.38+cos(j*pi/18)*.455
+    rod(white if i%9<2 else 'da3a1407',ring(i),ring(i+1),.101)
+finish('11 • Jetty')
+# A derelict launch moored to port
+for i in range(12):
+    def hull(t,s,h):
+        return 5.2+s*(.87+h*.48)*sin(pi*t)**.54,h*.84-.11+.28*(1-t)**5,54+t*7
+    a,b=i/12,(i+1)/12
+    for s in (-1,1):
+        for j,k,c in [(0,.69,'26434404'),(.69,.85,'b8452404'),(.85,1,white)]:
+            face(c,hull(a,s,j),hull(b,s,j),hull(b,s,k),hull(a,s,k))
+        rod(wood,hull(a,s,1),hull(b,s,1),.055)
+    face(wood,hull(a,1,.6),hull(b,1,.6),hull(b,-1,.6),hull(a,-1,.6))
+box(lime,5.2,.46,56,1.71,.56,1.7)
+box('15232504',5.2,1.01,56,1.66,.68,1.59)
+box(lime,5.2,1.69,56,1.92,.1,1.83)
+for s in (-1,1):
+    for t in (-1,1):box(white,5.2+s*.84,1,56+t*.79,.09,.75,.09)
+    rod(black,(5.2,.82,57.5+s*3.34),(7.2,1.85,57.18+s*1.8),.025)
+pillar(metal,5.2,1.78,56,.036,2.16)
+pillar(glow,5.2,3.94,56,.072,.15)
+box(black,5.2,.21,61,.64,.99,.6)
+finish('12 • Launch')
+# Bake triangles from Blender meshes. Packed sRGB and surface occupy one word.
+with (root/'public/estate.bin').open('wb') as out:
+    for obj in bpy.context.scene.objects:
+        mesh=obj.data
+        mesh.calc_loop_triangles()
+        for tri in mesh.loop_triangles:
+            n=tri.normal
+            c=bytes.fromhex(mesh.materials[tri.material_index].name)
+            for i in tri.vertices:
+                p=mesh.vertices[i].co
+                out.write(struct.pack('<6f4s',p.x,p.z,-p.y,n.x,n.z,-n.y,c))
+(root/'public/estate.json').write_text(json.dumps(dict(blocks=blocks,lights=lights),separators=(',',':')))
+bpy.ops.wm.save_as_mainfile(filepath=str(root/'art/estate.blend'))
