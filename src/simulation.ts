@@ -207,7 +207,7 @@ export class Keeper {
 
 export class Session {
   world: World;
-  player = pos(9, 68.65);
+  player = pos(9.26, 68.65);
   enemy = new Keeper();
   time = 0;
   stride = 0;

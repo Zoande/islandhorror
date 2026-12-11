@@ -29,8 +29,9 @@ try {
     const { keeper } = await import("/src/keeper.ts");
     const { landscape, Mesh } = await import("/src/mesh.ts");
     const { createRenderer } = await import("/src/render.ts");
-    const e = await (await fetch("/estate.json")).json();
-    const m = landscape(e, await (await fetch("/estate.bin")).arrayBuffer());
+    const { loadEstate } = await import("/src/load.ts");
+    const [e, asset] = await loadEstate();
+    const m = landscape(e, asset);
     const canvas = document.querySelector("canvas");
     const r = await createRenderer(canvas, m, e.lights);
     window.render = async ([
@@ -76,10 +77,12 @@ try {
   });
   await fs.mkdir(".review", { recursive: true });
   const scenes = {
-    dock: [9, 2.94, 68.65, -0.095, -0.038],
+    dock: [9.26, 2.94, 68.65, -0.058, -0.038],
     house: [0, 6.65, 28, 0, 0.14],
     entrance: [0.8, 7.18, 10, -0.1, 0.07],
     aerial: [43, 67, 84, -0.46, -0.61],
+    gravel: [6.5, 4.27, 37, -0.31, -0.42, 1],
+    shortcut: [26, 6.65, 13, 0.44, -0.26, 1],
     palm: [8, 3.55, 43, -0.31, 0.1],
     sea: [9, 2.94, 65, -1.23, 0],
     hall: [-10, 7.18, -1, 1.57, 0, 1],

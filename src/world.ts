@@ -131,7 +131,7 @@ export class World {
         z = a.z + (b.z - a.z) * t;
       if (
         walk
-          ? !this.free(x, z, 0.3)
+          ? !this.free(x, z, 0.28)
           : this.blocked(x, z, 0.025, true) || terrain(x, z) > h + (k - h) * t
       )
         return false;
@@ -185,6 +185,7 @@ export class World {
 export function sheltered(x: number, z: number) {
   return (
     (Math.abs(x) < 19 && z < 8 && z > -10) ||
+    (x > 28.8 && x < 39.2 && z >= 0.5 && z < 4.4) ||
     (Math.abs(x) < 10.3 && z >= 8 && z < 12.6) ||
     [
       [-29, -25, 11, 8],

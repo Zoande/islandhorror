@@ -1,20 +1,18 @@
 import { landscape, Mesh } from "./mesh.ts";
 import { createRenderer } from "./render.ts";
-import { World, clamp, type Estate } from "./world.ts";
+import { loadEstate } from "./load.ts";
+import { World, clamp } from "./world.ts";
 import { step, Session } from "./simulation.ts";
 import { shot } from "./keeper.ts";
 import { Sound } from "./sound.ts";
 
 const canvas = document.querySelector("canvas")!;
-const [estate, asset]: [Estate, ArrayBuffer] = await Promise.all([
-  fetch("./estate.json").then((r) => r.json()),
-  fetch("./estate.bin").then((r) => r.arrayBuffer()),
-]);
+const [estate, asset] = await loadEstate();
 const mesh = landscape(estate, asset);
 const sim = new Session(new World(estate.blocks));
 const renderer = await createRenderer(canvas, mesh, estate.lights);
 const dynamic = new Mesh();
-let yaw = -0.095,
+let yaw = -0.058,
   pitch = -0.038,
   light = false,
   audio: Sound | undefined;
@@ -71,7 +69,7 @@ function frame(now: number) {
       light,
     });
     if (sim.cycle !== cycle) {
-      yaw = -0.095;
+      yaw = -0.058;
       pitch = -0.038;
       light = false;
       keys.clear();

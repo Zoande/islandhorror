@@ -1,11 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { gunzipSync } from "node:zlib";
 import fs from "node:fs";
 import { World, distance } from "../src/world.ts";
 import { landscape } from "../src/mesh.ts";
 import { Session } from "../src/simulation.ts";
 const e = JSON.parse(fs.readFileSync("public/estate.json"));
-const m = landscape(e, fs.readFileSync("public/estate.bin").buffer);
+const m = landscape(
+  e,
+  Uint8Array.from(gunzipSync(fs.readFileSync("public/estate.bin"))).buffer,
+);
 const w = new World(e.blocks);
 const idle = {
   forward: 0,
@@ -91,4 +95,27 @@ test("a chase can cross the entrance, catch, black out and reset on the dock", (
   assert.equal(sim.cycle, 1);
   assert.equal(sim.player.z, 68.65);
   assert.equal(sim.fade, 1);
+});
+test("walking forward at spawn clears cargo and reaches land", () => {
+  const s = new Session(w);
+  for (let i = 0; i < 460; i++) s.tick({ ...idle, yaw: -0.058, forward: 1 });
+  assert.ok(s.player.z < 47, JSON.stringify(s.player));
+  assert.ok(s.trail.length > 0);
+});
+test("quiet movement leaves no track and sprinting is limited", () => {
+  const s = new Session(w);
+  for (let i = 0; i < 180; i++) s.tick({ ...idle, forward: 1, quiet: true });
+  assert.equal(s.trail.length, 0);
+  for (let i = 0; i < 404; i++) s.tick({ ...idle, forward: 1, sprint: true });
+  assert.ok(s.exhausted);
+});
+test("the Keeper cannot catch through windows or lose contact along an open wall", () => {
+  const s = new Session(new World([[0, 0, 6, 0.25, 0]]));
+  s.player = { x: 0, z: 0.41 };
+  Object.assign(s.enemy, { x: 0, z: -0.41 });
+  s.tick(idle);
+  assert.equal(s.death, 0);
+  s.enemy.z = 1.16;
+  s.tick(idle);
+  assert.ok(s.death > 0);
 });

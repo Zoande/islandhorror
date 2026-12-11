@@ -5,6 +5,7 @@ import bpy
 import json
 import random
 import struct
+import gzip
 from math import sin, cos, pi, sqrt
 from mathutils import Vector
 from pathlib import Path
@@ -341,7 +342,7 @@ box(black,5.2,.21,61,.64,.99,.6)
 finish('12 • Launch')
 exec((root/'art/grounds.py').read_text())
 # Bake triangles from Blender meshes. Packed sRGB and surface occupy one word.
-with (root/'public/estate.bin').open('wb') as out:
+with gzip.GzipFile(filename=str(root/'public/estate.bin'),mode='wb',mtime=0,compresslevel=6) as out:
     for obj in bpy.context.scene.objects:
         mesh=obj.data
         mesh.calc_loop_triangles()
