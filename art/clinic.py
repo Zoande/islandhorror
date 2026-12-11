@@ -21,6 +21,7 @@ openwall(61.94,-7,8,True,[0],y,porcelain)
 bureau(56.24,y,-.19,'nurse',2,'admissions')
 box(enamel,54.89,y,-1.23,.41,1.04,1.43,0)
 box(lime,54.89,y+1.04,-1.23,.5,.067,1.43)
+for w,h in ((.108,.434),(.434,.108)):box(wine,56.21,y+.58-h/2,.222,w,h,.023)
 box(ink,56.16,y+.18,-2.75,3.49,2.52,.083)
 for i in range(6):
     for j in range(2):
@@ -53,7 +54,7 @@ for x in (54.51,65.9,69.86):
 sink(70.25,y,-.39,1)
 with turn(70.74,-.39,1):mirror(70.74,y+1.74,-.39,1.16,1.16)
 # Triangular wall recess under the descent is left clear for a wheeled gurney.
-for a in (55.85,59.42,64.09,68.12):
+for a in (55.66,59.23,64.51,68.12):
     bed(a,y,-7.41,enamel,True)
     box(jade,a,y+.72,-6.077,.98,.283,.045)
     box(lime,a,y+.766,-6.047,.062,.197,.013)
@@ -65,9 +66,9 @@ for a in (55.85,59.42,64.09,68.12):
     box(steel,a,y+1.31,-9.55,1.64,.27,.12)
     for k in range(4):box(paper,a-.58+k*.36,y+1.38,-9.47,.15,.13,.051)
     for dx in (-.68,.68):pillar(steel,a+dx,y+.13,-9.55,.028,3.39)
-for a in (57.61,66):
-    with turn(a,-8.59,1):gauze(a,y+.36,-8.59,3.03,2.42,'799f9607')
-    cart_shelf(a,y,-5.11)
+for a in (57.41,66.45):
+    with turn(a-.19,-8.29,1):gauze(a-.19,y+.36,-8.29,2.47,2.42,'799f9607')
+    cart_shelf(a+.91,y,-5.11)
 sink(70.22,y,-8.3,1)
 # Dispensary. Stock sits on worktops below glazed, shallow medicine cupboards.
 for a in (52.1,55.55,64.35,67.84):

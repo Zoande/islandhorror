@@ -96,9 +96,9 @@ for i in range(3):
         box(lime,0,4.9,-8+s*(21.5+i*.6),60,.46-i*.18,.6)
         box(lime,s*(30.3+i*.6),4.9,-8,.6,.46-i*.18,42.4)
 for s in (-1,1):
-    wall(24*s,Y,8,10,False,windows(10))
+    wall(24*s,Y,8,10,False,windows(10) if s<0 else [(-2.5,2,"win"),(.52,1.71,"door"),(3,1.61,"win")])
     wall(29*s,Y,-10,36,True,[(-15,2,'win'),(-9,2,'win'),(-4,2,'win'),(2,2,'win'),(9,2.4,'door'),(15,2,'win')])
-    openwall(24*s,-10,10,False,[0],Y)
+    openwall(24*s,-10,10,False,[-3.4 if s<0 else 0],Y)
     openwall(24*s,-3,10,False,[0],Y)
     openwall(24*s,1,10,False,[0],Y)
     openwall(19*s,-19,18,True,[-6,6],Y)
@@ -110,7 +110,7 @@ for s in (-1,1):
     for x in (20,28):box(lime,s*x,Y,8.16,.45,4.5,.49)
     for x in (21.5,26.5):
         shutter(s*(x-.3),Y+.83,8.23,.54)
-    urn(s*25,Y,10.43)
+    urn(s*27,Y,10.43)
     bench(s*22,Y,9.12)
 wall(0,Y,-28,58,False,[(0,3.2,'door')]+[(s*x,2.24,'win') for s in (-1,1) for x in (4,9,14,19,24)])
 grand=(0,-13,5,9)
@@ -134,7 +134,7 @@ frame(0,-10,58,36,y,c=plaster)
 for s in (-1,1):
     wall(5.6*s,y,-1,18,True,[(-6.3,1.96,'win'),(0,2.23,'win'),(6.3,1.96,'win')],c=panels)
     for z in (-10,-3,1):
-        openwall(s*17.3,z,23.4,False,[s*u for u in (-8,-.4,7.8)],y,c=ink)
+        openwall(s*17.3,z,23.4,False,[s*u for u in ((-6.25 if z==-10 else -8),-.4,7.8)],y,c=ink)
     for x in (13,21):
         for z in (-6.5,4.5):openwall(x*s,z,7,True,[0],y)
     openwall(s*9,-19,18,True,[-5.7,6],y)

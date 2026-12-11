@@ -23,21 +23,6 @@ def table(x,y,z,w=2,d=1,c=wood,h=.87):
     for s in (-1,1):
         for t in (-1,1):
             box(c,x+s*(w*.5-.13),y,z+t*(d*.5-.13),.125,h-.12,.125)
-def chair(x,y,z,s=1,c=wine):
-    table(x,y,z,.61,.59,wood,.49)
-    box(c,x,y+.49,z,.55,.09,.55)
-    box(c,x,y+.6,z+s*.26,.48,.58,.063)
-    for t in (-1,1):box(wood,x+t*.265,y+.42,z+s*.26,.064,.84,.065)
-    box(gold,x,y+1.15,z+s*.26,.56,.05,.083)
-def settee(x,y,z,s=1,c=jade):
-    box(wood,x,y,z,2.88,.39,1,0)
-    for i in (-1,0,1):
-        box(c,x+i*.863,y+.36,z,.853,.25,.92)
-        box(c,x+i*.863,y+.51,z+s*.38,.86,.61,.23)
-        for t in (-1,1):box(brass,x+i*.863+.17*t,y+.85,z+s*.255,.035,.038,.03)
-    for t in (-1,1):
-        box(c,x+t*1.35,y+.34,z,.27,.54,1.1)
-        rod(c,(x+t*1.35,y+.86,z-.54),(x+t*1.35,y+.86,z+.54),.143)
 def pile(x,y,z,n=4):
     for i in range(n):
         a,b=x+rand.uniform(-.046,.046),z+rand.uniform(-.04,.04)
@@ -66,16 +51,6 @@ def lampstand(x,y,z):
     pillar('e8a65106',x,y+.42,z,.31,.32,.182)
     pillar(brass,x,y+.42,z,.323,.023)
     lights.append([x,y+.45,z,6,1.16,.52,.163])
-def desk(x,y,z,s=1,c=wood):
-    table(x,y,z,2.42,1.12,c)
-    for t in (-1,1):box(c,x-.77+.297*t,y,z,.032,.77,.9)
-    box(black,x-.77,y,z-.43*s,.61,.77,.043)
-    for j in range(3):fixture('drawer',x-.77,y+.25*j,z+.47*s,.57,False,s)
-    chair(x+.18,y,z+s*1.09,s)
-    lampstand(x-.79,y+.87,z-.15*s)
-    notes(x,y+.87,z)
-    pile(x+.85,y+.87,z)
-    notes(x-.4,y+.04,z+s*1.7)
 def shelf(x,y,z,w=2.5,mode='books',s=1):
     c=wood if mode in ('books','wine') else enamel
     box(black,x,y,z-.24*s,w,2.69,.09,1)
@@ -114,19 +89,6 @@ def locker(x,y,z,w=2,c=patina):
     for i in range(3):
         a=x+(i-1)*w/3
         fixture('wardrobe' if c in (oak,wood) else 'locker',a,y+.08,z+.36,w*.333-.039)
-def chest(x,y,z,c=leather):
-    if z>120:
-        box(c,x,y,z,1.28,.73,.68,0)
-        for t in (-1,1):box(brass,x+t*.42,y,z,.07,.74,.71)
-        box(brass,x,y+.34,z,.16,.21,.76)
-        return
-    blocks.append([x,z,1.28,.68,0])
-    box(black,x,y,z,1.28,.13,.68)
-    for t in (-1,1):
-        box(c,x+.6*t,y,z,.08,.52,.68)
-        box(c,x,y,z+.31*t,1.28,.52,.06)
-        box(brass,x+t*.42,y,z+.35,.07,.52,.02)
-    fixture('chest',x,y+.52,z,1.3)
 def bed(x,y,z,c=wine,medical=False):
     frame=steel if medical else wood
     w=1.16 if medical else 2

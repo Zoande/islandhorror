@@ -29,6 +29,10 @@ for s in (-1,1):
         table(a,y,z,4.62,.63,wood,.51)
         box(panels,a,y+.49,z+.27,4.62,.72,.126)
         box(brass,a,y+1.17,z+.27,4.69,.062,.17)
+        box(velvet,a,y+.16,z-.46,4.23,.099,.216)
+        for t in (-1,1):
+            box(oak,a+2.29*t,y,z,.129,1.17,.76)
+            pillar(brass,a+2.29*t,y+1.19,z,.088,.168,.025)
         if z%3==0:pile(a,y+.51,z,2)
     lamp(28+2.13*s,y+2.67,-93.41,1.27,10)
     box(stone,28+s*2.35,y,-93.76,.66,9,.81,1)
@@ -52,7 +56,12 @@ for u in (22,34):
     cross(u,y+3.11,z,.34,brass)
     fixture('booth',u,y,z+.77,1.56)
 rug(28,y,-105,3.01,21.6)
-shrine(28,y,-118.16,3.43)
+piano(28,y,-120.68)
+for s in (-1,1):
+    padded(28+s*3.43,y,-118.94,1.91,claret)
+    candles(28+s*2,y,-118.81)
+    pegs(28+s*4,y,-94.49,4,2)
+light_strip(28,y+3.14,-120.65,3.14)
 cross(28,y+1.01,-121.4,1.97,brass)
 for i in range(-11,12):
     a=28+i*.412
@@ -86,14 +95,24 @@ for i in range(4):
         for t in (-1,1):
             wall(x+t*7,y,z,14,True,windows(14),c=lime)
             lamp(x+t*1.73,y+2.47,z+7.48)
-        desk(x+3.47,y,z+1)
+        bureau(x+4.89,y,z+1,'engineer',1)
+        pegs(x+3.21,y,z+6.65,5,2)
+        matting(x,y,z+5.71,2.72,1.46)
         shelf(x+3.47,y,z-5.62,3.31,'files')
     else:
         frame(x,z,14,14,y,c=lime if i%2==0 else 'a3372801')
         for s in (-1,1):
             box(patina,x,y,z+7.17*s,14.74,.26,.41)
             box(patina,x+7.17*s,y,z,.41,.26,14.74)
-        for t in (-1,1):chest(x+t*5.81,y,z-5.62,metal)
+        if i==1:
+            berth_bed(x+5,y,z-4.39,jade,'cot')
+            locker(x-4.77,y,z-5.93,2.62)
+            tasklamp(x+4,y+.95,z-4.87,steel)
+            millwork(x+3.74,y,z-4.87,.81,1,patina)
+        elif i==2:
+            millwork(x+3.74,y,z-5.98,3.73,4,patina)
+            for k in range(6):pillar(glass,x+2.53+k*.52,y+.95,z-6,.217,.59,.036,6)
+            dials(x-4.43,y+.89,z-6.64)
     if i<3:
         stair(*cut,y,i)
         prior=cut
@@ -101,8 +120,12 @@ for i in range(4):
         landing_lamp(x,y,z+4.77,ice)
     else:
         service_bench(x-3.41,y,z-5.67)
-        console(x+3,y,z,2)
-        desk(x+2.37,y,z+3.41)
+        bureau(x+3.76,y,z-5.91,'engineer')
+        dials(x+3.75,y+1.81,z-6.6)
+        pillar(steel,x+4.78,y,z-1.54,.078,1.39)
+        ring(brass,x+4.78,y+1.41,z-1.54,.493,.033)
+        rod(brass,(x+4.17,y+1.62,z-1.54),(x+5.56,y+1.49,z-1.54),.112,.167)
+        blocks.append([x+4.78,z-1.54,.51,.51,0])
 box(metal,x,y+4.36,z,15.92,.31,15.92)
 pillar(lime,x,y+4.59,z,3.63,1.1,n=16)
 pillar('ffce8106',x,y+5.69,z,2.75,3.08,n=16)
@@ -123,13 +146,26 @@ pavilion(108,-96,20,16,y,ink,(101,-92,2.84,8))
 for i in range(2):
     storey(i)
     h=y+i*4.5
-    for a in (106,113):
-        console(a,h,-102)
-        desk(a,h,-92)
-        fluorescent(a,h+4.11,-96,alarm if i else ice)
+    for a in (106,113):fluorescent(a,h+4.11,-96,alarm if i else ice)
     openwall(110,-96,16,False,[-2,5],h,patina)
-    for a in (104,111):locker(a,h,-96.8,2.16)
-    shelf(116.51,h,-89,2.07,'files',-1)
+    locker(104,h,-97.42,2.16)
+    if i:
+        trestle(112,h,-91.76,3.32,1.76)
+        box(paper,112,h+.881,-91.76,2.82,.019,1.31)
+        for j in range(5):box(ink,111.1+j*.463,h+.904,-91.76,.013,.012,1.29)
+        for j in range(3):clockface(111+j*.97,h+2.61,-95.68)
+        console(113,h,-102.82,2)
+        dials(114.99,h+.82,-103.65)
+        for a in (111.6,112.3):
+            rod(steel,(a,h+2.91,-103.64),(a,h+2.91,-103.45),.283)
+    else:
+        bureau(112.39,h,-94.78,'gate')
+        padded(114,h,-89.04,3.63,leather,2)
+        for a in (103.52,111.67,115.34):
+            dials(a,h+.93,-103.49,2.91)
+            millwork(a,h,-103,3.24,3,steel)
+            matting(a,h,-101.86,3.29,1.18)
+    conduit(102.61,h,-103.55,13.21,3.51)
 def mast(j,k):
     a=k*2*pi/3
     r=2.19-j*.118
@@ -149,6 +185,9 @@ finish('40 • Coast wireless station')
 y=8.07
 pavilion(-154,-57,10,12,y,panels,back=False)
 shrine(-154,y,-57,3.38)
+pegs(-156.84,y,-51.48,4,2)
+pegs(-151.16,y,-51.48,4,2)
+for j in range(5):plate(-155+j*.5,y+.991,-57.41)
 for t in (-1,1):
     for i in range(5):
         x=-154+t*(.96+i*.64)
@@ -187,13 +226,28 @@ for x,z in [(-134,-6),(-116,5),(-116,-6),(-134,5)]:
         rod(wood,(x-5,y+3.54,z-4+j*2),(x+3.76,y+2.91,z-4+j*2),.12,n=4)
     for j in range(9):box(wood,x-4.74+j*.47,y+3.69,z,.42,.09,9)
     vine(x-3.71,y+3.61,z+4.1,2.5)
-    if x==-134:
-        shelf(x-2.19,y,z-3.67,2.73,'files')
-        desk(x+1.28,y,z-.32)
+    if x==-134 and z<0:
+        shelf(x-2.37,y,z-3.74,2.17,'files')
+        millwork(x-2.94,y,z-2.51,2.91,4,wood)
+        clockface(x-3.86,y+2.84,z-4.19)
+        notes(x-2.8,y+.953,z-2.39)
+    elif x==-134:
+        trestle(x-2.39,y,z-2.76,3.3,1.22)
+        for i in range(11):
+            a=x-3.83+i*.269
+            rod(rope,(a,y+.99,z-3),(a,y+2.82,z-3.3),.019,n=4)
+            if i%2==0:rod(rope,(x-3.8,y+1+i*.17,z-3),(x-1.12,y+1+i*.17,z-3.32),.021,n=4)
+        for a in (-3.82,-1.12):pillar(wood,x+a,y,z-3.32,.055,2.94)
+        stool(x-3.01,y,z-1.77)
+    elif z<0:
+        berth_bed(x-3.4,y,z-1.51,linen,'cot')
+        sink(x+.5,y,z-3.76)
+        for i in range(6):box(bone,x-4.79,y+.76+i*.117,z+.77,.041,.016,.23)
     else:
-        chest(x+1.19,y,z+2)
-        bed(x-2,y,z,linen,True)
-        candles(x+1.19,y+.73,z+2)
-    chair(x-2,y,z+2.28)
+        berth_bed(x-3.4,y,z-1.61,ink,'iron')
+        millwork(x-1.76,y,z-2.9,1.63,2,walnut)
+        candles(x-1.51,y+.95,z-2.9)
+        pegs(x-2,y,z-4.04,3)
+    seat(x-2,y,z+2.28,leather)
     urn(x+4,y,z+3.77,1.22,stone)
 finish('43 • The old settlement')

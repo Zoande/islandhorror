@@ -126,12 +126,6 @@ export function panels(m: Mesh, fixtures: Fittings, t: number, eye: V) {
             0.68,
           );
       }
-    } else if (k === "chest") {
-      const lid = joinery(m, x, y, z - 0.34, 0, -1.69 * a).box;
-      lid(teak, 0, 0.105, 0.34, 1.29, 0.21, 0.69);
-      for (const q of [-1, 1])
-        lid(brass, 0.42 * q, 0.11, 0.34, 0.07, 0.224, 0.71);
-      lid(brass, 0, 0, 0.707, 0.16, 0.29, 0.037);
     } else if (k === "door" || locker(f)) {
       for (const l of leaves(f, c, t)) {
         const { box: b } = joinery(m, l.x, y, l.z, l.angle);

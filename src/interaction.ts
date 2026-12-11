@@ -207,7 +207,6 @@ export function focus(
         0.16,
       );
     else if (bed(f)) check(id, f, f.y + 0.47, 1.26, 0.78);
-    else if (f.kind === "chest") check(id, f, f.y, 0.73, 0.54);
     else check(id, f, f.y + 1.13, f.w / 2 + 0.1, 1.24);
   }
   if (p.drag >= 0 && choice?.hold !== "Resuscitate")

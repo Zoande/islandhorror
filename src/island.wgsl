@@ -127,6 +127,12 @@ fn material(p:vec3f,n:vec3f,kind:i32,base:vec3f)->vec3f{
  }
  case 5,11:{
    let uv=select(u,u.yx,kind==11);
+   if abs(n.y)>.8 && abs(p.x)<30. && p.z<8. && p.z> -28. {
+     let par=uv*vec2f(.42,5.3);
+     let st=par+vec2f(noise(vec2f(floor(par.y),.5))*2.,0.);
+     let g=abs(fract(st)-.5);
+     c*=.69+.41*noise(floor(st)+.4)-.33*smoothstep(.46,.51,max(g.y,g.x*1.03));
+   }
    let rings=noise(uv*vec2f(1.6,64.)+grime*1.67);
    c*=.54+.53*rings+.4*grime;
  }
@@ -134,7 +140,16 @@ fn material(p:vec3f,n:vec3f,kind:i32,base:vec3f)->vec3f{
    let seam=max(abs(fract(p.x*1.25)-.5),abs(fract(p.z*1.25)-.5));
    c*=.82+.31*grime-.23*smoothstep(.47,.5,seam);
  }
- case 13,18:{
+ case 1:{
+   let joint=abs(fract(u.x*4.)-.5);
+   let streak=fbm(u*vec2f(11.,1.4)+grime*.72);
+   c*=.47+.68*grime+.25*grit+.18*streak-.22*smoothstep(.63,.91,streak);
+   if abs(p.x)<29. && p.z<8. && p.z> -28. && abs(n.y)<.2 {
+     let h=fract((p.y-5.54)/4.5);
+     c*=.68+.34*smoothstep(.0,.13,h)-.18*smoothstep(.83,1.,h)-.055*smoothstep(.454,.5,joint);
+   }
+ }
+ case 17,18:{
    let tile=u*select(vec2f(3.2,5.4),vec2f(2.2),kind==18);
    let joint=abs(fract(tile)-.5);
    let edge=smoothstep(.454,.496,max(joint.x,joint.y));
@@ -241,6 +256,10 @@ fn shade(v:Surf,reflection:bool)->vec4f{
    }
  }
  var col=albedo*lighting+spec*fleck;
+ if k==16 {
+   let v0=reflect(-view,n);
+   col+=vec3f(.041,.086,.093)*(.58+noise(v0.xy*3.1))*(.44+pow(1.-sat(dot(view,n)),2.));
+ }
  if k==6 {col=v.c.rgb*2.6;}
  if k==12 {col=v.c.rgb*(.25+lighting);}
  return vec4f(mist(col,p,d),1);

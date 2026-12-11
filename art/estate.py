@@ -186,7 +186,7 @@ for x in (-19,19):
 # Four rooms per wing around a continuous east-west passage
 for s in (-1,1):
     for x in (5.6,13.8):
-        wall(x*s,Y,-1,18,True,[(0,2.7,'door'),(-6,1.65,'door'),(5,1.65,'door')],c=lime)
+        wall(x*s,Y,-1,18,True,[(0,2.7,"door"),(-6,1.43,"door"),(5,1.46,"door")],c=lime)
     for z in (-2.65,.65):
         wall(s*12.3,Y,z,13.4,False,[(-2.6*s,1.9,'door'),(4*s,1.8,'door')],c=lime)
 finish('02 • East and west suites')
@@ -225,10 +225,10 @@ for s in (-1,1):
             box(black,x,Y+y,z,.196,1.3,.54)
             box(wood,x,Y+y+.085,z,.21,1.13,.42)
     box(gold,x,Y+1.23,6.57,.34,.29,.07)
-    for z in (-4.65,4.35):
-        box(wood,s*5.05,Y+.85,z,.76,.14,2.7,0)
+    for z in (-4.12,1.52):
+        box(wood,s*5.05,Y+.85,z,.76,.14,1.71,0)
         for j in (-1,1):
-            for k in (-1,1):pillar(black,s*5.05+j*.3,Y,z+k*1.2,.068,.88)
+            for k in (-1,1):pillar(black,s*5.05+j*.3,Y,z+k*.72,.068,.88)
         box(gold,s*5.35,Y+1.58,z,.075,2.26,1.86)
         box('1b282705',s*5.29,Y+1.67,z,.08,2.08,1.68)
         for j in (-1,1):
@@ -366,6 +366,7 @@ exec((root/'art/rooms.py').read_text())
 exec((root/'art/campus.py').read_text())
 exec((root/'art/coast.py').read_text())
 exec((root/'art/patina.py').read_text())
+exec((root/'art/trim.py').read_text())
 # Bake triangles from Blender meshes. Packed sRGB and surface occupy one word.
 assert all(-1<=f["level"]<=3 for f in fixtures) and all(-1<=b[-1]<=3 for b in blocks)
 with gzip.GzipFile(filename=str(root/'public/estate.bin'),mode='wb',mtime=0,compresslevel=6) as out:

@@ -96,16 +96,16 @@ export function stock(fit: Fittings) {
   put("driver", 78.88, 5.92, 19.77);
   put("battery", 45.83, 5.94, 33.35);
   put("bottle", -23.1, 6.41, -6.11);
-  put("bottle", 17.25, 6.41, 5.69);
+  put("bottle", 17.25, 6.49, 6.88);
   put("bottle", 60.8, 5.94, 33.37);
   put("matches", -24.52, 6.41, -6.13);
-  put("clock", 9.75, 6.41, -6.39);
+  put("clock", 9.75, 6.44, -6.39);
   put("bandage", 56.49, 6.02, -16.01);
   put("kit", 64.95, 6.02, -16.01);
   put("bandage", 68.84, 6.02, -16.01);
   put("glow", 52.84, 6.02, -16.01);
-  put("bandage", -16.89, 6.41, 4.76);
-  put("battery", 25.48, 6.45, -17.67);
+  put("bandage", -16.49, 6.09, 5.39);
+  put("battery", 25.51, 6.46, -17.67);
   // Explicit compartment locations resolve to stable fixture IDs at load.
   function socket(kind: string, name: string) {
     const i = fit.list.findIndex((f) => f.socket === name);
@@ -113,46 +113,20 @@ export function stock(fit: Fittings) {
     const f = fit.list[i];
     put(kind, f.x, f.y + 0.035, f.z, f.level, String(i));
   }
-  function stash(
-    kind: string,
-    type: string,
-    x: number,
-    z: number,
-    level = 0,
-    drawer = 0,
-  ) {
-    const id = fit.list.findIndex(
-      (f) =>
-        f.kind === type &&
-        f.level === level &&
-        Math.abs(f.x - x) < 0.08 &&
-        Math.abs(f.z - z) < 0.08,
-    );
-    if (id < 0) return;
-    const f = fit.list[id + drawer];
-    put(
-      kind,
-      f.x,
-      f.y + (type === "drawer" ? 0.035 : -0.38),
-      f.z,
-      level,
-      String(id + drawer),
-    );
-  }
-  stash("wedge", "drawer", 16.67, 87.89, 0, 2);
+  socket("wedge", "gate");
   socket("ward", "admissions");
-  stash("staff", "chest", -68, 37.74, 1);
-  stash("bandage", "chest", -62.24, 47.74, 1);
-  stash("battery", "drawer", -11.47, 4.04, 0, 2);
-  stash("wedge", "drawer", -11.11, -6.88);
-  stash("clock", "chest", -17.42, -56.42);
-  stash("glow", "drawer", 23.23, -5.58);
+  socket("staff", "porter");
+  socket("bandage", "mender");
+  socket("battery", "library");
+  socket("wedge", "writing");
+  socket("clock", "lodge");
+  socket("glow", "steward");
   socket("kit", "casebook");
-  stash("driver", "drawer", -17.37, -6.12);
-  stash("glow", "chest", 3.5, -28, -1);
-  stash("bandage", "chest", 10.5, -28, -1);
-  stash("battery", "drawer", 4.23, -5.85, 2, 2);
-  stash("bottle", "drawer", 4.23, 5.04, 2, 1);
+  socket("driver", "engineer");
+  socket("glow", "property");
+  socket("bandage", "returns");
+  socket("battery", "index");
+  socket("bottle", "records");
   return out;
 }
 export function displayed(d: Drop, fit: Fittings, t: number): Drop | undefined {

@@ -102,14 +102,9 @@ for s in (-1,1):
     for x in (7.2,12.1,15.2,19.1,22.53,27.23):
         box(panels,s*x,10.05,-2.81,1.37,1.1,.07)
         box(brass,s*x,11.1,-2.74,1.43,.04,.06)
-    for x in (9.17,17.4):
-        for z in (3.33,4.54):
-            notes(x*s+2.42,10.08,z,3)
 storey(2)
-for x in (-17.7,-12.3,-7.7,-2.3):
-    operating_light(x,Y+9,3.66)
-    screens(x-1.12,Y+9,6.42)
-    for j in range(7):box(wine,x-.43+j*.154,Y+9.86,3.68+.24*sin(j),.13,.027,.093)
+for x in (-15,-5):
+    operating_light(x,Y+9,4.42)
 for x in (5,15):
     for i in range(5):notes(x+rand.uniform(-3.8,3.8),Y+9.03,rand.uniform(-8,-4),4)
 for s in (-1,1):
