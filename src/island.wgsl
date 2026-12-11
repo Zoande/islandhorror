@@ -2,7 +2,7 @@ struct Lamp { pos:vec4f, rgb:vec4f }
 struct Frame {
   vp:mat4x4f, inv:mat4x4f, moon:mat4x4f, torch:mat4x4f,
   eye:vec4f, look:vec4f, fx:vec4f, lens:vec4f,
-  lamps:array<Lamp,12>
+  lamps:array<Lamp,12>, bones:array<mat4x4f,84>, beams:array<Lamp,6>
 }
 @group(0) @binding(0) var<uniform> f:Frame;
 @group(0) @binding(1) var moonDepth:texture_depth_2d;
@@ -57,9 +57,14 @@ fn ray(uv:vec2f)->vec3f{
 @fragment fn sky(i:Screen)->@location(0) vec4f{return vec4f(clouds(ray(i.uv)),1);}
 @fragment fn skyMirror(i:Screen)->@location(0) vec4f{return vec4f(clouds(ray(i.uv)*vec3f(1,-1,1)),1);}
 
-struct In { @location(0) p:vec3f,@location(1) n:vec3f,@location(2) c:vec4f }
+struct In { @location(0) p:vec3f,@location(1) n:vec4f,@location(2) c:vec4f }
 struct Surf { @builtin(position) clip:vec4f,@location(0) p:vec3f,@location(1) n:vec3f,@location(2) c:vec4f }
+fn normal(v:In)->vec3f{
+ if v.n.w>0. {return (f.bones[u32(round(v.n.w*127.))]*vec4f(v.n.xyz,0.)).xyz;}
+ return v.n.xyz;
+}
 fn breeze(v:In)->vec3f{
+ if v.n.w>0. {return (f.bones[u32(round(v.n.w*127.))]*vec4f(v.p,1.)).xyz;}
  let wave=sin(v.p.x*1.52+v.p.z*.73+f.eye.w*2.3)+sin(v.p.x*.53+f.eye.w*1.1);
  if abs(v.c.a*255.-13.)<.1 { return v.p+vec3f(.062,.014,.14)*wave*sat((7.5-v.p.y)*.71); }
  return v.p+select(vec3f(0),vec3f(.074,.042,.029)*wave,abs(v.c.a*255.-8.)<.1);
@@ -68,11 +73,11 @@ fn breeze(v:In)->vec3f{
 @vertex fn beam(v:In)->@builtin(position) vec4f{return f.torch*vec4f(breeze(v),1);}
 @vertex fn vert(v:In)->Surf{
  let p=breeze(v);
- return Surf(f.vp*vec4f(p,1),p,v.n,v.c);
+ return Surf(f.vp*vec4f(p,1),p,normal(v),v.c);
 }
 @vertex fn mirrored(v:In)->Surf{
  let p=breeze(v);
- return Surf(f.vp*vec4f(p.x,2.*f.lens.w-p.y,p.z,1),p,v.n,v.c);
+ return Surf(f.vp*vec4f(p.x,2.*f.lens.w-p.y,p.z,1),p,normal(v),v.c);
 }
 fn shadowUV(clip:vec4f)->vec3f{
  return clip.xyz/clip.w*vec3f(.5,-.5,1)+vec3f(.5,.5,0);

@@ -1,3 +1,4 @@
+import { Cast, loadCast } from "./cast.ts";
 import { paths, resolution } from "./paths.ts";
 import { lightGrid } from "./lights.ts";
 import { mat4 } from "gl-matrix";
@@ -118,6 +119,8 @@ export async function createRenderer(
   if (!adapter) throw Error("Saltwake needs WebGPU on localhost or HTTPS.");
   const gpu = await adapter.requestDevice();
   gpu.onuncapturederror = (e) => console.error(e.error.message);
+  const cast = new Cast(),
+    rig = await loadCast(gpu);
   const ctx = canvas.getContext("webgpu")!;
   const format = navigator.gpu.getPreferredCanvasFormat();
   ctx.configure({ device: gpu, format, alphaMode: "opaque" });
@@ -148,7 +151,7 @@ export async function createRenderer(
   });
   new Uint32Array(bank.getMappedRange()).set(new Uint32Array(grid.buffer));
   bank.unmap();
-  const frame = new Float32Array(80 + 12 * 8);
+  const frame = new Float32Array(176 + 84 * 16 + 6 * 8);
   const uniform = gpu.createBuffer({
     size: frame.byteLength,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
@@ -304,6 +307,7 @@ export async function createRenderer(
     serial = 0;
   return {
     gpu,
+    cast,
     draw(cam: Camera, dynamic: Mesh) {
       resize();
       const { pitch, yaw, eye, time, flash, storm, fear, shock, black } = cam;
@@ -346,6 +350,7 @@ export async function createRenderer(
         (l[0] - eye[0]) ** 2 + (l[1] - eye[1]) ** 2 + (l[2] - eye[2]) ** 2;
       const nearby = lamps.slice().sort((a, b) => dist(a) - dist(b));
       nearby.slice(0, 12).forEach((l, i) => frame.set([...l, 0], 80 + i * 8));
+      frame.set(cast.matrices, 176);
       gpu.queue.writeBuffer(uniform, 0, frame);
       if (dynamic.size) {
         for (let j = 0; j < dynamic.size; j += 7)
@@ -401,6 +406,13 @@ export async function createRenderer(
           )
             continue;
           p.draw(c.count, 1, c.first);
+        }
+        if (pipe !== lunar && cast.ranges.length) {
+          p.setVertexBuffer(0, rig.buffer);
+          for (const [a, b, arms] of cast.ranges) {
+            if (arms && pipe !== island) continue;
+            p.draw(rig.offsets[b] - rig.offsets[a], 1, rig.offsets[a]);
+          }
         }
         if (pipe !== lunar && dynamic.size) {
           p.setVertexBuffer(0, actors);

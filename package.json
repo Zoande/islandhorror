@@ -12,7 +12,8 @@
     "plan": "node art/plan.mjs",
     "build:server": "tsc && node server/bake.ts",
     "start:server": "node server/start.ts",
-    "play": "node server/dev.mjs"
+    "play": "node server/dev.mjs",
+    "cast": "blender -b --factory-startup --python-exit-code 1 -P art/cast.py"
   },
   "dependencies": {
     "gl-matrix": "^3.4.4",
