@@ -38,7 +38,12 @@ export function prop(
     rod(c, 0, y, 0, y + h, r, r2);
   const seal = (c: number, y: number, r: number) =>
     m.rod(p(0, y, -0.001), p(0, y, 0.001), r, r, c, 12);
-  if (k === "camera") {
+  if (k === "diversion") {
+    b(enamel, 0, 0, 0, 0.33, 0.23, 0.17);
+    for (const s of [-1, 1]) b(nickel, 0.116 * s, 0, 0, 0.027, 0.24, 0.18);
+    b(rubber, 0, 0.14, 0, 0.16, 0.048, 0.045);
+    b(bone, 0, 0, 0.09, 0.112, 0.08, 0.008);
+  } else if (k === "camera") {
     b(rubber, -0.073, 0.022, 0, 0.224, 0.128, 0.082);
     b(nickel, -0.073, 0.087, 0, 0.222, 0.017, 0.087);
     b(rubber, 0, 0.014, 0.025, 0.062, 0.133, 0.079);

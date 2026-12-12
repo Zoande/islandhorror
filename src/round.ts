@@ -1,3 +1,4 @@
+import { dial, emergency } from "./response.ts";
 import { strike, impact } from "./encounters.ts";
 import { Fittings, locker, lock } from "./fittings.ts";
 import { choices } from "./interaction.ts";
@@ -58,6 +59,8 @@ export function survivor(seat: Seat) {
     compromised: false,
     hidden: "",
     cell: "",
+    callEnd: 0,
+    reply: "",
     steps: 0,
     nextPress: 0,
     status: "free",
@@ -332,6 +335,10 @@ export class Round {
       }
       return;
     }
+    if (a.kind === "dial") {
+      dial(this, p, a.verb ?? "");
+      return;
+    }
     if (a.kind === "guard") {
       p.guardHeld = a.verb === "up" && !p.aim && !p.seated && p.drag < 0;
       this.updateGuard(p);
@@ -360,7 +367,8 @@ export class Round {
         clamp(a.zoom ?? 1, 1, 3),
         clamp(a.aspect ?? 1.77, 0.5, 4),
       );
-      if (i >= 0) this.night.photos |= 1 << i;
+      if (i === 2) this.night.ritual = true;
+
       this.noise(p, "shutter", 13, p.id);
       this.household.shutter(this, p);
       return;
@@ -801,6 +809,8 @@ export class Round {
       }
     }
     nightTick(this);
+    emergency(this);
+    this.sim.world.traffic(this.night, this.time);
     this.household.tick(this);
     for (const id in this.fit.changes) {
       const c = this.fit.changes[id];
@@ -814,13 +824,18 @@ export class Round {
       online.every(
         (p) => safe(p) || ["caged", "dead", "down"].includes(p.status),
       ) ||
-      (this.night.launched && this.night.sail && this.time >= this.night.sail)
+      (this.night.launched &&
+        this.night.sail &&
+        this.time >= this.night.sail &&
+        !!this.night.departed)
     ) {
       if (online.some(safe)) {
         // Once nobody can still board, start the crossing immediately.
         // Never shorten a sailing while another survivor is still ashore.
         if (!this.night.ending) {
           this.night.ending = this.time + 9;
+          if (online.some((p) => p.status === "airlift"))
+            this.night.departed ||= this.time;
           if (online.some((p) => p.status === "yacht"))
             this.night.sail = Math.min(this.time, this.night.sail);
           if (online.some((p) => p.status === "launch")) {

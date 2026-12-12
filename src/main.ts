@@ -1,8 +1,9 @@
+import { airlift, aircraft } from "./airlift.ts";
 import { clearAttention, markActor, finishAttention } from "./attention.ts";
 import { tool } from "./etiquette.ts";
 import { stage } from "./staging.ts";
 import { qualify, safe, evidence } from "./departure.ts";
-import { notes, hideNotes } from "./journal.ts";
+import { notes, hideNotes, telephone, calling } from "./journal.ts";
 import { toggleJournal, reading, keep, startAlbum } from "./album.ts";
 import { regalia, hanging, sleeves } from "./regalia.ts";
 import { hook, rail, spare, roles } from "./household.ts";
@@ -80,8 +81,7 @@ let shutter = 0;
 let aiming = false,
   pending = false,
   zoom = 1,
-  lastShot = -1000,
-  pin = "";
+  lastShot = -1000;
 function aim(on: boolean) {
   if (aiming === on) return;
   aiming = on;
@@ -136,7 +136,7 @@ lobby.onLeave = () => {
   hideNotes();
   aiming = pending = false;
   zoom = 1;
-  pin = "";
+
   clearHud();
   panelKey = "";
   nearbyPanels.size = 0;
@@ -146,6 +146,7 @@ lobby.onLeave = () => {
   free = undefined;
 };
 lobby.onFrame = (f) => {
+  world.traffic(f.night, f.time);
   const p = f.people.find((p) => p.id === lobby.id)!;
   if (!p) return;
   if (p.epoch !== self.epoch || p.status !== "free" || p.hidden)
@@ -240,6 +241,14 @@ lobby.onFrame = (f) => {
       audio.hit(2700, 80, level, 0.165, true, pan);
       audio.hit(150, 39, level, 0.38, false, pan);
       audio.hit(710, 78, 0.32 * level, 0.79, true, -pan, 0.165);
+      continue;
+    }
+    if (sound === "blast") {
+      audio.hit(145, 22, 0.58, 4, true);
+      audio.hit(700, 52, 0.43, 2.4, true);
+      canvas.animate([{ filter: "brightness(2)" }, { filter: "none" }], {
+        duration: 500,
+      });
       continue;
     }
     if (sound === "horn") {
@@ -380,6 +389,7 @@ function target() {
 }
 function select(slot: number) {
   aim(false);
+  self.selected = slot;
   lobby.action({ kind: "select", slot });
   const key = self.slots[slot];
   if (key) report(items[key][0], 1);
@@ -395,7 +405,7 @@ function finishHold() {
   holding = undefined;
 }
 window.addEventListener("mousedown", (e) => {
-  if (reading()) return;
+  if (reading() || calling()) return;
   if (
     e.button === 0 &&
     self.slots[self.selected] === "camera" &&
@@ -452,14 +462,14 @@ window.addEventListener("mousedown", (e) => {
     return;
   }
   const k = self.slots[self.selected];
-  if (k && ["ward", "staff", "hush", "wedge"].includes(k)) {
+  if (k && ["ward", "staff", "hush", "wedge", "diversion"].includes(k)) {
     report(items[k][1]);
     return;
   }
   lobby.action({ kind: k && !tool(k) ? "use" : "hit", yaw });
 });
 window.addEventListener("wheel", (e) => {
-  if (reading()) return;
+  if (reading() || calling()) return;
   if (aiming) return;
   if (lobby.running && !free && self.status === "free" && e.deltaY)
     select((self.selected + 3 + Math.sign(e.deltaY)) % 3);
@@ -482,6 +492,7 @@ window.addEventListener("keydown", (e) => {
   )
     e.preventDefault();
   unlock();
+  if (calling()) return;
   if (e.code === "KeyP" && !e.repeat) {
     aim(false);
     holding = undefined;
@@ -489,31 +500,7 @@ window.addEventListener("keydown", (e) => {
     toggleJournal();
     return;
   }
-  if (reading()) return;
-  if (e.code === "KeyJ" && !e.repeat) {
-    const night = lobby.state?.night,
-      sail = night?.sail;
-    if (sail)
-      pin =
-        sail <= lobby.time
-          ? "launch"
-          : pin === "launch"
-            ? "yacht"
-            : pin === "yacht"
-              ? "launch"
-              : night?.exposed && !lobby.multi
-                ? "yacht"
-                : "launch";
-    else pin = pin === "yacht" ? "" : "yacht";
-    report(
-      pin === "yacht"
-        ? "Follow the guests"
-        : pin === "launch"
-          ? "Return by launch"
-          : "Follow the assignment",
-    );
-    return;
-  }
+  if (reading() || calling()) return;
   if (e.code === "KeyG" && !free && !e.repeat && !aiming) {
     holding = undefined;
     lobby.action({ kind: "guard", verb: "up" });
@@ -576,6 +563,16 @@ window.addEventListener("keyup", (e) => {
   keys.delete(e.code);
   if (e.code === "KeyG" && lobby.running)
     lobby.action({ kind: "guard", verb: "down" });
+  if (e.code === "KeyE" && holding?.id === "@phone" && !free) {
+    holding = undefined;
+    keys.clear();
+    aim(false);
+    telephone(
+      (verb) => lobby.action({ kind: "dial", verb }),
+      (v) => audio?.hit(480 + v * 50, 475 + v * 50, 0.07, 0.13),
+    );
+    return;
+  }
   if (e.code === "KeyE" && holding && !free) {
     if (holding.tap)
       lobby.action({ kind: "tap", id: holding.id, verb: holding.tap });
@@ -619,7 +616,11 @@ function tick() {
       finishHold();
   }
   const enabled =
-    self.status === "free" && !self.hidden && !self.seated && !reading();
+    self.status === "free" &&
+    !self.hidden &&
+    !self.seated &&
+    !reading() &&
+    !calling();
   const wasAirborne = sim.lift > 0;
   sim.tick(
     {
@@ -663,6 +664,7 @@ function tick() {
   });
   audio?.update(sim, yaw, !!lobby.state?.night.sail);
 }
+let bladeAt = 0;
 function frame(now: number) {
   requestAnimationFrame(frame);
   const dt = clamp((now - prev) / 1000, 0, 0.15);
@@ -802,6 +804,21 @@ function frame(now: number) {
     const night = lobby.state?.night;
     if (lobby.state && night) {
       stage(dynamic, lobby.state, lobby.time, eye);
+      airlift(dynamic, night, lobby.time, eye, beams);
+      if (
+        night.rescue &&
+        lobby.time > night.rescue - 34 &&
+        (!night.departed || lobby.time < night.departed + 13) &&
+        now > bladeAt
+      ) {
+        const [x, y, z] = aircraft(night, lobby.time);
+        const gain =
+          0.22 / (1 + Math.hypot(x - eye[0], y - eye[1], z - eye[2]) / 19);
+        const pan = Math.sin(angle({ x: eye[0], z: eye[2] }, { x, z }) - yaw);
+        audio?.hit(82, 34, gain, 0.25, false, pan);
+        audio?.hit(310, 91, gain * 0.73, 0.19, true, pan);
+        bladeAt = now + 118;
+      }
       if (aiming) zoom = 1 + 2 * smooth(180, 1750, performance.now() - shutter);
       const sight = aiming || pending;
       if (!free) {
@@ -817,7 +834,7 @@ function frame(now: number) {
               canvas.width / canvas.height,
             )
           : -1;
-        notes(self, lobby.state, lobby.time, sight, zoom, score, pin);
+        notes(self, lobby.state, lobby.time, sight, zoom, score);
         if (pending && self.status === "free" && !self.hidden) {
           print = score;
           lobby.action({
@@ -896,6 +913,7 @@ function frame(now: number) {
         !free &&
         !night?.sail &&
         !reading() &&
+        !calling() &&
         self.status === "free" &&
         !self.hidden
       ) {
@@ -1072,6 +1090,19 @@ function frame(now: number) {
       : [x - 12, 5 + elapsed * 0.57, z + 10];
     camera.yaw = angle({ x: camera.eye[0], z: camera.eye[2] }, { x, z });
     camera.pitch = yacht ? -0.13 - elapsed * 0.02 : -0.16 - elapsed * 0.03;
+    if (
+      n.departed &&
+      lobby.time - n.departed < 10 &&
+      lobby.state?.people.some((p) => p.status === "airlift")
+    ) {
+      const [x, y, z] = aircraft(n, lobby.time);
+      camera.eye = [-32, 9 + elapsed * 1.6, 29];
+      camera.yaw = angle({ x: -32, z: 29 }, { x, z });
+      camera.pitch = Math.atan2(
+        y + 1.6 - camera.eye[1],
+        Math.hypot(x + 32, z - 29),
+      );
+    }
     camera.underground = false;
     camera.fear = camera.flash = camera.shock = 0;
     camera.black = Math.max(smooth(0.7, 0, elapsed), smooth(7, 9, elapsed));

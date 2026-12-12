@@ -330,7 +330,7 @@ for s in (-1,1):
         blocks.append([x,z,.36,.36,0])
         pillar(metal,x,2.24,z,.163,.093)
         for j in range(3):pillar('b5946107',x,1.91+j*.056,z,.168,.044)
-        if i:
+        if i and not (s==-1 and i==6):
             def rope(t):return x,1.97-.4*sin(t*pi),z-3.59*t
             for j in range(9):rod('ab845807',rope(j/9),rope((j+1)/9),.032,n=5)
         if (s,i) in [(-1,5),(1,3),(-1,1)]:
@@ -348,11 +348,16 @@ for x,y,z,w in [(7.68,1.3,59,.8),(7.7,2.1,59,.57),(7.7,1.3,58,.88),(10.32,1.3,63
 for i in range(36):
     def ring(j):return 10.51,1.86+sin(j*pi/18)*.455,55.38+cos(j*pi/18)*.455
     rod(white if i%9<2 else 'da3a1407',ring(i),ring(i+1),.101)
+# Hinged boarding plate, open between the aft bollards
+for j in range(7):
+    box(wood,6.99,1.116,66.61+j*.238,1.56,.116,.226)
+    for x in (6.4,7.58):box(gold,x,1.232,66.61+j*.238,.042,.007,.042)
+for z in (66.5,68.14):box(metal,7.01,1.23,z,1.62,.044,.058)
 finish('11 • Jetty')
 # A derelict launch moored to port
 for i in range(12):
     def hull(t,s,h):
-        return 5.2+s*(.87+h*.48)*sin(pi*t)**.54,h*.84-.11+.28*(1-t)**5,54+t*7
+        return 5.2+s*(.87+h*.48)*sin(pi*t)**.54,h*.84-.11-.83*max(0,1-h/.60)+.28*(1-t)**5,54+t*7
     a,b=i/12,(i+1)/12
     for s in (-1,1):
         for j,k,c in [(0,.69,'26434404'),(.69,.85,'b8452404'),(.85,1,white)]:
@@ -368,15 +373,15 @@ for s in (-1,1):
 pillar(metal,5.2,1.78,56,.036,2.16)
 pillar(glow,5.2,3.94,56,.072,.15)
 box(black,5.2,.21,61,.64,.99,.6)
-for z in (55.82,57.94,59.18):
+for z in (55.82,):
     box(wood,5.2,.51,z,1.76,.14,.35)
 for s in (-1,1):
     for h in (.59,.67):rod(gold,(5.2+s*.84,h,57.4),(5.2+s*.64,h,60.3),.034)
     rod(metal,(5.2+s*.74,.61,58),(5.2+s*.74,.92,58),.036)
     box('64453407',5.2+s*.49,.65,57.91,.73,.11,.39)
-box(metal,5.2,.57,59.45,1.21,.41,.81)
-for i in range(9):box(black,4.76+.11*i,.98,59.45,.052,.025,.59)
-box(gold,5.2,.97,59.91,.29,.12,.04)
+box(metal,5.2,.39,59.89,1.21,.41,.81)
+for i in range(9):box(black,4.76+.11*i,.8,59.89,.052,.025,.59)
+box(gold,5.2,.79,60.31,.29,.12,.04)
 for j in range(20):
     def wheel(a):return 6.02+.24*cos(a),1.33+.24*sin(a),57.29
     rod(wood,wheel(j*pi/10),wheel((j+1)*pi/10),.026)
@@ -385,6 +390,10 @@ box(wood,6.02,.52,57.05,.64,.85,.39)
 box(black,6.02,1.38,57.05,.66,.08,.42)
 box(glow,6.21,1.46,57.1,.07,.03,.18)
 rod(gold,(6.02,1.33,57.29),(6.02,1.33,57.04),.054)
+for j in range(10):
+    box('73503805',5.2,.391,57.08+j*.251,1.99,.031,.243)
+# Give the aft cockpit a continuous floor just below the jetty
+verts[:]=[(x,y,z+.81) for x,y,z in verts]
 finish('12 • Launch')
 exec((root/'art/grounds.py').read_text())
 exec((root/'art/perimeter.py').read_text())
@@ -398,6 +407,7 @@ exec((root/'art/coast.py').read_text())
 exec((root/'art/patina.py').read_text())
 exec((root/'art/trim.py').read_text())
 exec((root/'art/departure.py').read_text())
+exec((root/'art/landing.py').read_text())
 # Bake triangles from Blender meshes. Packed sRGB and surface occupy one word.
 assert all(-1<=f["level"]<=3 for f in fixtures) and all(-1<=b[-1]<=3 for b in blocks)
 with gzip.GzipFile(filename=str(root/'public/estate.bin'),mode='wb',mtime=0,compresslevel=6) as out:

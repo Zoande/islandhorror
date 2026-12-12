@@ -1,3 +1,4 @@
+import { field } from "./field.ts";
 import type { Snapshot } from "./round.ts";
 import { prop } from "./equipment.ts";
 import { joinery } from "./panels.ts";
@@ -11,6 +12,7 @@ const gilt = color(0xe19740, 12),
   lit = color(0xffbf78, 6),
   green = color(0x37b594, 6);
 export function stage(m: Mesh, s: Snapshot, t: number, eye: V) {
+  field(m, s, t, eye);
   const n = s.night;
   const near = (x: number, z: number, r = 26) =>
     Math.hypot(eye[0] - x, eye[2] - z) < r;

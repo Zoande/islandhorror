@@ -123,12 +123,6 @@ test(
     move(peers[2], 84.56, -8.26);
     hold(peers[2], "silk");
     await until(peers[4], (s) => s.people[2].robe === 36);
-    move(b, 170, 21);
-    hold(b, "signal");
-    hold(b, "signal");
-    const boarding = (await until(peers[2], (s) => s.night.lure > s.time))
-      .state;
-    assert(!boarding.night.dark && !boarding.night.exposed);
     move(peers[2], 189.31, 20.98);
     hold(peers[2], "ramp");
     for (const { state } of await Promise.all(
@@ -136,7 +130,7 @@ test(
         until(c, (s) => s.people[2].status === "yacht"),
       ),
     )) {
-      assert.equal(state.night.sail, boarding.night.sail);
+      assert(state.night.sail > state.time + 356 && !state.night.exposed);
       assert.equal(state.night.ending, 0);
       assert.equal(state.people.filter((p) => p.status === "free").length, 5);
     }

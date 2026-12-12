@@ -351,19 +351,84 @@ button.back:hover {
 #objective {
   top: 4.7vh;
   left: 3.3vw;
-  color: #e3d6b8;
-  font: clamp(13px, 1vw, 18px)/1.44 Georgia;
-  max-width: min(420px, 46vw);
-  padding: 3px 14px;
-  border-left: 1px solid #d5b87999;
-  background: linear-gradient(90deg, #090b0d65, transparent);
+  color: #ebc57e;
+  font: clamp(14px, 1.22vw, 21px)/1.62 Georgia;
+  letter-spacing: 0.015em;
 }
-#objective::first-line {
-  color: #ecc888;
-  font-size: 1.41em;
-  line-height: 1.62;
-  font-variant: small-caps;
-  letter-spacing: 0.045em;
+#objective .done {
+  text-decoration: line-through;
+  opacity: 0.62;
+}
+#objective .sub {
+  padding-left: 1.2em;
+  font-size: 0.86em;
+  color: #dec99c;
+}
+#speech {
+  position: fixed;
+  bottom: 19vh;
+  text-align: center;
+  width: 100%;
+  font: italic 17px Georgia;
+  color: white;
+  text-shadow: 0 1px 5px #000;
+  pointer-events: none;
+}
+#telephone {
+  border: 6px double #6f6147;
+  border-radius: 22px;
+  padding: 24px;
+  color: ivory;
+  background: linear-gradient(125deg, #353730, #141510);
+  box-shadow:
+    0 16px 70px black,
+    inset 0 0 15px #000;
+}
+#telephone::backdrop {
+  background: #0103029e;
+}
+#telephone output {
+  display: block;
+  text-align: right;
+  padding: 10px;
+  font: 24px monospace;
+  background: #b7bc90;
+  color: #121701;
+  box-shadow: inset 1px 3px 8px #111;
+  margin-bottom: 20px;
+}
+#telephone div,
+#telephone footer {
+  display: grid;
+  grid-template-columns: repeat(3, 68px);
+  gap: 10px;
+}
+#telephone footer {
+  margin-top: 20px;
+  grid-template-columns: 1fr 1fr;
+}
+#telephone button {
+  font: 24px Georgia;
+  color: #2c261f;
+  background: #d9cdb4;
+  border: 2px solid #676451;
+  border-radius: 6px;
+  height: 53px;
+  cursor: pointer;
+  box-shadow: 0 4px 3px black;
+}
+#telephone button:hover {
+  filter: brightness(1.25);
+}
+#telephone button:active {
+  transform: translateY(3px);
+}
+#telephone footer button {
+  background: #6e2b21;
+  color: #eee;
+}
+#telephone footer button + button {
+  background: #486445;
 }
 #finder {
   inset: 5%;
@@ -537,6 +602,8 @@ body:has(dialog[open]) #hud {
   gap: 5% 7%;
 }
 #journal button {
+  height: 100%;
+  min-height: 0;
   margin: 0;
   border: 0;
   padding: 0;
@@ -620,6 +687,10 @@ body:has(dialog[open]) #hud {
 #journal nav button:disabled {
   opacity: 0.17;
   cursor: default;
+}
+#journal.enlarged {
+  width: min(91vw, 128vh);
+  aspect-ratio: 1.64;
 }
 #journal.enlarged .prints {
   grid-template-columns: 1fr;

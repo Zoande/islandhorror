@@ -1,3 +1,4 @@
+import { stations, complete } from "./assignment.ts";
 import { cancel, changeCover } from "./incidents.ts";
 import type { Round, Survivor, Intent } from "./round.ts";
 import type { Choice } from "./interaction.ts";
@@ -8,12 +9,33 @@ import { angle, wrap } from "./simulation.ts";
 
 export function newNight() {
   return {
-    photos: 0,
+    ritual: false,
+    bug: false,
+    mounted: 0,
+    clue: false,
+    planted: false,
+    blast: 0,
+    blackout: false,
+    guards: [32, 33] as number[],
+    drawn: [-1, -1],
+    trails: [0, 0],
+    clear: [false, false, false],
+    rescue: 0,
+    departed: 0,
+    sweep: 0,
+    nextLoss: 0,
+    squad: [] as {
+      x: number;
+      z: number;
+      yaw: number;
+      fall: number;
+      shot: number;
+    }[],
+
     exposed: false,
     dark: false,
     sail: 0,
-    lure: 0,
-    volunteer: -1,
+
     silk: 5,
     launched: false,
     castOff: 0,
@@ -26,7 +48,7 @@ export function newNight() {
   };
 }
 export type Night = ReturnType<typeof newNight>;
-export const evidence = ["The exchange", "The patron", "The empty chair"];
+export const evidence = ["", "", "Ritual captured"];
 export const pattern = [1, 3, 2];
 export const valveNames = ["Inlet", "Jacket", "Return"];
 export const arrows = ["↑", "→", "↓", "←"];
@@ -37,7 +59,7 @@ export function flow(n: Night) {
 export const onPier = (p: Point) =>
   p.level === 0 && p.x > 164 && Math.abs(p.z - 20) < 11;
 export const safe = (p: Survivor) =>
-  p.status === "yacht" || p.status === "launch";
+  p.status === "yacht" || p.status === "launch" || p.status === "airlift";
 export const actors = [18, 9, 9];
 export const marks = [
   { x: 68.54, z: -5.11, level: 0 },
@@ -45,25 +67,11 @@ export const marks = [
   { x: 93.02, z: -22, level: 0 },
 ];
 export const cycle = (t: number) => t % 720;
-// Keep the next live opportunity in the guide, even after a missed scene.
 const windows = [
   [12, 175, 30, 15],
   [300, 360, 20, 8],
   [480, 600, 30, 12],
 ];
-export function nextScene(mask: number, t: number) {
-  const a = cycle(t);
-  return windows
-    .map(([start, end, period, span], i) => {
-      const turn = a % period;
-      let next =
-        a < start ? start : a + Math.max(0, turn >= span ? period - turn : 0);
-      if (next >= end) next = start + 720;
-      return { i, wait: Math.ceil(next - a) };
-    })
-    .filter(({ i }) => !(mask & (1 << i)))
-    .sort((a, b) => a.wait - b.wait)[0];
-}
 export function exposure(i: number, t: number) {
   const a = cycle(t);
   const [start, end, period, span] = windows[i];
@@ -92,61 +100,51 @@ export function qualify(
   aspect: number,
 ) {
   if (night.sail || p.hidden || p.status !== "free") return -1;
-  for (const [i, pos] of marks.entries()) {
-    const m = members.find((m) => m.id === actors[i]);
-    if (!m || !ready(i, m, t)) continue;
-    const balcony =
-      i === 2 &&
-      p.level === 1 &&
-      p.x > 87 &&
-      p.x < 101 &&
-      p.z >= -13 &&
-      p.z < -9;
-    if (!balcony && (m.level !== p.level || !w.clear(p, m))) continue;
-    if (distance(m, p) > [9, 13, 16][i] || distance(m, p) < 1.1) continue;
-    const sights = [
-      [m.x, w.height(m) + 1.55, m.z],
-      ...[
-        [
-          [67.4, 6.21, -5.1],
-          [67.42, 6.045, -5],
-        ],
-        [
-          [m.x - 0.33, 15.83, -25.1],
-          [m.x - 0.33, 15.62, -25],
-        ],
-        [
-          [94, 6.15, -22],
-          [94, 9.43, -29.66],
-        ],
-      ][i],
-    ];
-    if (
-      sights.every(([x, y, z]) => {
-        const a = wrap(angle(p, { x, z }) - p.yaw),
-          d = distance(p, { x, z }),
-          front = Math.cos(a) * d,
-          up = y - (w.height(p) + 1.64 - 0.6 * p.crouch + p.lift),
-          depth = front * Math.cos(p.pitch) + up * Math.sin(p.pitch),
-          half = depth * Math.tan(0.56 / zoom) * 0.94;
-        return (
-          depth > 0 &&
-          Math.abs(Math.sin(a) * d) < half * aspect &&
-          Math.abs(up * Math.cos(p.pitch) - front * Math.sin(p.pitch)) < half &&
-          (balcony || w.clear(p, { x, z, level: pos.level }))
-        );
-      })
-    )
-      return i;
-  }
-  return -1;
+  const balcony =
+    p.level === 1 && p.x > 87 && p.x < 101 && p.z >= -13 && p.z < -9;
+  if (
+    !balcony &&
+    (p.level !== 0 || p.x < 82 || p.x > 106 || p.z < -35 || p.z > -8)
+  )
+    return -1;
+  const framed = (q: Point, height: number) => {
+    const a = wrap(angle(p, q) - p.yaw),
+      d = distance(p, q);
+    const front = Math.cos(a) * d,
+      up = height - (w.height(p) + 1.64 - 0.6 * p.crouch + p.lift);
+    const depth = front * Math.cos(p.pitch) + up * Math.sin(p.pitch);
+    const half = depth * Math.tan(0.56 / zoom) * 0.95;
+    return (
+      depth > 0 &&
+      Math.abs(Math.sin(a) * d) < half * aspect &&
+      Math.abs(up * Math.cos(p.pitch) - front * Math.sin(p.pitch)) < half &&
+      (balcony || w.clear(p, q))
+    );
+  };
+  const center = { x: 94, z: -22, level: 0 };
+  if (!framed(center, 6.35)) return -1;
+  const circle = members.filter(
+    (m) =>
+      guest(m.id) &&
+      m.mode !== "sleep" &&
+      !m.bare &&
+      m.level === 0 &&
+      distance(m, center) < 6.6 &&
+      framed(m, 6.55),
+  );
+  return circle.length >= 3 ? 2 : -1;
 }
 export function evacuate(r: Round, reason: "alarm" | "power" | "call") {
   const n = r.night;
-  if (reason === "alarm") n.exposed = true;
+  if (reason === "alarm") {
+    n.exposed = true;
+    if (!n.guards.includes(14)) n.guards.push(14);
+  }
   if (reason === "power") n.dark = true;
   if (!n.sail) {
-    n.sail = r.time + 240;
+    n.sail = r.time + 360;
+    n.blackout = reason === "power";
+
     r.noise({ x: 94, z: -22, level: 0 }, "assembly", 0);
     r.sim.trail.length = 0;
     // The alarm report and the engine start override this first sweep.
@@ -170,7 +168,8 @@ export function evacuate(r: Round, reason: "alarm" | "power" | "call") {
   }
 }
 export const waypoints: Record<string, [number, number, number, number?]> = {
-  helm: [6.99, 1.44, 162.29],
+  ...stations,
+  helm: [6.3, 2.14, 162.29],
   power: [81.16, 6.62, 24.49],
   trip: [-7, 2.38, -35, -1],
   silk: [84.56, 6.32, -10.07],
@@ -194,7 +193,26 @@ export function operation(
   const id = "@" + key,
     hold = (hold: string, seconds = 1.1) => ({ id, hold, seconds }),
     read = (description: string) => ({ id, hold: "Inspect", description });
+  if (key.startsWith("lens")) {
+    if (!n.sail && !(n.mounted & (1 << Number(key.slice(4)))))
+      return hold("Place camera", 1.35);
+    return;
+  }
   switch (key) {
+    case "bug":
+      return !n.sail && !n.bug ? hold("Plant bug", 3) : undefined;
+    case "phone":
+      return { id, tap: "Use telephone" };
+    case "beacon":
+      return n.planted
+        ? undefined
+        : p.slots.includes("diversion")
+          ? hold("Place lighthouse case", 2)
+          : read("The missing case is in the basement property office.");
+    case "rescue":
+      return n.rescue && t >= n.rescue && t < n.rescue + 180 && !n.departed
+        ? { id, tap: "Board helicopter" }
+        : undefined;
     case "supper":
       return { id, tap: p.dining ? "Stand up" : "Take a place at supper" };
     case "music":
@@ -204,9 +222,7 @@ export function operation(
         "XIII · discharged without a name. The doctor prepares the mask in the east ward. The host poses by the upstairs mirror.",
       );
     case "screen":
-      return read(
-        "Storm order · Cut power at the generator or call for departure at the pier. In a lockdown the freight bell must be staffed.",
-      );
+      return read("If the power fails, evacuation begins.");
     case "power":
     case "trip":
       return !n.dark
@@ -219,37 +235,29 @@ export function operation(
           ? hold("Borrow guest silk")
           : undefined;
     case "signal":
-      if (n.sail && t >= n.sail) return;
-      if (!n.sail) return hold("Call yacht · end gathering", 2);
-      if (n.exposed && n.volunteer >= 0 && n.volunteer !== p.id)
-        return read("The bell is staffed. Follow the pier to the ramp.");
-      if (n.exposed)
-        return n.volunteer === p.id
-          ? { id, tap: "Leave bell" }
-          : hold("Draw Watchers · stay here", 1);
-      return n.lure > t
-        ? read("The freight bell is ringing. Go now.")
-        : hold("Wind the freight bell", 1.6);
+      return read(
+        "Masked guests only. Last launch six minutes after the siren.",
+      );
     case "ramp":
       if (n.sail && t >= n.sail) return;
-      if (!n.sail)
-        return read(
-          "Use the freight bell at the pier entrance to call the passengers.",
-        );
       if (!guest(p.robe)) return read("Only masked guests can join the line.");
-      if (n.exposed ? n.volunteer < 0 || n.volunteer === p.id : n.lure <= t)
-        return read(
-          n.exposed
-            ? "A friend must keep ringing the freight bell."
-            : "Wind the freight bell to draw both inspectors away.",
-        );
-      return hold("Board the yacht", 1.2);
+      if (!n.sail)
+        return p.compromised || p.alarm
+          ? read("They know this disguise.")
+          : hold("Slip aboard", 2.5);
+      if (
+        !n.clear[0] ||
+        !n.clear[1] ||
+        (n.exposed && (!n.clear[2] || n.drawn[1] === p.id))
+      )
+        return read("The gangway is under watch.");
+      return hold("Board the yacht", 1.1);
     case "helm":
       if (n.launched) return;
       if (n.engine === "idle")
-        return n.photos === 7 || n.sail
-          ? hold("Turn ignition")
-          : read("The editor needs three photos. Start at the east clinic.");
+        return complete(n) || n.sail
+          ? { id, tap: "Escape" }
+          : read("Finish the assignment first.");
       if (n.engine === "broken")
         return read(
           "Cooling pump split. Find a spare at the motor pool and test it in the boatworks.",
@@ -303,9 +311,29 @@ export function interact(r: Round, p: Survivor, a: Intent) {
   const c = operation(key, p, n, t);
   const verb = a.kind === "hold" ? c?.hold : c?.tap;
   if (!verb || verb === "Inspect" || (a.verb && verb !== a.verb)) return;
+  if (key.startsWith("lens")) {
+    n.mounted |= 1 << Number(key.slice(4));
+    r.household.witness(r, p);
+  }
   r.gesture(p, "action");
   r.noise(p, "click", 4);
   switch (key) {
+    case "rescue":
+      p.status = "airlift";
+      p.light = false;
+      p.epoch++;
+      p.drag = -1;
+      for (const k of p.slots) if (k) r.scatter(p, k);
+      p.slots.fill("");
+      break;
+    case "bug":
+      n.bug = true;
+      r.household.witness(r, p);
+      break;
+    case "beacon":
+      n.planted = true;
+      p.slots[p.slots.indexOf("diversion")] = "";
+      break;
     case "supper":
     case "music":
       if (!p.seated && key === "supper") {
@@ -350,14 +378,9 @@ export function interact(r: Round, p: Survivor, a: Intent) {
       }
       break;
     case "signal":
-      if (!n.sail) evacuate(r, "call");
-      else if (n.exposed) {
-        if (n.volunteer === p.id) n.volunteer = -1;
-        else if (n.volunteer < 0) n.volunteer = p.id;
-      } else n.lure = t + 26;
-      r.noise(p, "ring", 36);
-      break;
+      return;
     case "ramp":
+      if (!n.sail) evacuate(r, "call");
       p.status = "yacht";
       p.light = false;
       p.epoch++;
@@ -421,17 +444,20 @@ export function nightTick(r: Round) {
   const n = r.night,
     t = r.time;
   if (n.castOff && t >= n.castOff) n.launched = true;
-  if (n.sail && t >= n.sail) n.volunteer = -1;
-  if (n.volunteer >= 0) {
-    const p = r.people.find((p) => p.id === n.volunteer);
-    if (
-      !p?.online ||
-      p.status !== "free" ||
-      p.hidden ||
-      distance(p, { x: 170, z: 21.82 }) > 3
+  if (
+    !n.clue &&
+    !n.planted &&
+    r.people.some(
+      (p) =>
+        p.online &&
+        (p.slots.includes("diversion") ||
+          (p.level === 3 && distance(p, { x: -94.26, z: -120.46 }) < 6)),
     )
-      n.volunteer = -1;
-    else if (Math.floor(t * 60) % 150 === 0) r.noise(p, "ring", 35);
+  )
+    n.clue = true;
+  if (n.sail && t < n.sail && n.planted && !n.blast && t >= n.sail - 180) {
+    n.blast = t;
+    r.noise({ x: -98, z: -114, level: 3 }, "blast", 0);
   }
   if (n.sail && !n.ending) {
     const left = n.sail - t;

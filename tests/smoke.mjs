@@ -46,6 +46,7 @@ try {
     () => document.pointerLockElement === document.querySelector("canvas"),
   );
   await page.keyboard.press("3");
+  await page.waitForSelector("#belt > :nth-child(3).active");
   await page.mouse.down();
   await page.waitForSelector("#finder:visible");
   await page.waitForTimeout(600);
@@ -55,6 +56,7 @@ try {
   const photo = page.locator("#journal img").first();
   await photo.waitFor();
   await photo.evaluate((i) => i.decode());
+  assert(await photo.evaluate((i)=>Math.abs(i.clientWidth / i.clientHeight - 16/9)<0.14));
   assert.ok(
     await photo.evaluate((i) => {
       const canvas = document.createElement("canvas");
@@ -81,8 +83,10 @@ try {
       };
     });
   });
+  if (process.env.REVIEW) await page.screenshot({ path: ".review/paper.png" });
   await photo.click();
   await page.waitForSelector(".enlarged");
+  assert(await photo.evaluate((i)=>i.clientHeight>200));
   if (process.env.REVIEW)
     await page.screenshot({ path: ".review/journal.png" });
   await page.keyboard.press("p");

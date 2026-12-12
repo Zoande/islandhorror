@@ -1,3 +1,4 @@
+import { duty, responding } from "./response.ts";
 import { confront, sleep } from "./encounters.ts";
 import { changeCover, discover, relay, updateIncidents } from "./incidents.ts";
 import { cycle, exposure, onPier, type Night } from "./departure.ts";
@@ -582,19 +583,12 @@ export class Household {
       i = m.id;
     if (n.sail) {
       const remaining = n.sail - t;
+      if (responding(r, i)) return duty(r, m);
       if (remaining <= 0) {
         m.gone = true;
         return;
       }
-      if (watcher(i)) {
-        if (!n.exposed && i < 32)
-          return [143 + (i - 12) * 4, 15 + (i - 12) * 1.25, 0, -1.57];
-        const diverted = n.exposed ? n.volunteer >= 0 : n.lure > t;
-        const j = i >= 32 ? i - 32 : i - 10;
-        return diverted
-          ? [170 + j * 0.77, 21.5, 0, -1.57]
-          : [185 + j * 0.68, 19 + (j % 2) * 2, 0, -1.57];
-      }
+      if (watcher(i)) return duty(r, m);
       if (m.x > 188.6 && onPier(m)) {
         m.gone = true;
         return;
@@ -633,7 +627,14 @@ export class Household {
       w = r.sim.world;
     if (m.hurt + 0.32 > t) return true;
     if (m.intent === "flinch") m.intent = undefined;
-    if (r.night.sail && (!watcher(m.id) || onPier(m))) return false;
+    if (
+      r.night.sail &&
+      (!watcher(m.id) ||
+        onPier(m) ||
+        r.night.guards.includes(m.id) ||
+        r.night.rescue)
+    )
+      return false;
     const porter = m.id === 0 && !m.trained;
     if (!porter && m.rival < 0 && !watcher(m.id)) return false;
     const contacts = r.people
@@ -1250,7 +1251,9 @@ export class Household {
       return;
     }
     const speed = r.night.sail
-      ? 3.15
+      ? responding(r, m.id)
+        ? 4.2
+        : 3.15
       : m.incident
         ? 4.12
         : m.appointment
@@ -1304,8 +1307,9 @@ export class Household {
       r.change(id, false, c.sign, false, c.forced);
     }
     for (const m of this.list) {
+      if (m.gone && watcher(m.id) && responding(r, m.id)) m.gone = false;
       if (m.gone) continue;
-      if (r.night.sail && r.time >= r.night.sail) {
+      if (r.night.sail && r.time >= r.night.sail && !responding(r, m.id)) {
         m.gone = true;
         continue;
       }

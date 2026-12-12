@@ -125,10 +125,17 @@ export function pier(x: number, z: number, r = 0) {
       (x > 187 && x <= 191.65 - r && Math.abs(z - 20) < 1.33 - r))
   );
 }
+export function cockpit(x: number, z: number, r = 0) {
+  return (
+    (x > 4.49 + r && x < 6.56 - r && z > 162.26 + r && z < 164.43 - r) ||
+    (x >= 6.15 - r && x < 7.6 && z > 162.52 + r && z < 164.13 - r)
+  );
+}
 export function deck(x: number, z: number) {
   return Math.abs(x - 9) < 1.9 && z >= 144 && z < 166;
 }
 export function ground(x: number, z: number) {
+  if (cockpit(x, z)) return 1.23;
   if (deck(x, z) || pier(x, z)) return 1.3;
   if (Math.abs(x) <= 30 && z >= -29.2 && z <= 13.2) return 5.54;
   if (Math.abs(x) <= 30 && z > 13.2 && z < 15)
@@ -261,11 +268,27 @@ export class World {
     if (s) return s.y + (s.rise * (s.z - z)) / s.run;
     return this.floor(x, z, level)?.y ?? ground(x, z);
   }
+  private landed = false;
+  private launched = false;
+  traffic(
+    n: { rescue: number; departed: number; launched: boolean },
+    time: number,
+  ) {
+    this.landed = !!n.rescue && time >= n.rescue && !n.departed;
+    this.launched = n.launched;
+  }
   free(x: number, z: number, r = 0.28, level = 0) {
     if (!Number.isFinite(level) || this.blocked(x, z, r, false, level))
       return false;
     if (level !== 0) return !!this.floor(x, z, level);
-    if (pier(x, z, r)) return true;
+    if (
+      this.landed &&
+      Math.abs(x + 48) < 1.36 + r &&
+      z > 11.6 - r &&
+      z < 17.5 + r
+    )
+      return false;
+    if (pier(x, z, r) || (!this.launched && cockpit(x, z, r))) return true;
     if (deck(x, z)) return Math.abs(x - 9) < 1.9 - r && z < 166 - r;
     return terrain(x, z) > 0.24 && !(Math.abs(x - 9) < 2.1 && z >= 144);
   }

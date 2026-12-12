@@ -8,7 +8,6 @@ import { memberVerb, watcher } from "../src/household.ts";
 import {
   evacuate,
   nightTick,
-  nextScene,
   qualify,
   waypoints,
   marks,
@@ -41,6 +40,7 @@ test("every mission control can actually be aimed at from a walkable surface", (
     p = r.people[0];
   for (const [key, [x, h, z, l = 0]] of Object.entries(waypoints)) {
     let found = 0;
+    if (key === "rescue") r.night.rescue = 0.5;
     if (key.startsWith("v")) r.night.engine = "bench";
     for (let a = 0; a < 6.28; a += 0.25)
       for (let k of [1.12, 1.81, 2.14]) {
@@ -147,98 +147,87 @@ test("only the first forced vault cuts a player and punching a separate pane is 
   }
   assert.equal(p.health, 92);
 });
-test("evidence needs the actual subject, timing and composition, with a second view from the gallery", () => {
-  const r = game(2),
+test("a real group in the aula must be in frame with the camera equipped", () => {
+  const r = game(),
+    p = r.people[0],
     n = r.night,
-    h = r.household.list,
-    w = r.sim.world;
-  for (const [i, t, x, z, level, yaw, pitch] of [
-    [0, 37, 64.53, -4.11, 0, 1.31, -0.071],
-    [1, 304, 0.1, -21.94, 2, 0, -0.076],
-    [2, 517, 94.1, -14.5, 0, -0.05, 0.05],
-    [2, 517, 95.6, -12.47, 1, -0.15, -0.28],
+    h = r.household.list;
+  for (const [x, z, level, yaw, pitch] of [
+    [94.1, -14.5, 0, -0.05, 0.05],
+    [95.6, -12.47, 1, -0.15, -0.28],
   ]) {
-    const m = h[actors[i]],
-      p = r.people[i % 2];
-    Object.assign(m, marks[i]);
-    Object.assign(p, { x, z, level, pitch, yaw });
-    r.sim.time = t;
-    const shot = () => qualify(p, w, h, t, n, 1, 1.77);
-    assert.equal(shot(), i);
-    m.mode = "sleep";
-    assert.equal(shot(), -1);
-    m.mode = "work";
+    Object.assign(p, { x, z, level, yaw, pitch });
+    const shot = () => qualify(p, r.sim.world, h, 12, n, 1, 1.77);
+    assert.equal(shot(), 2);
     p.yaw += Math.PI;
     assert.equal(shot(), -1);
-    p.selected = 2;
-    r.act(p.id, { kind: "photo", yaw, pitch, at: t - 0.1 });
-    assert(n.photos & (1 << i));
+    p.yaw = yaw;
   }
-  assert.equal(n.photos, 7);
-  assert.equal(n.engine, "idle");
+  r.act(0, { kind: "photo" });
+  assert(!n.ritual);
+  p.selected = 2;
+  r.act(0, { kind: "photo" });
+  assert(n.ritual);
   evacuate(r, "call");
-  assert.equal(qualify(r.people[0], w, h, r.time, n, 1, 1.77), -1);
+  assert.equal(qualify(p, r.sim.world, h, 12, n, 1, 1.77), -1);
 });
-for (const start of ["signal", "power", "trip"])
-  test(
-    "quiet yacht boarding via " +
-      start +
-      " works alone while guest silk and a running bell are both necessary",
-    () => {
-      const r = game(),
-        p = r.people[0],
-        n = r.night;
-      use(r, start);
-      assert.equal(n.dark, start !== "signal");
-      assert.equal(n.exposed, false);
-      use(r, "signal");
-      use(r, "ramp");
-      assert.equal(p.status, "free");
-      use(r, "silk");
-      r.sim.time = 27;
-      use(r, "ramp");
-      assert.equal(p.status, "free");
-      use(r, "signal");
-      use(r, "ramp");
-      assert.equal(p.status, "yacht");
-      r.tick();
-      assert(n.ending);
-    },
-  );
-test("exposure adds three inspectors, preserves sailing time and requires another player actively ringing the bell", () => {
+test("quiet early boarding requires a clean guest disguise", () => {
+  const r = game(),
+    p = r.people[0];
+  use(r, "ramp");
+  assert.equal(p.status, "free");
+  use(r, "silk");
+  use(r, "ramp");
+  assert.equal(p.status, "yacht");
+});
+test("a blackout gives six minutes, the lighthouse waits for halfway and inspectors must physically leave", () => {
+  const r = game(),
+    p = r.people[0],
+    n = r.night;
+  p.slots[0] = "diversion";
+  use(r, "beacon");
+  assert(n.planted && !n.blast);
+  use(r, "silk");
+  use(r, "power");
+  assert.equal(n.sail, 360);
+  use(r, "ramp");
+  assert.equal(p.status, "free");
+  r.sim.time = 179;
+  nightTick(r);
+  assert(!n.blast);
+  r.sim.time = 180;
+  nightTick(r);
+  assert(n.blast);
+  Object.assign(p, { x: 168, z: 20, level: 0 });
+  for (const id of [32, 33])
+    Object.assign(r.household.list[id], { x: 185, z: 20, level: 0 });
+  ticks(r, 650);
+  assert(n.clear[0] && n.clear[1]);
+  use(r, "ramp");
+  assert.equal(p.status, "yacht");
+});
+test("third inspector needs a separate live decoy, and sailing leaves the launch available", () => {
   const r = game(2),
     [p, q] = r.people,
     n = r.night;
   use(r, "silk");
-  use(r, "power");
-  use(r, "signal");
-  const deadline = n.sail;
-  r.sim.time += 12;
   evacuate(r, "alarm");
-  assert.equal(n.sail, deadline);
-  const guards = r.household.list.filter((m) => watcher(m.id));
-  assert(guards.every((m) => r.household.appointment(r, m)[0] > 180));
-  use(r, "ramp");
-  assert.equal(p.status, "free");
-  use(r, "signal", q);
-  assert(guards.every((m) => r.household.appointment(r, m)[0] < 175));
-  q.x = 180;
-  nightTick(r);
-  use(r, "ramp");
-  assert.equal(p.status, "free");
-  use(r, "signal", q);
-  use(r, "ramp");
-  assert.equal(p.status, "yacht");
-  assert.equal(q.status, "free");
-  r.tick();
-  assert(!n.ending);
-  r.sim.time = n.sail;
-  r.tick();
-  assert.equal(r.household.snapshot().length, 0);
-  q.robe = 36;
+  assert.equal(n.guards.length, 3);
+  n.blast = 1;
+  Object.assign(q, { x: 170, z: 20, level: 0 });
+  for (const id of n.guards)
+    Object.assign(r.household.list[id], { x: 185, z: 20, level: 0 });
+  ticks(r, 650);
+  assert(n.clear.every(Boolean));
+  q.robe = 35;
   use(r, "ramp", q);
   assert.equal(q.status, "free");
-  use(r, "helm", q);
+  Object.assign(q, { x: 170, z: 20 });
+  use(r, "ramp", p);
+  assert.equal(p.status, "yacht");
+  r.sim.time = n.sail;
+  r.tick();
+  use(r, "helm", q, "tap");
   assert.equal(n.engine, "broken");
 });
 test("repair after a clean story requires ignition, the spare, correct flow, physical handoff and a loud wait", () => {
@@ -247,8 +236,8 @@ test("repair after a clean story requires ignition, the spare, correct flow, phy
     n = r.night;
   use(r, "helm");
   assert.equal(n.engine, "idle");
-  n.photos = 7;
-  use(r, "helm");
+  Object.assign(n, { ritual: true, bug: true, mounted: 1023 });
+  use(r, "helm", p, "tap");
   assert.equal(n.engine, "broken");
   const [id, pump] = Object.entries(r.drops).find(
     ([, v]) => v?.kind === "pump",
@@ -286,12 +275,6 @@ test("repair after a clean story requires ignition, the spare, correct flow, phy
   assert(r.ended);
 });
 
-test("guide goes to the next available event after a missed intake, then wraps", () => {
-  assert.deepEqual(nextScene(0, 37), { i: 0, wait: 0 });
-  assert.deepEqual(nextScene(0, 170), { i: 1, wait: 130 });
-  assert.deepEqual(nextScene(1, 355), { i: 2, wait: 125 });
-  assert.deepEqual(nextScene(6, 719), { i: 0, wait: 13 });
-});
 test("a second journalist can scare off a Watcher, who keeps moving when sight breaks", () => {
   const r = game(2),
     [a, b] = r.people,
@@ -375,4 +358,99 @@ test("a real manor window stops a slow vault until sprinting shatters it", () =>
   s.speed = 0;
   s.jump(0);
   assert(s.vault && !s.shattered);
+});
+
+test("ten distinct shared mounts, planted bug and ritual unlock the wheel across the boarding plate", () => {
+  const r = game(2),
+    [a, b] = r.people,
+    w = r.sim.world;
+  r.night.ritual = true;
+  use(r, "bug", b, "tap");
+  assert(!r.night.bug);
+  use(r, "bug", b);
+  for (let i = 0; i < 9; i++) use(r, "lens" + i, i % 2 ? a : b);
+  use(r, "lens4", a);
+  assert.equal(r.night.mounted, 511);
+  use(r, "helm", a, "tap");
+  assert.equal(r.night.engine, "idle");
+  use(r, "lens9", b);
+  Object.assign(a, { x: 9, z: 163.4, level: 0 });
+  w.move(a, -3.5, 0);
+  assert(Math.abs(a.x - 5.5) < 0.01);
+  r.act(0, { id: "@helm", kind: "tap" });
+  assert.equal(r.night.engine, "broken");
+  assert(!r.night.sail);
+});
+test("discovery cancels remaining mounts and bug placement and exposes the ignition", () => {
+  const r = game();
+  use(r, "lens3");
+  evacuate(r, "alarm");
+  use(r, "lens2");
+  use(r, "bug");
+  assert.equal(r.night.mounted, 8);
+  assert(!r.night.bug);
+  use(r, "helm", r.people[0], "tap");
+  assert.equal(r.night.engine, "broken");
+});
+function call(r, verb = "911") {
+  use(r, "phone", r.people[0], "tap");
+  r.act(0, { kind: "dial", verb });
+}
+test("wrong numbers, accidental calls, crew distress and shared helicopter departure", () => {
+  const r = game(2),
+    [a, b] = r.people,
+    n = r.night;
+  call(r, "192837");
+  assert.equal(a.reply, "busy");
+  r.sim.time = 10;
+  call(r);
+  assert.equal(a.reply, "mistake");
+  assert(!n.rescue);
+  evacuate(r, "power");
+  r.sim.time = 20;
+  call(r);
+  assert.equal(a.reply, "crew");
+  assert.equal(n.rescue, 500);
+  r.sim.time = 300;
+  call(r);
+  assert.equal(n.rescue, 500);
+  use(r, "rescue", a, "tap");
+  assert.equal(a.status, "free");
+  r.sim.time = 500;
+  r.tick();
+  assert.equal(n.squad.length, 5);
+  assert(!r.sim.world.free(-48, 15));
+  use(r, "rescue", a, "tap");
+  assert.equal(a.status, "airlift");
+  r.tick();
+  assert(!n.departed);
+  use(r, "rescue", b, "tap");
+  r.tick();
+  assert(n.departed && n.ending);
+});
+test("rescue teams deploy under pressure, then the pilot times out and leaves the launch available", () => {
+  const r = game(),
+    a = r.people[0],
+    n = r.night;
+  evacuate(r, "alarm");
+  r.act(0, { kind: "dial", verb: "911" });
+  assert(!n.rescue);
+  call(r);
+  assert.equal(a.reply, "alone");
+  r.sim.time = n.rescue - 55;
+  Object.assign(a, { x: 9, z: 163, level: 0, hidden: "1" });
+  ticks(r, 60 * 107);
+  assert(n.squad.every((s) => !s.fall));
+  assert(n.squad.some((s) => s.shot > 0));
+  ticks(r, 60 * 68);
+  assert(n.squad.every((s) => s.fall));
+  assert(!n.departed);
+  r.sim.time = n.rescue + 180;
+  r.tick();
+  assert(n.departed);
+  a.hidden = "";
+  use(r, "rescue", a, "tap");
+  assert.equal(a.status, "free");
+  use(r, "helm", a, "tap");
+  assert.equal(n.engine, "broken");
 });

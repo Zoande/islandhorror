@@ -56,15 +56,15 @@ try {
         await renderer.gpu.queue.onSubmittedWorkDone()
       }
       window.cover=()=>lobby.local
-      window.place=(x,z,turn,tilt,robe,torch)=>{
+      window.place=(x,z,turn,tilt,robe,torch,level=0)=>{
         const r=lobby.local
         const p=r.people[0]
-        Object.assign(p,{x,z,level:0,robe,yaw:turn,pitch:tilt,light:torch})
+        Object.assign(p,{x,z,level,robe,yaw:turn,pitch:tilt,light:torch})
         p.health=100;p.epoch++
         light=torch
         yaw=turn
         pitch=tilt
-        sim.player={x,z,level:0}
+        sim.player={x,z,level}
         r.stepFor(1)
         lobby.onFrame(r.snapshot())
       }
@@ -96,55 +96,102 @@ try {
     window.place(-0.7, 81.4, -0.14, 0.005, 15, false);
     r.stepFor(1);
   });
-  await snap("enforcers");
-  assert((await page.locator("#attention span:not([hidden])").count()) >= 2);
-  await page.evaluate(() => {
-    window.place(-0.7, 81.4, -0.14, 0.005, 15, true);
-    window.cover().stepFor(80);
-  });
-  await snap("scrutiny");
-  assert((await page.locator("#attention .doubt:not([hidden])").count()) >= 1);
-  await page.evaluate(() => window.cover().stepFor(68));
-  await snap("response");
-  assert.match(await page.locator("#attention").innerText(), /MOVE/);
-  await page.evaluate(() => {
-    const r = window.cover();
-    window.place(27, 139, 1.35, -0.18, -1, true);
-    r.stepFor(85);
-  });
-  await page.keyboard.down("g");
-  await snap("guard");
-  assert.match(await page.locator("#attention").innerText(), /GUARD/);
-  assert(await page.evaluate(() => window.cover().people[0].guarding));
-  await page.keyboard.up("g");
-  await page.evaluate(() => {
-    const r = window.cover();
-    window.place(9.77, 2.4, Math.PI, -0.12, 35, false);
-    const p = r.people[0];
-    p.slots[0] = "bar";
-    r.act(0, { kind: "hit" });
-    r.stepFor(16);
-  });
-  await snap("swing");
-  await page.evaluate(() => {
-    const r = window.cover(),
-      p = r.people[0];
-    p.slots[0] = "";
-    window.place(9.25, 164, 0, 0, 35, false);
-    r.stepFor(Math.floor((217 - r.time) * 60));
-    window.place(9.77, 2.4, Math.PI, -0.12, 35, false);
-    r.act(0, { kind: "tap", id: "@supper" });
-    r.stepFor(90);
-  });
-  await snap("supper");
-  assert.equal(await page.locator("#attention span:not([hidden])").count(), 0);
-  await page.evaluate(() => {
-    const r = window.cover();
-    r.people[0].robe = 15;
-    r.stepFor(50);
-  });
-  await snap("intruder");
-  assert((await page.locator("#attention .doubt:not([hidden])").count()) >= 2);
+  if (process.env.FIELD) {
+    await page.evaluate(() =>
+      window.place(9.12, 164.1, -1.23, -0.27, -1, true),
+    );
+    await snap("launch");
+    await page.evaluate(() => window.place(-13.4, 3.35, 0, 0.24, -1, true));
+    await snap("mount");
+    await page.evaluate(() =>
+      window.place(113, -100.25, 0, -0.12, -1, true, 1),
+    );
+    await snap("receiver");
+    await page.evaluate(() =>
+      window.place(112.6, -89.7, 0.16, -0.48, -1, true, 1),
+    );
+    await snap("phone");
+    await page.keyboard.press("e");
+    await page.waitForSelector("#telephone:visible", { timeout: 3500 });
+    await page.keyboard.type("911");
+    await snap("dial");
+    await page.keyboard.press("Enter");
+    await page.evaluate(() => window.cover().stepFor(2));
+    await snap("call");
+    assert.equal(
+      await page.evaluate(() => window.cover().people[0].reply),
+      "mistake",
+    );
+    await page.evaluate(() => {
+      const r = window.cover();
+      Object.assign(r.night, { sail: 10, rescue: 500 });
+      r.sim.time = 506;
+      window.place(-36, 7, -2.16, -0.02, -1, true);
+      r.stepFor(2);
+    });
+    await snap("landing");
+    await page.evaluate(() =>
+      window.place(-45, 15.1, -Math.PI / 2, -0.12, -1, true),
+    );
+    await snap("airlift");
+  } else {
+    await snap("enforcers");
+    assert((await page.locator("#attention span:not([hidden])").count()) >= 2);
+    await page.evaluate(() => {
+      window.place(-0.7, 81.4, -0.14, 0.005, 15, true);
+      window.cover().stepFor(80);
+    });
+    await snap("scrutiny");
+    assert(
+      (await page.locator("#attention .doubt:not([hidden])").count()) >= 1,
+    );
+    await page.evaluate(() => window.cover().stepFor(68));
+    await snap("response");
+    assert.match(await page.locator("#attention").innerText(), /MOVE/);
+    await page.evaluate(() => {
+      const r = window.cover();
+      window.place(27, 139, 1.35, -0.18, -1, true);
+      r.stepFor(85);
+    });
+    await page.keyboard.down("g");
+    await snap("guard");
+    assert.match(await page.locator("#attention").innerText(), /GUARD/);
+    assert(await page.evaluate(() => window.cover().people[0].guarding));
+    await page.keyboard.up("g");
+    await page.evaluate(() => {
+      const r = window.cover();
+      window.place(9.77, 2.4, Math.PI, -0.12, 35, false);
+      const p = r.people[0];
+      p.slots[0] = "bar";
+      r.act(0, { kind: "hit" });
+      r.stepFor(16);
+    });
+    await snap("swing");
+    await page.evaluate(() => {
+      const r = window.cover(),
+        p = r.people[0];
+      p.slots[0] = "";
+      window.place(9.25, 164, 0, 0, 35, false);
+      r.stepFor(Math.floor((217 - r.time) * 60));
+      window.place(9.77, 2.4, Math.PI, -0.12, 35, false);
+      r.act(0, { kind: "tap", id: "@supper" });
+      r.stepFor(90);
+    });
+    await snap("supper");
+    assert.equal(
+      await page.locator("#attention span:not([hidden])").count(),
+      0,
+    );
+    await page.evaluate(() => {
+      const r = window.cover();
+      r.people[0].robe = 15;
+      r.stepFor(50);
+    });
+    await snap("intruder");
+    assert(
+      (await page.locator("#attention .doubt:not([hidden])").count()) >= 2,
+    );
+  }
   if (errors.length) throw Error(errors.join("\n"));
 } finally {
   await browser.close();
