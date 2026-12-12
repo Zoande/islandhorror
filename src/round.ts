@@ -35,6 +35,7 @@ export function survivor(seat: Seat) {
     battery: 1,
     slots: ["", "", ""],
     selected: 0,
+    robe: -1,
     hidden: "",
     cell: "",
     steps: 0,
@@ -61,9 +62,16 @@ export type Motion = Pick<
   | "light"
   | "epoch"
 >;
-export type Intent = { kind: string; id?: string; slot?: number };
+export type Intent = {
+  kind: string;
+  id?: string;
+  slot?: number;
+  verb?: string;
+};
 export type Effect = { at: Point; sound: string; owner?: number };
+import { Household } from "./household.ts";
 export class Round {
+  household: Household;
   sim: Session;
   solo: boolean;
   people: Survivor[];
@@ -82,6 +90,7 @@ export class Round {
     this.solo = solo;
     this.sim = new Session(new World(data));
     this.fit.sync(this.sim.world, 0, {});
+    this.household = new Household(data);
   }
   get time() {
     return this.sim.time;
@@ -133,7 +142,10 @@ export class Round {
   noise(at: Point, sound: string, radius: number, owner = -1) {
     const q = { x: at.x, z: at.z, level: at.level ?? 0 };
     this.effects.push({ at: q, sound, owner });
-    if (this.people.some((n) => n.status === "taken")) return;
+    if (sound === "glass" || sound === "ring")
+      this.household.distract(this, at);
+    if (this.people.some((n) => n.status === "taken" || n.status === "grab"))
+      return;
     const s = this.sim,
       k = s.enemy,
       d = distance(k, q);
@@ -194,6 +206,7 @@ export class Round {
     this.gesture(p, "drop");
   }
   remove(p: Survivor) {
+    this.household.returnRobe(p);
     p.online = false;
     p.status = "left";
     p.cell = "";
@@ -280,6 +293,14 @@ export class Round {
       this.noise(p, "click", 3);
       return;
     }
+    if (
+      a.kind === "hold" &&
+      typeof a.id === "string" &&
+      (/^n\d{1,2}$/.test(a.id) || a.id === "hanger")
+    ) {
+      if (p.drag < 0) this.household.act(this, p, a.id, a.verb);
+      return;
+    }
     if (typeof a.id !== "string" || !/^(?:i[d]?|p)?\d{1,6}$/.test(a.id)) return;
     const key = a.id;
     if (this.people.some((n) => n.cell === key && n.status === "taken")) return;
@@ -364,6 +385,8 @@ export class Round {
       return;
     }
     this.gesture(p, verb);
+    if (a.kind === "hold" || verb === "Pull doorstop")
+      this.household.witness(this, p);
     if (verb === "Jam door") {
       p.slots[p.selected] = "";
       this.change(key, false, 1, false, c?.forced, true);
@@ -460,6 +483,7 @@ export class Round {
     return false;
   }
   capture(p: Survivor) {
+    this.household.returnRobe(p);
     p.status = "grab";
     p.hidden = "";
     p.drag = -1;
@@ -632,6 +656,12 @@ export class Round {
         if (!p.battery) p.light = false;
       }
     }
+    this.household.tick(this);
+    for (const id in this.fit.changes) {
+      const c = this.fit.changes[id];
+      if (!c.open && !c.wedge && !c.forced && this.time > c.at + 1)
+        delete this.fit.changes[id];
+    }
     const captive = this.people.find(
       (p) => p.status === "grab" || p.status === "taken",
     );
@@ -703,6 +733,8 @@ export class Round {
     const s = this.sim,
       k = s.enemy;
     return {
+      members: this.household.snapshot(),
+      spare: this.household.spareAvailable,
       pulling:
         this.people.some((q) => q.status === "taken") &&
         this.phase !== "withdraw" &&

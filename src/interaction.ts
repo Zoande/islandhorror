@@ -9,6 +9,7 @@ import {
 import type { Survivor } from "./round.ts";
 import { items, displayed, type Drops } from "./items.ts";
 import { distance, type World, type Point } from "./world.ts";
+import { type Member, memberVerb, hook, roles, watcher } from "./household.ts";
 export type Choice = {
   id: string;
   tap?: string;
@@ -136,6 +137,8 @@ export function focus(
   drops: Drops,
   crew: Survivor[],
   t: number,
+  members: Member[] = [],
+  spareAvailable = true,
 ) {
   if (p.hidden || p.status === "caged")
     return choices(p.hidden || p.cell, p, fit, drops, crew);
@@ -154,6 +157,7 @@ export function focus(
     r: number,
     v: number,
     priority = 0,
+    option?: Choice,
   ) {
     const dx = q.x - p.x,
       dz = q.z - p.z,
@@ -168,7 +172,7 @@ export function focus(
       k = Math.max(0, 1 - Math.min(0.45, r) / len);
     if (!w.clear(p, { x: p.x + dx * k, z: p.z + dz * k, level: p.level }))
       return;
-    const c = choices(id, p, fit, drops, crew);
+    const c = option ?? choices(id, p, fit, drops, crew);
     if (!c.hold && !c.tap) return;
     choice = c;
     best = score;
@@ -178,6 +182,40 @@ export function focus(
     const q = displayed(d, fit, t);
     if (q) check(id, q, q.y + 0.075, 0.32, 0.28, -0.85);
   }
+  for (const m of members) {
+    if (m.level !== p.level || distance(p, m) > 2.7) continue;
+    const id = "n" + m.id,
+      sleep = m.mode === "sleep",
+      verb = memberVerb(p, m);
+    check(
+      id,
+      m,
+      w.height(m) + (sleep ? 0.28 : 1.04),
+      0.5,
+      sleep ? 0.35 : 0.9,
+      -0.35,
+      {
+        id,
+        hold: verb ?? "Inspect",
+        seconds: verb ? 1.12 : 0.53,
+        description: watcher(m.id)
+          ? "The " +
+            roles[m.id] +
+            ". Stay outside the lantern’s reach, even in a mask."
+          : sleep
+            ? "Breathing very slowly."
+            : "The " +
+              roles[m.id] +
+              ". The music box from the net hut might work if they’re alone.",
+      },
+    );
+  }
+  if (p.level === 0 && (p.robe >= 0 || spareAvailable))
+    check("hanger", hook, 6.44, 0.44, 0.84, -0.25, {
+      id: "hanger",
+      hold: p.robe >= 0 ? "Return robe" : "Wear patched robe",
+      seconds: 1.05,
+    });
   for (const q of crew)
     if (q.online && q.id !== p.id && !q.hidden && p.level === q.level)
       check(

@@ -164,7 +164,7 @@ mannequin(15.71,y,-57.2)
 millwork(23.41,y,-55.41,2.58,3,walnut,2)
 for x in (-61,-55):
     shelf(x,y,3.85,3.26,'linen',-1)
-    sink(x,y,-3.69,0,2.67)
+    if x==-61:sink(x,y,-3.69,0,2.67)
     fluorescent(x,y+3.36,.27)
 trestle(-55.41,y,.16,2.72,1.38)
 for i in range(4):box(paper,-55.98,y+.87+.11*i,.16,1.21,.1,.76)

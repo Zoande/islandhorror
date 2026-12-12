@@ -47,6 +47,16 @@ export class Lobby {
   onStart = () => {};
   onLeave = () => {};
   onFrame = (state: Snapshot) => {};
+  bufferHouse(f: Snapshot) {
+    const arrived = clock();
+    for (const m of f.members) {
+      const id = m.id + 10;
+      if (!this.buffers.has(id)) this.buffers.set(id, new PoseBuffer());
+      this.buffers
+        .get(id)!
+        .push({ ...m, time: f.time, y: 0, epoch: 0 }, arrived);
+    }
+  }
   constructor(data: Estate) {
     this.data = data;
     this.home();
@@ -225,6 +235,7 @@ export class Lobby {
             .get(id)!
             .push({ ...p, time: f.time, y: "y" in p ? p.y : 0 }, this.last);
         }
+        this.bufferHouse(f);
         this.onFrame(f);
       }
     };
@@ -252,6 +263,7 @@ export class Lobby {
       this.local.update(this.id, motion);
       this.local.tick();
       this.state = this.local.snapshot();
+      this.bufferHouse(this.state);
       this.onFrame(this.state);
       if (this.local.ended) {
         this.onLeave();

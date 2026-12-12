@@ -38,7 +38,32 @@ export function prop(
     rod(c, 0, y, 0, y + h, r, r2);
   const seal = (c: number, y: number, r: number) =>
     m.rod(p(0, y, -0.001), p(0, y, 0.001), r, r, c, 12);
-  if (k === "cutters") {
+  if (k === "hush") {
+    b(bone, 0, 0, 0, 0.197, 0.09, 0.135);
+    for (const v of [-0.046, 0.026, 0.051])
+      b(brass, 0, v, 0, 0.204, 0.009, 0.14);
+    for (const u of [-0.085, 0.085]) {
+      for (const z of [-0.053, 0.053])
+        rod(brass, u, -0.065, u, 0.05, 0.011, 0.006, z);
+      b(green, u * 0.87, 0, 0.068, 0.015, 0.05, 0.004);
+    }
+    for (let i = -5; i <= 5; i++)
+      b(
+        i % 2 ? nickel : rubber,
+        i * 0.011,
+        0.057,
+        0,
+        0.008,
+        0.004,
+        0.058 - i * 0.003,
+      );
+    rod(brass, 0, 0.05, 0, 0.097, 0.005);
+    for (const s of [-1, 1]) {
+      rod(brass, 0.022 * s, 0.1, 0.022 * s, 0.108, 0.021);
+      rod(rubber, 0.022 * s, 0.099, 0.022 * s, 0.109, 0.012);
+    }
+    b(brass, 0, 0.012, 0.07, 0.029, 0.03, 0.008);
+  } else if (k === "cutters") {
     for (const s of [-1, 1]) {
       rod(enamel, s * 0.069, -0.183, s * 0.041, 0.031, 0.023);
       rod(nickel, s * 0.041, 0.031, -s * 0.039, 0.152, 0.017, 0.024);
@@ -200,11 +225,15 @@ export function equipment(
     if (!q) continue;
     const standing =
       !q.inside &&
-      ["bottle", "glass", "ring", "lit", "votive", "battery"].includes(q.kind);
+      ["hush", "bottle", "glass", "ring", "lit", "votive", "battery"].includes(
+        q.kind,
+      );
     const h = standing
-      ? q.kind === "battery"
-        ? 0.081
-        : 0.14
+      ? q.kind === "hush"
+        ? 0.065
+        : q.kind === "battery"
+          ? 0.081
+          : 0.14
       : q.kind === "clock" || q.kind === "bandage"
         ? 0.078
         : 0.058;

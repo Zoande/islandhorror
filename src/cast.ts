@@ -208,7 +208,8 @@ export class Cast {
           [offset, offset + 5, false],
           [offset + 9, offset + 13, true],
         );
-    } else this.ranges.push([offset, offset + 13, false]);
+    } else if (p.robe < 0 || p.status !== "free")
+      this.ranges.push([offset, offset + 13, false]);
     return hands;
   }
 }

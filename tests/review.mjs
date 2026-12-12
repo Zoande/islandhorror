@@ -27,6 +27,8 @@ try {
   await page.goto("http://localhost:5173/estate.json");
   await page.setContent('<canvas style="width:1280px;height:720px"></canvas>');
   await page.evaluate(async () => {
+    const { regalia, hanging, sleeves } = await import("/src/regalia.ts");
+    const { resident } = await import("/src/household.ts");
     const { keeper } = await import("/src/keeper.ts");
     const { Mesh } = await import("/src/geometry.ts");
     const { landscape } = await import("/src/mesh.ts");
@@ -58,6 +60,25 @@ try {
       const actor = new Mesh();
       const beams = [];
       r.cast.reset();
+      fit.changes = {};
+      if (monster === 10)
+        fit.changes[e.fixtures.findIndex((f) => f.socket === "admissions")] = {
+          at: 0,
+          open: true,
+          sign: 1,
+        };
+      if (monster >= 6) {
+        const person = (id, x, z, yaw, ground = 5.54, mode = "work") =>
+          regalia(actor, { ...resident(id), x, z, yaw, mode }, ground, time, 3);
+        if (monster === 6) {
+          person(9, 0, 2.7, Math.PI);
+          person(13, 1.7, 1.2, -2.87);
+          person(10, -1.7, 1.35, 2.91);
+        }
+        if (monster === 7) person(13, 0, 3.55, Math.PI, 5.54, "look");
+        if (monster === 8) person(5, 56, -1.63, 2.06, 5.07);
+        if (monster === 9) hanging(actor);
+      }
       panels(actor, fit, time, [x, y, z]);
       equipment(actor, stock(fit), fit, time, [x, y, z], beams);
       if (monster === 3 || monster === 4) {
@@ -118,6 +139,12 @@ try {
   });
   await fs.mkdir(".review", { recursive: true });
   const scenes = {
+    admissions: [56.95, 6.45, -2.62, 2.911, -0.55, 1, 4, 10],
+    assembly: [0, 7.16, 6.45, 0, -0.061, 0.45, 4, 6],
+    inspection: [0, 7.18, 5, 0, -0.066, 0.36, 4, 7],
+    orderly: [59, 6.69, 0.13, -1.04, -0.11, 0.75, 4, 8],
+    casting: [-3.2, 16.18, 6.7, -0.67, -0.16, 1],
+    exchange: [-55.62, 6.66, -1.94, 0.12, -0.19, 1, 4, 9],
     crew: [13.27, 7.79, 172.95, -0.621, -0.216, 0, 4, 3],
     coats: [10.95, 3.8, 166.4, -0.54, -0.27, 0, 4, 4],
     equipment: [54, 6.71, 35.65, 0.18, -0.21, 1, 4, 5],

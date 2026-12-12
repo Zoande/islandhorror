@@ -249,10 +249,16 @@ for z in (3.5,-5.5):
 finish('04 • Reception and chandeliers')
 def cottage(name,x,z,w,d,front=1,y=5):
     box(tile,x,y-.22,z,w,.27,d)
-    wall(x,y,z+d*front/2,w,False,[(0,1.9,'door'),(-w*.32,1.42,'win'),(w*.32,1.42,'win')],3.7)
+    laundry=name.startswith('09')
+    glass=[(-w*.32,1.42,'win')]
+    if not laundry:glass.append((w*.32,1.42,'win'))
+    wall(x,y,z+d*front/2,w,False,[(0,1.9,'door')]+glass,3.7)
     wall(x,y,z-d*front/2,w,False,[(0,2.4,'win')],3.7)
     for s in (-1,1):
-        wall(x+w*s/2,y,z,d,True,[(0,1.8,'win')],3.7)
+        if laundry and s==1:
+            wall(x+w*s/2,y,z,d,True,[(-1.6,1.53,'door')],3.7)
+            lamp(x+w*s/2+.47,y+2.55,z-.46,.69,6)
+        else:wall(x+w*s/2,y,z,d,True,[(0,1.8,'win')],3.7)
         for t in (-1,1):box(lime,x+w*s/2,y,z+t*d/2,.56,3.8,.56)
     box(wood,x,y+3.68,z,w,.16,d)
     hip(x,y+3.98,z,w+1.6,d+1.6,2.37)

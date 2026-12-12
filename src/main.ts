@@ -1,3 +1,5 @@
+import { regalia, hanging, sleeves } from "./regalia.ts";
+import { hook, spare, roles } from "./household.ts";
 import { focus, type Choice } from "./interaction.ts";
 import { report, clearHud, updateHud } from "./hud.ts";
 import { Fittings, locker } from "./fittings.ts";
@@ -124,6 +126,15 @@ lobby.onFrame = (f) => {
     p.slots[p.selected]
   )
     report(items[p.slots[p.selected]][0], 1.2);
+  if (p.robe !== self.robe && p.status === "free")
+    report(
+      p.robe < 0
+        ? "Robe returned"
+        : p.robe === spare
+          ? "Patched linen"
+          : "The " + roles[p.robe] + "’s mask",
+      1.4,
+    );
   self = { ...p };
   fit.sync(world, f.time, f.changes);
   drops = { ...original, ...f.moved };
@@ -158,11 +169,47 @@ lobby.onFrame = (f) => {
       continue;
     }
     const d = distance(sim.player, at);
+    if (sound === "assembly") {
+      for (let j = 0; j < 3; j++)
+        for (const f of [172, 345, 508, 919])
+          audio.hit(
+            f,
+            f * 0.989,
+            0.032 / (1 + d / 115),
+            2.65,
+            false,
+            0,
+            j * 0.9,
+          );
+      continue;
+    }
     if (d > 56 || (sound === "step" && owner === self.id)) continue;
     const gain =
       (at.level === sim.player.level ? 1 : 0.24) * Math.min(1, 5 / (1 + d));
     const pan = Math.sin(angle(sim.player, at) - yaw);
-    if (sound === "ring" || sound === "glass" || sound === "metal") {
+    if (sound === "bell" || sound === "music") {
+      const tune =
+        sound === "bell" ? [753, 757, 744] : [880, 1046, 831, 659, 622];
+      tune.forEach((f, j) => {
+        audio!.hit(f, f * 0.978, gain * 0.092, 1.08, false, pan, j * 0.265);
+        audio!.hit(f * 2.013, f * 2, gain * 0.042, 0.54, false, pan, j * 0.265);
+      });
+    } else if (sound === "murmur" || sound === "cry") {
+      const cry = sound === "cry";
+      audio.hit(311, 1570, gain * 0.18, 0.52, true, pan);
+      for (const f of [129, 133, 259])
+        audio.hit(
+          f * (cry ? 2 : 1),
+          f * (cry ? 3.14 : 0.79),
+          gain * (cry ? 0.127 : 0.052),
+          cry ? 1.13 : 0.66,
+          false,
+          pan,
+          0.154,
+        );
+    } else if (sound === "cloth")
+      audio.hit(810, 123, gain * 0.071, 0.34, true, pan);
+    else if (sound === "ring" || sound === "glass" || sound === "metal") {
       for (let j = 0; j < 9; j++)
         audio.hit(
           sound === "ring" ? 1480 + (j % 2) * 180 : 2750 - j * 206,
@@ -208,6 +255,8 @@ function target() {
     drops,
     lobby.state?.people ?? lobby.people,
     lobby.time,
+    lobby.state?.members,
+    lobby.state?.spare,
   );
 }
 function select(slot: number) {
@@ -222,7 +271,7 @@ function finishHold() {
     report(description, 4);
     inspection = drops[id]?.kind ?? "";
     inspectUntil = lobby.time + 3.8;
-  } else lobby.action({ kind: "hold", id });
+  } else lobby.action({ kind: "hold", id, verb: hold });
   holding = undefined;
 }
 window.addEventListener("mousedown", (e) => {
@@ -243,7 +292,10 @@ window.addEventListener("mousedown", (e) => {
     return;
   }
   const k = self.slots[self.selected];
-  if (k && ["bar", "driver", "ward", "staff", "wedge", "cutters"].includes(k)) {
+  if (
+    k &&
+    ["bar", "driver", "ward", "staff", "hush", "wedge", "cutters"].includes(k)
+  ) {
     report(items[k][1]);
     return;
   }
@@ -348,7 +400,9 @@ function tick() {
   pitch = clamp(pitch + axis("ArrowUp", "ArrowDown") * step * 1.5, -1.47, 1.47);
   previous = sim.snapshot(yaw);
   if (holding) {
-    if (target()?.id !== holding.id) holding = undefined;
+    const current = target();
+    if (current?.id !== holding.id || current.hold !== holding.hold)
+      holding = undefined;
     else if (holding.hold && (held += step) >= (holding.seconds ?? 0.53))
       finishHold();
   }
@@ -507,6 +561,24 @@ function frame(now: number) {
     const eye = free?.eye ?? view.eye;
     refreshPanels(eye);
     equipment(dynamic, drops, fit, lobby.time, eye, beams);
+    if (lobby.state?.spare && Math.hypot(eye[0] - hook.x, eye[2] - hook.z) < 24)
+      hanging(dynamic);
+    for (const m of lobby.state?.members ?? []) {
+      const d = Math.hypot(eye[0] - m.x, eye[2] - m.z);
+      if (d > 57) continue;
+      const q = lobby.buffers.get(10 + m.id)?.sample(lobby.time);
+      const pos = q
+        ? {
+            ...m,
+            x: q.x,
+            z: q.z,
+            level: q.level ?? m.level,
+            yaw: q.yaw,
+            speed: q.speed,
+          }
+        : m;
+      regalia(dynamic, pos, world.height(pos), lobby.time, d);
+    }
     const crew = [...(lobby.state?.people ?? lobby.people)].sort(
       (a, b) => +(a.id === lobby.id) - +(b.id === lobby.id),
     );
@@ -566,6 +638,20 @@ function frame(now: number) {
         pulled,
       );
       if (mine && !free) foreground = dynamic.size;
+      if (person.robe >= 0 && person.status === "free") {
+        if (mine && !free)
+          sleeves(dynamic, cast.matrices, person.character, person.robe);
+        else
+          regalia(
+            dynamic,
+            { ...person, id: person.robe, mode: "walk", bare: false },
+            world.height(person) + person.lift,
+            lobby.time,
+            Math.hypot(eye[0] - person.x, eye[2] - person.z),
+            h,
+            person.crouch,
+          );
+      }
       if (person.status === "free")
         hands(dynamic, person, h, beams, mine && !free ? view : undefined);
     }
