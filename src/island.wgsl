@@ -2,7 +2,7 @@ struct Lamp { pos:vec4f, rgb:vec4f }
 struct Frame {
   vp:mat4x4f, inv:mat4x4f, moon:mat4x4f, torch:mat4x4f,
   eye:vec4f, look:vec4f, fx:vec4f, lens:vec4f,
-  lamps:array<Lamp,12>, bones:array<mat4x4f,84>, beams:array<Lamp,6>
+  lamps:array<Lamp,12>, bones:array<mat4x4f,84>, beams:array<Lamp,10>
 }
 @group(0) @binding(0) var<uniform> f:Frame;
 @group(0) @binding(1) var moonDepth:texture_depth_2d;
@@ -220,7 +220,7 @@ fn shade(v:Surf,reflection:bool)->vec4f{
     spec+=wet*a*pow(sat(dot(reflect(-dir,n),view)),10.);
   }
  }
- for(var i=0u;i<6u;i++){
+ for(var i=0u;i<10u;i++){
    let l=f.beams[i];
    if l.pos.w<=0. {break;}
    let diff=l.pos.xyz-p;

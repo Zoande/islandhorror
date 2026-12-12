@@ -5,6 +5,7 @@ def supper(x,y,z):
     box(wine,x,y+.87,z,4.14,.014,.39)
     for i in (-1,0,1):
         a=x+i*1.24
+        if level==0:station([10,9,11][i+1],1,0,"supper",a,z+1.11,a,z+1.94)
         for t in (-1,1):
             seat(a,y,z+t*1.11,wine,0 if t==1 else 2)
             pillar(lime,a,y+.87,z+t*.49,.197,.025,.225)
@@ -33,6 +34,9 @@ def piano(x,y,z):
         box(paper,x+t*.16,y+.89,z+.05,.303,.44,.03)
         for j in range(8):box(black,x+t*.16,y+.97+j*.04,z+.069,.23,.007,.006)
     table(x,y,z+.98,1.07,.62,leather,.5)
+    if level==0:
+        leg,index=(2,1) if y>7 else (0,0)
+        station(10,leg,index,"keys",x,z+.98,x,z+1.78)
     candles(x-.7,y+1.68,z-.25)
 def rangehood(x,y,z):
     box(enamel,x,y,z,3.8,.89,1,0)

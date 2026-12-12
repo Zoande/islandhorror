@@ -167,6 +167,7 @@ for x in (-61,-55):
     if x==-61:sink(x,y,-3.69,0,2.67)
     fluorescent(x,y+3.36,.27)
 trestle(-55.41,y,.16,2.72,1.38)
+station(3,0,1,"fold",-55.47,-.92,-55.47,-1.3,pi)
 for i in range(4):box(paper,-55.98,y+.87+.11*i,.16,1.21,.1,.76)
 millwork(-61.32,y,.43,2.63,3,enamel)
 for h in (1.066,1.354):rod(linen,(-62.32,y+h,.4),(-60.33,y+h,.4),.142)

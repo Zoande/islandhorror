@@ -1,4 +1,4 @@
-import { drive, rng, terrain, clamp } from "./world.ts";
+import { drive, rng, terrain, clamp, sheltered } from "./world.ts";
 import { type Mesh, type V, color } from "./geometry.ts";
 
 // Rasterize distance from each path once, in metres relative to its half-width.
@@ -191,6 +191,7 @@ export function litter(m: Mesh) {
     const x = random() * 330 - 165,
       z = random() * 282 - 132;
     if (
+      sheltered(x, z) ||
       (Math.abs(x) < 29.5 && z >= -29 && z < 14) ||
       (Math.abs(x + 138) < 2.4 && z > 21.6 && z < 30.4) ||
       (Math.abs(x - 58) < 2.4 && z > -52.4 && z < -43.6) ||
@@ -237,6 +238,7 @@ export function litter(m: Mesh) {
     const x = random() * 89 - 44,
       z = random() * 82 - 33;
     if (
+      sheltered(x, z) ||
       (Math.abs(x) < 20 && z > -11 && z < 12) ||
       (z > 48 && Math.abs(x - 9) < 2)
     )

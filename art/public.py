@@ -73,6 +73,7 @@ landing_lamp(-24,y,5.54)
 for s in (-1,1):pillar(brass,-26.84+s*.96,y,2.23,.07,.78)
 # Preparation, cold store and wash station
 rangehood(-23.69,y,-9.13)
+station(1,0,0,"cook",-23.69,-8.25,-23.69,-8.05)
 trestle(-23.97,y,-6.34,2.94,1.21,oak)
 box('ae825405',-24,y+.89,-6.48,.91,.04,.5)
 for i in range(3):bottle(-25.22+i*.226,y+.881,-6.73,patina)

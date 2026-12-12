@@ -86,3 +86,102 @@ for x in (-68,-60.62):
         box(black,x-.34+i*.31,9.741,37.03,.204,.253,.205)
 storey(0)
 finish('48 • Picture rails, cabinet work and supper cards')
+
+# The island's visitors. Small belongings tell you who sleeps on which side.
+def cornet(x,y,z):
+    # Walnut gramophone, beeswax disc, petal seams on the flared bell.
+    for h,w,c in [(0,.624,oak),(.058,.568,walnut),(.139,.626,wood)]:
+        box(c,x,y+h,z,w,.071,w*.82)
+    pillar(black,x-.061,y+.21,z+.035,.193,.022,n=20)
+    pillar(wine,x-.061,y+.233,z+.035,.063,.01)
+    pillar(brass,x-.061,y+.24,z+.035,.011,.036)
+    rod(brass,(x+.241,y+.22,z-.152),(x+.241,y+.445,z-.152),.029)
+    rod(brass,(x+.241,y+.445,z-.152),(x+.071,y+.32,z+.085),.02)
+    pillar(steel,x+.071,y+.259,z+.085,.038,.071)
+    def flare(a,t):
+        r=.04+.307*t**2.62*(1+.049*cos(a*8))
+        return x+.235-.273*t+r*cos(a),y+.394+.397*t+r*sin(a)*.734,z-.15+.35*t-r*sin(a)*.676
+    for j in range(32):
+        a,b=j*pi/16,(j+1)*pi/16
+        for k in range(5):
+            u,v=k/5,(k+1)/5
+            face(brass if j%4 else '96633504',flare(a,u),flare(b,u),flare(b,v),flare(a,v))
+        rod('dbbe8204',flare(a,1),flare(b,1),.012,n=4)
+    rod(black,(x+.21,y+.422,z-.11),(x+.195,y+.454,z-.085),.048,.052)
+def correspondence(x,y,z):
+    for k in range(4):
+        box(linen,x+.006*k,y+.013*k,z,.267,.013,.193)
+    for s in (-1,1):
+        rod(oak,(x+.132*s,y+.054,z-.086),(x,y+.055,z+.014),.003,n=3)
+    pillar(wine,x,y+.056,z+.015,.026,.008,n=7)
+def parcel(x,y,z,c):
+    box(c,x,y,z,.454,.164,.297)
+    for j in (-1,1):
+        box(brass,x+j*.12,y+.164,z,.013,.009,.316)
+        box(brass,x+j*.12,y,z+.151,.013,.168,.011)
+    box(bone,x,y+.166,z,.14,.006,.094)
+storey(1)
+y=Y+4.5
+cornet(16.28,y+.511,5.21)
+landing_lamp(16.21,y,4.14,(.86,.42,.18))
+for j in range(3):pillar(black,17.119,y+.682+j*.011,5.21,.222,.011,n=20)
+pillar(ink,17.119,y+.716,5.21,.057,.007)
+correspondence(18.86,y+.95,1.87)
+# The palm suite. A sun-faded travelling case lies open on a made bed.
+box(walnut,27.56,y+.795,-7.42,.84,.16,.541)
+box(ink,27.56,y+.956,-7.42,.768,.024,.467)
+box(leather,27.56,y+.887,-7.682,.84,.576,.068)
+box(wine,27.56,y+.946,-7.643,.721,.428,.02)
+for s in (-1,1):
+    box(brass,27.56+.31*s,y+.825,-7.141,.088,.097,.022)
+    box(brass,27.56+.29*s,y+.947,-7.629,.032,.422,.023)
+    box(linen,27.56+.177*s,y+.976,-7.44,.317,.052,.333)
+correspondence(27.632,y+1.031,-7.394)
+for s in (-1,1):
+    x=22.83*s
+    if s>0:
+        bottle(x-.64,y+.95,-9.21)
+        correspondence(x+.67,y+.95,-9.17)
+    else:
+        parcel(x-.619,y+.95,-9.14,leather)
+        pile(x+.664,y+.95,-9.11,4)
+    # Framed miniature portraits above the washboard.
+    portrait(26.124*s,y+1.51,-9.71)
+    landing_lamp(26.35*s,y,-6.47,(.57,.412,.296))
+    a=14.77*s
+    pillar(ink,a-.794,y+.888,-3.96,.167,.041)
+    for i in range(8):
+        t=i*pi*.25
+        pillar(brass,a-.794+.114*cos(t),y+.932,-3.96+.114*sin(t),.018,.034,.007,n=6)
+    matting(17*s,y,-6.7,1.31,2.428,claret if s>0 else jade)
+correspondence(7.13,y+.951,7.23)
+correspondence(7.26,y+.908,-8.957)
+parcel(-26.99,y+1.315,-20.4,oak)
+storey(0)
+y=Y
+# Chipped cushions and brass pocket liners on the games table
+for s in (-1,1):
+    for i in (-1,1):box(walnut,24+.956*i,y+.909,-18+.979*s,1.677,.107,.116)
+    box(walnut,24+1.916*s,y+.909,-18,.13,.107,1.682)
+    for j in (-1,0,1):
+        pillar(brass,24+1.904*j,y+.917,-18+.954*s,.105,.049)
+        pillar(black,24+1.904*j,y+.966,-18+.954*s,.087,.009)
+    for i in range(7):box(bone,24-1.45+.481*i,y+1.017,-18+.981*s,.031,.009,.031)
+# Copper pans, crockery, baskets of limes and a handwritten kitchen ticket rail
+for i in range(4):
+    a=-24.41+i*.34
+    box(brass,a,y+1.52,-9.472,.077,.088,.078)
+    box(paper,a,y+1.34+.023*i,-9.442,.184,.198,.013)
+    for j in range(3):box(ink,a,y+1.37+.023*i+.026*j,-9.427,.118,.007,.006)
+for i in range(6):plate(-20.87,y+.953+i*.045,-9.31)
+pillar(oak,-23.077,y+.887,-6.26,.136,.142,.239)
+for i in range(7):pillar(['91873507','747c3607','8a5d2307'][i%3],-23.077+.133*cos(i),y+1.021,-6.26+.133*sin(i),.064,.078,.047,n=7)
+correspondence(-10.52,y+.909,-8.91)
+correspondence(-11.92,y+.909,6.451)
+# Small stacks and a pen pot sit clear of the ward key bank.
+for i in range(4):
+    box(patina,55.19,5.96+i*.038,-.18,.39,.036,.311)
+    box(linen,55.19,5.968+i*.038,-.187,.378,.02,.317)
+pillar(steel,55.616,5.955,-.294,.082,.135)
+for i in (-1,0,1):rod(ink,(55.616,6.032,-.294),(55.616+i*.05,6.268-.014*i,-.309+.019*i),.008)
+finish('49 • Travellers, music and unfinished business')

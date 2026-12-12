@@ -69,7 +69,38 @@ try {
         };
       if (monster >= 6) {
         const person = (id, x, z, yaw, ground = 5.54, mode = "work") =>
-          regalia(actor, { ...resident(id), x, z, yaw, mode }, ground, time, 3);
+          regalia(
+            actor,
+            { ...resident(id), x, z, yaw, mode },
+            ground,
+            time,
+            3,
+            undefined,
+            0,
+            undefined,
+            beams,
+          );
+        for (const mark of e.stations) {
+          if (
+            (monster === 11 && mark.kind === "keys" && mark.z > 0) ||
+            (monster === 12 && mark.kind === "supper") ||
+            (monster === 13 && mark.kind === "chart") ||
+            (monster === 14 && mark.kind === "cook")
+          ) {
+            const role = resident(mark.role);
+            regalia(
+              actor,
+              { ...role, yaw: mark.yaw },
+              mark.kind === "chart" ? 5.07 : 5.54,
+              time,
+              3,
+              undefined,
+              0,
+              { mark, weight: 1 },
+              beams,
+            );
+          }
+        }
         if (monster === 6) {
           person(9, 0, 2.7, Math.PI);
           person(13, 1.7, 1.2, -2.87);
@@ -89,7 +120,7 @@ try {
         }
       }
       const foreground = actor.size;
-      if (monster === 5) {
+      if (monster === 5 || monster === 15) {
         const person = survivor({ id: 0, character: 1, online: true });
         Object.assign(person, {
           x,
@@ -98,10 +129,11 @@ try {
           pitch,
           light: true,
           battery: 0.72,
-          slots: ["cutters", "", ""],
+          slots: [monster === 15 ? "hush" : "cutters", "", ""],
         });
         const camera = { eye: [x, y, z], pitch, yaw };
         const h = r.cast.animate(person, y - 1.64, 1, time, camera);
+        if (monster === 15) sleeves(actor, r.cast.matrices, 1, 9);
         hands(actor, person, h, beams, camera);
       }
       if (monster === 1 || monster === 2)
@@ -130,7 +162,7 @@ try {
         },
         actor,
         beams,
-        monster === 5 ? foreground : actor.size,
+        monster === 5 || monster === 15 ? foreground : actor.size,
       );
       const img = canvas.toDataURL("image/webp", 0.95);
       await r.gpu.queue.onSubmittedWorkDone();
@@ -139,12 +171,24 @@ try {
   });
   await fs.mkdir(".review", { recursive: true });
   const scenes = {
-    admissions: [56.95, 6.45, -2.62, 2.911, -0.55, 1, 4, 10],
+    record: [14.55, 11.38, 4.14, 2.18, -0.21, 0.36],
+    case: [25.42, 11.6, -5.27, 0.655, -0.362, 0.33],
+    billiards: [20.67, 7.17, -14.51, 0.73, -0.22, 0.15],
+    library: [-8.64, 7.18, 3.52, -2.36, -0.17, 0.23],
+    vanity: [17.79, 11.68, -7.12, -2.35, -0.19, 0.34],
+    groundWard: [60.44, 6.71, 1.76, -1.135, -0.12, 0.51, 4, 13],
+    chartsSide: [55.039, 6.57, -1.86, 1.96, -0.17, 0.24, 4, 13],
+    keys: [-24.65, 7, 3.98, -1.035, -0.221, 0.105, 4, 11],
+    feast: [9.42, 7.15, 1.45, 3.03, -0.21, 0.171, 4, 12],
+    charts: [58.31, 6.69, 0.99, -0.804, -0.217, 0.27, 4, 13],
+    service: [-21.42, 7.16, -5.61, -0.763, -0.129, 0.25, 4, 14],
+    hush: [0.16, 7.18, 5, 0, -0.165, 0.78, 4, 15],
+    admissions: [57.22, 6.67, -1.92, 3.04, -0.879, 0.15, 4, 10],
     assembly: [0, 7.16, 6.45, 0, -0.061, 0.45, 4, 6],
     inspection: [0, 7.18, 5, 0, -0.066, 0.36, 4, 7],
     orderly: [59, 6.69, 0.13, -1.04, -0.11, 0.75, 4, 8],
     casting: [-3.2, 16.18, 6.7, -0.67, -0.16, 1],
-    exchange: [-55.62, 6.66, -1.94, 0.12, -0.19, 1, 4, 9],
+    exchange: [-55.62, 6.66, -1.94, 0.12, -0.19, 0.23, 4, 9],
     crew: [13.27, 7.79, 172.95, -0.621, -0.216, 0, 4, 3],
     coats: [10.95, 3.8, 166.4, -0.54, -0.27, 0, 4, 4],
     equipment: [54, 6.71, 35.65, 0.18, -0.21, 1, 4, 5],

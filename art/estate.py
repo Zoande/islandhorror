@@ -35,6 +35,12 @@ class Barriers(list):
 blocks,lights=Barriers(),[]
 mats={}
 fixtures=[]
+# Actor approach marks live with the furniture. The walking capsule stays in
+# the aisle while the local rig settles into the actual seat.
+stations=[]
+def station(role,leg,index,kind,x,z,stopX,stopZ,yaw=0):
+    stations.append(dict(role=role,leg=leg,index=index,kind=kind,x=x,z=z,
+                         stopX=stopX,stopZ=stopZ,level=level,yaw=yaw))
 def fixture(kind,x,y,z,w=1,side=False,s=1):
     fixtures.append(dict(kind=kind,x=x,y=y,z=z,w=w,side=side,s=s,level=level))
 
@@ -385,5 +391,5 @@ with gzip.GzipFile(filename=str(root/'public/estate.bin'),mode='wb',mtime=0,comp
             for i in tri.vertices:
                 p=mesh.vertices[i].co
                 out.write(struct.pack('<6f4s',p.x,p.z,-p.y,n.x,n.z,-n.y,c))
-(root/'public/estate.json').write_text(json.dumps(dict(fixtures=fixtures,blocks=blocks,lights=lights,floors=floors,stairs=stairs),separators=(',',':')))
+(root/'public/estate.json').write_text(json.dumps(dict(stations=stations,fixtures=fixtures,blocks=blocks,lights=lights,floors=floors,stairs=stairs),separators=(',',':')))
 bpy.ops.wm.save_as_mainfile(filepath=str(root/'art/estate.blend'))

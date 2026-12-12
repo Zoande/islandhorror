@@ -1,3 +1,4 @@
+import { unpackHouse } from "../src/household.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -59,6 +60,10 @@ test(
     assert.ok((await extra.next()).remaining > 2);
     const frame = (await extra.next("frame")).state;
     assert.equal(frame.people.length, 6);
+    const members = unpackHouse(frame.members);
+    assert.equal(members.length, 15);
+    assert.equal(members[10].task, 0);
+    assert(frame.people.every((p) => p.robe === -1));
     assert.equal(frame.people[0].character, 2);
     // Contend for a single physical cell over two independent sockets.
     for (const c of [extra, b]) {
@@ -90,5 +95,25 @@ test(
     const drop = (await until(peers[2], (s) => s.moved.id0)).state;
     assert.equal(drop.moved.id0.kind, "battery");
     assert.equal(drop.people[winner].slots[0], "");
+    for (const c of [extra, b]) {
+      c.post({
+        type: "move",
+        motion: { ...frame.people[0], x: -55.28, z: -2.57 },
+      });
+      c.post({
+        type: "act",
+        action: { kind: "hold", id: "hanger", verb: "Wear patched robe" },
+      });
+    }
+    const views = await Promise.all(
+      [extra, b, peers[3]].map((c) => until(c, (s) => !s.spare)),
+    );
+    for (const { state } of views) {
+      assert.equal(state.people.filter((p) => p.robe === 15).length, 1);
+      assert.equal(
+        state.people.find((p) => p.robe === 15).id,
+        views[0].state.people.find((p) => p.robe === 15).id,
+      );
+    }
   },
 );

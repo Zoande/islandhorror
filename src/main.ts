@@ -40,6 +40,10 @@ const renderer = await createRenderer(canvas, mesh, [
   [10.78, 2.45, 165.74, 4, 0.93, 0.57, 0.29],
 ]).catch(bootError);
 const dynamic = new Mesh();
+const tasks = new Map<
+  number,
+  { mark: import("./world.ts").Station; weight: number }
+>();
 const nearbyPanels = new Mesh();
 let panelKey = "";
 // Cache the whole batch between interactions. A door in motion still
@@ -88,6 +92,7 @@ lobby.onStart = () => {
   keys.clear();
 };
 lobby.onLeave = () => {
+  tasks.clear();
   clearHud();
   panelKey = "";
   nearbyPanels.size = 0;
@@ -577,7 +582,26 @@ function frame(now: number) {
             speed: q.speed,
           }
         : m;
-      regalia(dynamic, pos, world.height(pos), lobby.time, d);
+      const mark = m.task === undefined ? undefined : estate.stations?.[m.task];
+      if (mark && !tasks.has(m.id)) tasks.set(m.id, { mark, weight: 0 });
+      const pose = tasks.get(m.id);
+      if (pose) {
+        pose.weight = clamp(
+          pose.weight + delta * (pose.mark === mark ? 1.39 : -3.52),
+        );
+        if (!pose.weight || m.mode === "sleep") tasks.delete(m.id);
+      }
+      regalia(
+        dynamic,
+        pos,
+        world.height(pos),
+        lobby.time,
+        d,
+        undefined,
+        0,
+        tasks.get(m.id),
+        beams,
+      );
     }
     const crew = [...(lobby.state?.people ?? lobby.people)].sort(
       (a, b) => +(a.id === lobby.id) - +(b.id === lobby.id),

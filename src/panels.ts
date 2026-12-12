@@ -74,7 +74,7 @@ export function panels(m: Mesh, fixtures: Fittings, t: number, eye: V) {
       return;
     const c = fixtures.changes[i],
       a = amount(c, t);
-    const { box } = joinery(m, x, y, z, f.side ? Math.PI / 2 : 0);
+    const { box, point } = joinery(m, x, y, z, f.side ? Math.PI / 2 : 0);
     if (k === "wire") {
       if (a > 0.5) {
         for (const s of [-1, 1])
@@ -108,12 +108,114 @@ export function panels(m: Mesh, fixtures: Fittings, t: number, eye: V) {
           0.012,
         );
         box(finish, 0, 0.12, h + s * 0.04, w - 0.075, 0.149, 0.014);
-        for (const v of [-1, 1])
-          box(pull, v * 0.091, 0.12, h + s * 0.07, 0.026, 0.046, 0.069);
-      }
-      box(pull, 0, 0.116, h + s * 0.102, 0.215, 0.03, 0.032);
+        if (f.metal) {
+          // Index frame and recessed finger cup on enamel filing drawers.
+          box(iron, 0, 0.148, h + s * 0.052, 0.242, 0.085, 0.023);
+          box(color(0xe4d8b7, 7), 0, 0.154, h + s * 0.066, 0.211, 0.047, 0.006);
+          box(steel, 0, 0.089, h + s * 0.084, 0.231, 0.044, 0.072);
+          box(iron, 0, 0.064, h + s * 0.074, 0.186, 0.018, 0.042);
+        } else if (f.paint === 0x3e261c || f.paint === 0x825333) {
+          // Turned rosettes with swinging bail pulls on dark joinery.
+          for (const u of [-1, 1]) {
+            const a = u * Math.min(w * 0.23, 0.151);
+            m.rod(
+              point(a, 0.139, h + s * 0.046),
+              point(a, 0.139, h + s * 0.078),
+              0.051,
+              0.032,
+              brass,
+              8,
+            );
+            m.rod(
+              point(a, 0.139, h + s * 0.076),
+              point(a * 0.78, 0.089, h + s * 0.118),
+              0.011,
+              0.013,
+              brass,
+              5,
+            );
+          }
+          box(
+            brass,
+            0,
+            0.089,
+            h + s * 0.117,
+            Math.min(w * 0.36, 0.237),
+            0.026,
+            0.025,
+          );
+          box(iron, 0, 0.163, h + s * 0.051, 0.019, 0.036, 0.008);
+        } else {
+          m.rod(
+            point(0, 0.121, h + s * 0.045),
+            point(0, 0.121, h + s * 0.098),
+            0.033,
+            0.021,
+            brass,
+            6,
+          );
+          m.rod(
+            point(0, 0.121, h + s * 0.098),
+            point(0, 0.121, h + s * 0.129),
+            0.05,
+            0.037,
+            color(0xcdbaa1, 4),
+            8,
+          );
+        }
+      } else box(pull, 0, 0.116, h + s * 0.102, 0.215, 0.03, 0.032);
       if (a) {
         box(teak, 0, 0.014, h - 0.34 * s, w, 0.03, 0.67);
+        const tray = h - 0.347 * s;
+        box(f.metal ? steel : pine, 0, 0.031, tray, w - 0.048, 0.007, 0.603);
+        if (!f.socket && d < 81 && w > 0.39) {
+          // Ordinary personal effects stay in the shallow tray when it moves.
+          if (i % 4 === 0) {
+            for (let j = 0; j < 3; j++)
+              box(
+                color(0xcdbea1, 7),
+                0.018 * j,
+                0.041 + 0.008 * j,
+                tray + 0.072 * s,
+                0.256,
+                0.007,
+                0.216,
+              );
+            for (let j = 0; j < 4; j++)
+              box(
+                iron,
+                0.021,
+                0.063,
+                tray + (0.051 + 0.018 * j) * s,
+                0.145,
+                0.003,
+                0.006,
+              );
+          } else if (i % 4 === 1) {
+            box(teak, 0, 0.076, tray, 0.024, 0.083, 0.614);
+            for (let j = 0; j < 4; j++)
+              box(
+                j % 2 ? steel : brass,
+                -0.059 - j * 0.026,
+                0.048,
+                tray + j * 0.036 * s,
+                0.016,
+                0.024,
+                0.219,
+              );
+          } else if (i % 4 === 2) {
+            for (let j = 0; j < 2; j++)
+              box(
+                j ? color(0xcab593, 7) : jade,
+                0,
+                0.057 + 0.045 * j,
+                tray + 0.039 * s,
+                w * 0.61,
+                0.044,
+                0.264,
+              );
+          }
+        }
         box(teak, 0, 0.098, h - 0.66 * s, w, 0.16, 0.03);
         for (const sign of [-1, 1])
           box(

@@ -59,7 +59,23 @@ def bureau(x,y,z,style='study',q=0,tag='',slot=1):
         if style=='vanity':
             mirror(x,y+.9,z-.41,1.19,1.34)
             for i in range(3):bottle(x-.85+i*.21,y+.88,z,patina if i else wine)
+        elif tag=='library':
+            # Leave the window clear, with a low book rest on the blotter.
+            for s in (-1,1):
+                box(c,x+s*.218,y+.886,z-.213,.048,.172,.051)
+                rod(brass,(x+s*.218,y+1.045,z-.213),(x+s*.218,y+.91,z-.037),.013)
+            for s in (-1,1):
+                a=x+s*.159
+                for b,d in ((leather,.171),(paper,.159)):
+                    h=y+(.906 if b==leather else .918)
+                    face(b,(a-d,h,z+.051),(a+d,h,z+.051),(a+d,h+.164,z-.24),(a-d,h+.164,z-.24))
+                for i in range(7):
+                    box(ink,a,y+.944+i*.018,z+.01-i*.032,.21,.005,.006)
+            pile(x+.81,y+.89,z+.11,3)
         elif style in ('study','registrar','gate'):
+            for s in (-1,1):
+                box(c,x+s*(w*.5-.031),y+.88,z-.34,.062,.28,.284)
+                rod(brass,(x+s*(w*.5-.031),y+.89,z-.194),(x+s*(w*.5-.031),y+1.174,z-.041),.018)
             box(c,x,y+1.1,z-.41,w,1.04,.092)
             for j in range(3):box(c,x,y+1.14+j*.45,z-.28,w,.04,.32)
             for i in range(7):

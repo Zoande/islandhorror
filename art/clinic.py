@@ -19,6 +19,7 @@ openwall(62.5,-11,17,False,[-5,2.5],y,enamel)
 openwall(61.94,-7,8,True,[0],y,porcelain)
 # Public side
 bureau(56.24,y,-.19,'nurse',2,'admissions')
+station(5,0,0,"chart",56.24,-1.05,56.24,-1.23,pi)
 box(enamel,54.89,y,-1.23,.41,1.04,1.43,0)
 box(lime,54.89,y+1.04,-1.23,.5,.067,1.43)
 for w,h in ((.108,.434),(.434,.108)):box(wine,56.21,y+.58-h/2,.222,w,h,.023)

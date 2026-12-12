@@ -11,6 +11,7 @@ import {
 import type { Estate } from "./world.ts";
 import { clamp, smooth } from "./world.ts";
 import type { Camera } from "./render.ts";
+import { unpackHouse } from "./household.ts";
 import { PoseBuffer } from "./motion.ts";
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -225,7 +226,10 @@ export class Lobby {
         } else if (!this.ready) this.enter(r.remaining);
       }
       if (m.type === "frame") {
-        const f: Snapshot = m.state;
+        const f: Snapshot = {
+          ...m.state,
+          members: unpackHouse(m.state.members),
+        };
         this.state = f;
         this.last = clock();
         for (const p of [...f.people, f.keeper]) {

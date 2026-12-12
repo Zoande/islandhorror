@@ -168,7 +168,7 @@ export async function createRenderer(
   });
   new Uint32Array(bank.getMappedRange()).set(new Uint32Array(grid.buffer));
   bank.unmap();
-  const frame = new Float32Array(176 + 84 * 16 + 6 * 8);
+  const frame = new Float32Array(176 + 84 * 16 + 10 * 8);
   const uniform = gpu.createBuffer({
     size: frame.byteLength,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
@@ -378,7 +378,7 @@ export async function createRenderer(
       nearby.slice(0, 12).forEach((l, i) => frame.set([...l, 0], 80 + i * 8));
       frame.set(cast.matrices, 176);
       frame.fill(0, 1520);
-      beams.slice(0, 6).forEach((beam, i) => frame.set(beam, 1520 + i * 8));
+      beams.slice(0, 10).forEach((beam, i) => frame.set(beam, 1520 + i * 8));
       gpu.queue.writeBuffer(uniform, 0, frame);
       upload(actors, dynamic);
       const cmd = gpu.createCommandEncoder();

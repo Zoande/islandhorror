@@ -20,7 +20,17 @@ export type Stair = {
   y: number;
   low: number;
 };
+export type Station = Required<Point> & {
+  role: number;
+  leg: number;
+  index: number;
+  kind: "supper" | "keys" | "chart" | "cook" | "fold";
+  stopX: number;
+  stopZ: number;
+  yaw: number;
+};
 export type Estate = {
+  stations?: Station[];
   cover?: number[][];
   fixtures?: import("./fittings.ts").Fixture[];
   stairs?: Stair[];

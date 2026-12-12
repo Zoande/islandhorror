@@ -96,7 +96,9 @@ export function prop(
     post(c, -0.105, 0.121, 0.009);
     for (let j = 0; j < 3; j++)
       b(c, 0.014, -0.098 + 0.019 * j, 0, 0.035, 0.01, 0.014);
-    b(k === "ward" ? enamel : green, -0.034, 0.083, 0, 0.068, 0.036, 0.012);
+    b(k === "ward" ? enamel : green, -0.052, 0.083, 0, 0.096, 0.054, 0.014);
+    for (const s of [-1, 1])
+      b(bone, -0.057, 0.084, s * 0.008, 0.038, 0.009, 0.002);
   } else if (k === "kit" || k === "matches") {
     const h = k === "kit" ? 1 : 0.51;
     b(k === "kit" ? green : enamel, 0, 0, 0, 0.28 * h, 0.19 * h, 0.093 * h);

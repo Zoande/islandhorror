@@ -2,7 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Round } from "../src/round.ts";
-import { hook, spare, memberVerb } from "../src/household.ts";
+import {
+  packHouse,
+  unpackHouse,
+  hook,
+  spare,
+  memberVerb,
+} from "../src/household.ts";
 import { focus } from "../src/interaction.ts";
 import { distance } from "../src/world.ts";
 
@@ -130,6 +136,11 @@ test("all fifteen walk a continuous bell cycle through doors, stairs and service
   const r = game(),
     h = r.household;
   assert.equal(h.list.length, 15);
+  const jobs = new Set();
+  assert.deepEqual(
+    unpackHouse(JSON.parse(JSON.stringify(packHouse(h.snapshot())))),
+    h.snapshot(),
+  );
   const last = h.snapshot(),
     moves = h.list.map(() => 0);
   let laundry = false,
@@ -140,6 +151,8 @@ test("all fifteen walk a continuous bell cycle through doors, stairs and service
     assert(r.sim.world.free(m.x, m.z, 0.28, m.level), String(m.id));
   for (let i = 0; i < 480 * 60; i++) {
     r.tick();
+    if (i % 30 === 0)
+      for (const m of h.snapshot()) if (m.task !== undefined) jobs.add(m.task);
     for (const m of h.list) {
       const from = last[m.id],
         d = distance(from, m);
@@ -156,6 +169,10 @@ test("all fifteen walk a continuous bell cycle through doors, stairs and service
     }
   }
   assert(
+    jobs.size === estate.stations.length,
+    "unvisited work station " + [...jobs],
+  );
+  assert(
     moves.every((d) => d > 70),
     moves.join(","),
   );
@@ -167,4 +184,23 @@ test("all fifteen walk a continuous bell cycle through doors, stairs and service
     r.effects.filter((e) => e.sound === "assembly").length,
     3 + Number(r.time >= 480),
   );
+});
+test("a witnessed theft sends the Keeper to the last sighting, never redirects a drag", () => {
+  const r = game(),
+    [p, other] = r.people,
+    h = r.household,
+    n = h.list[9],
+    k = r.sim.enemy;
+  Object.assign(p, { x: n.x, z: n.z - 2.5, immune: 0 });
+  Object.assign(k, { x: n.x, z: n.z + 1, level: 0 });
+  h.witness(r, p);
+  h.perceive(r, n);
+  assert.equal(n.mode, "call");
+  assert.equal(k.mode, "inspect");
+  const old = { x: p.x, z: p.z, level: 0 };
+  assert.deepEqual(k.target, old);
+  p.z -= 1;
+  other.status = "taken";
+  h.report(r, h.list[13], p, -1);
+  assert.deepEqual(k.target, old);
 });

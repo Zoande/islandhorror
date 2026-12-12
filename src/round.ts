@@ -139,7 +139,13 @@ export class Round {
       light: !p.hidden && !!light && p.battery > 0,
     });
   }
-  noise(at: Point, sound: string, radius: number, owner = -1) {
+  noise(
+    at: Point,
+    sound: string,
+    radius: number,
+    owner = -1,
+    sighting?: Point,
+  ) {
     const q = { x: at.x, z: at.z, level: at.level ?? 0 };
     this.effects.push({ at: q, sound, owner });
     if (sound === "glass" || sound === "ring")
@@ -154,6 +160,14 @@ export class Round {
       k.mode !== "chase" &&
       d < radius * (k.level !== q.level ? 0.27 : s.world.clear(k, q) ? 1 : 0.63)
     ) {
+      if (sighting) {
+        // A report goes stale at the corner. No tracking through the wall.
+        k.seek(
+          { x: sighting.x, z: sighting.z, level: sighting.level ?? 0 },
+          "inspect",
+        );
+        return;
+      }
       const spread = sound === "step" ? Math.min(3, d * 0.21) : 0;
       k.seek(
         {
@@ -324,6 +338,8 @@ export class Round {
       } else this.drops[key] = this.moved[key] = null;
       p.slots[slot] = d.kind;
       p.selected = slot;
+      if (d.kind === "ward" || d.kind === "staff" || d.kind === "hush")
+        this.household.witness(this, p);
       this.gesture(p, "take");
       this.noise(p, "click", 2);
       return;

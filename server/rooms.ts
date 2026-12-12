@@ -1,3 +1,4 @@
+import { packHouse } from "../src/household.ts";
 import { randomInt, randomUUID } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
 import { createServer, type RequestListener } from "node:http";
@@ -203,9 +204,10 @@ export function serve(
       if (!r.round || now < r.start || !r.members.some((m) => m.socket))
         continue;
       for (let i = 0; i < 3; i++) r.round.tick();
+      const state = r.round.snapshot();
       const frame = JSON.stringify({
         type: "frame",
-        state: r.round.snapshot(),
+        state: { ...state, members: packHouse(state.members) },
       });
       for (const { socket } of r.members)
         if (socket?.readyState === 1 && socket.bufferedAmount < 64000)

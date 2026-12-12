@@ -1,4 +1,6 @@
 import { type V, type Mesh, color, add, scale } from "./geometry.ts";
+import type { Station } from "./world.ts";
+import type { Beam } from "./equipment.ts";
 import { joinery } from "./panels.ts";
 import { type Member, watcher, guest, hook, spare } from "./household.ts";
 const { cos, sin, PI } = Math;
@@ -62,6 +64,15 @@ export function hanging(mesh: Mesh) {
   b(thread, 0.072, 1.02, -0.054, 0.155, 0.191, 0.021);
   for (let i = 0; i < 5; i++)
     b(tear, 0.013 + i * 0.03, 1.095, -0.068, 0.011, 0.036, 0.009);
+  for (const s of [-1, 1])
+    mesh.rod(
+      p(0, 1.94, 0.014),
+      p(s * 0.161, 1.715, -0.012),
+      0.016,
+      0.031,
+      black,
+      5,
+    );
   mesh.blob(p(0, 1.675, -0.092), [0.113, 0.158, 0.087], wax);
   for (const i of [-1, 1])
     mesh.blob(p(i * 0.048, 1.71, -0.166), [0.033, 0.013, 0.012], black, 6);
@@ -77,8 +88,19 @@ export function regalia(
   range: number,
   hands?: V[],
   crouch = 0,
+  pose?: { mark: Station; weight: number },
+  beams?: Beam[],
 ) {
-  const { id, x, z, yaw, mode } = m;
+  const { id, mode } = m;
+  const mark = pose?.mark,
+    mixPose = pose?.weight ?? 0;
+  const x = m.x + ((mark?.x ?? m.x) - m.x) * mixPose,
+    z = m.z + ((mark?.z ?? m.z) - m.z) * mixPose;
+  const turn = (mark?.yaw ?? m.yaw) - m.yaw;
+  const yaw = m.yaw + Math.atan2(sin(turn), cos(turn)) * mixPose;
+  const job = mark?.kind;
+  const seated = job === "keys" || job === "supper" ? mixPose : 0;
+  const drop = seated * (job === "keys" ? 0.386 : 0.295);
   const near = range < 13,
     mid = range < 27,
     sleep = mode === "sleep",
@@ -106,8 +128,9 @@ export function regalia(
       h * v +
         (v > 0.45 ? dy : 0) -
         Math.min(1, v) * crouch * 0.59 -
+        drop * Math.max(0, Math.min(1, (v - 0.44) / 0.49)) -
         (sleep ? 0.95 : 0),
-      w,
+      w - seated * Math.max(0, Math.min(1, (0.95 - v) / 0.39)) * 0.354,
     );
   const col = bare ? ink : swatches[id],
     trim = bare ? black : braid(id);
@@ -118,7 +141,9 @@ export function regalia(
   for (const s of [-1, 1]) {
     const f = s * stride;
     const ankle = p(s * 0.105, 0.104 + Math.max(0, f) * 0.124, f * 0.211);
-    line(ankle, p(s * 0.102, 0.91, 0), 0.059, black, 0.098);
+    const knee = p(s * 0.105, 0.51, 0);
+    line(ankle, knee, 0.059, black, 0.075);
+    line(knee, p(s * 0.102, 0.91, 0), 0.075, black, 0.098);
     line(
       ankle,
       p(s * 0.105, 0.062 + Math.max(0, f) * 0.124, f * 0.211 - 0.163),
@@ -156,6 +181,12 @@ export function regalia(
   let low = ring(hem, bare ? 0.202 : 0.36, bare ? 0.17 : 0.317);
   for (const [v, w, d, c] of [
     [hem + 0.024, bare ? 0.206 : 0.36, bare ? 0.167 : 0.314, trim],
+    ...(seated > 0
+      ? [
+          [0.54, 0.21, 0.169, col],
+          [0.81, 0.192, 0.151, col],
+        ]
+      : []),
     [0.94, 0.17, 0.142, col],
     [1, 0.175, 0.149, shadow],
     [1.365, 0.254, 0.169, col],
@@ -339,12 +370,17 @@ export function regalia(
     line(mask(0, -0.085, -0.077), mask(0, 0.087, -0.064), 0.078, shadow, 0.102);
   if (!mid) return;
   const tray =
-    [0, 1, 2, 3, 5, 8].includes(id) && !hands && !bare && !sleep && !alert;
+    [0, 1, 2, 3, 5, 8].includes(id) &&
+    !job &&
+    !hands &&
+    !bare &&
+    !sleep &&
+    !alert;
   for (const s of [-1, 1]) {
     const bearing = sentry && s === 1,
       signal = alert && s < 0;
     const task = mode === "work" ? sin(t * 2.81) * 0.036 : 0;
-    const hand =
+    let hand =
       hands?.[s < 0 ? 0 : 1] ??
       (sleep
         ? p(s * 0.303, 0.78, 0)
@@ -357,6 +393,25 @@ export function regalia(
               : wine
                 ? p(s * 0.061, 1.08 + task, -0.212)
                 : p(s * 0.282, 0.801 + task, -0.087 - s * stride * 0.21));
+    if (job) {
+      const cycle = sin(t * 3 + s * 2),
+        reach = cos(t * 3.3 + s);
+      const target =
+        job === "keys"
+          ? p(s * 0.196 + cycle * 0.125, 1.252 + 0.025 * reach, -0.619)
+          : job === "supper"
+            ? p(s * 0.161, 1.267 + 0.055 * cycle, -0.433)
+            : job === "chart"
+              ? p(s * 0.134 + 0.05 * cycle, 0.974 + 0.032 * reach, -0.61)
+              : job === "cook"
+                ? p(s * 0.19 + cycle * 0.068, 1.159 + 0.069 * reach, -0.61)
+                : p(s * (0.161 + 0.091 * reach), 0.995 + 0.084 * cycle, -0.534);
+      hand = mix(hand, target, mixPose);
+      if (s > 0 && job === "chart")
+        line(hand, add(hand, [0.04, -0.119, 0.05]), 0.008, black);
+      if (s > 0 && job === "cook")
+        line(hand, add(hand, [0, -0.116, -0.061]), 0.015, brass, 0.036);
+    }
     const shoulder = p(s * 0.211, 1.328, 0);
     const elbow = add(mix(shoulder, hand, 0.54), [
       cos(yaw) * s * 0.063,
@@ -368,6 +423,17 @@ export function regalia(
     line(mix(elbow, hand, 0.8), mix(elbow, hand, 0.91), 0.092, trim, 0.088);
     bead(hand, 0.066, shadow);
     if (bearing) {
+      if (beams)
+        beams.push([
+          hand[0],
+          hand[1] - 0.239,
+          hand[2],
+          3.72,
+          0.38 + 0.017 * sin(17 * t),
+          0.161,
+          0.043,
+          0,
+        ]);
       const at = (u: number, v: number, w = 0) => add(hand, [u, v, w]);
       for (const side of [-1, 1]) {
         line(hand, at(side * 0.088, -0.13), 0.008, brass);

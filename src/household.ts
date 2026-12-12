@@ -6,6 +6,7 @@ import {
   type Point,
   type Block,
   type Estate,
+  type Station,
 } from "./world.ts";
 import { angle, wrap, step } from "./simulation.ts";
 import { lock } from "./fittings.ts";
@@ -320,6 +321,7 @@ export type Member = Required<Point> & {
   speed: number;
   mode: "work" | "walk" | "look" | "call" | "sleep" | "search";
   bare: boolean;
+  task?: number;
 };
 type Worker = Member & {
   goal: Point;
@@ -386,6 +388,12 @@ export class Household {
   list: Worker[] = [];
   spareAvailable = true;
   plan: World;
+  stations: Station[];
+  station(m: Worker) {
+    return this.stations.find(
+      (a) => a.role === m.id && a.leg === m.leg && a.index === m.index,
+    );
+  }
   count = 0;
   nextRoute = 0;
   nextBell = 120;
@@ -405,10 +413,19 @@ export class Household {
           1,
           f.level,
         ]);
+    this.stations = data.stations ?? [];
     this.plan = new World({ ...data, blocks: [...data.blocks, ...walls] });
     if (!data.fixtures?.some((f) => f.socket === "admissions")) return;
     for (let id = 0; id < posts.length; id++) {
-      const m = resident(id);
+      const m = resident(id),
+        a = this.station(m);
+      if (a) {
+        m.x = a.stopX;
+        m.z = a.stopZ;
+        m.level = a.level;
+        m.goal = point([m.x, m.z, m.level]);
+        m.yaw = m.taskYaw = a.yaw;
+      }
 
       if (!this.plan.free(m.x, m.z, 0.3, m.level)) {
         for (let r = 0.25; r < 3; r += 0.25) {
@@ -425,16 +442,25 @@ export class Household {
     }
   }
   snapshot(): Member[] {
-    return this.list.map(({ id, x, z, level, yaw, speed, mode, bare }) => ({
-      id,
-      x: Math.round(x * 100) / 100,
-      z: Math.round(z * 100) / 100,
-      level,
-      yaw: Math.round(yaw * 100) / 100,
-      speed,
-      mode,
-      bare,
-    }));
+    return this.list.map((m) => {
+      const { id, x, z, level, yaw, speed, mode, bare } = m;
+      const a = mode === "work" && !bare && this.station(m);
+      const task =
+        a && level === a.level && Math.hypot(x - a.stopX, z - a.stopZ) < 0.59
+          ? this.stations.indexOf(a)
+          : undefined;
+      return {
+        task,
+        id,
+        x: Math.round(x * 100) / 100,
+        z: Math.round(z * 100) / 100,
+        level,
+        yaw: Math.round(yaw * 100) / 100,
+        speed,
+        mode,
+        bare,
+      };
+    });
   }
   returnRobe(p: Survivor) {
     if (p.robe === spare) this.spareAvailable = true;
@@ -543,7 +569,7 @@ export class Household {
     m.doubt = 0;
     m.target = -1;
     m.known.set(token, t + 50);
-    r.noise(m, "cry", 26);
+    r.noise(m, "cry", 26, -1, p);
     // Only the closest Watcher in earshot receives a location. They search the
     // sighting, never a pointer to a player behind a wall.
     const sentry = this.list
@@ -565,7 +591,7 @@ export class Household {
       m.until = t + 1.6;
       if (t > this.lastMessage + 7) {
         this.lastMessage = t;
-        r.noise(m, "bell", 58);
+        r.noise(m, "bell", 58, -1, p);
       }
     }
   }
@@ -680,6 +706,11 @@ export class Household {
     const station = posts[m.id][leg][m.index];
     m.goal = point(station);
     m.taskYaw = station[3] ?? 0;
+    const a = this.station(m);
+    if (a) {
+      m.goal = { x: a.stopX, z: a.stopZ, level: a.level };
+      m.taskYaw = a.yaw;
+    }
     m.path = [];
     m.investigate = 0;
     m.stuck = 0;
@@ -752,7 +783,8 @@ export class Household {
       m.mode = "work";
       m.stuck = 0;
       m.yaw = m.taskYaw;
-      if (m.id === 10 && m.x < -20) r.noise(m, "music", 0);
+      if (this.station(m)?.kind === "keys" && distance(m, m.goal) < 0.6)
+        r.noise(m, "music", 0);
       if (m.id === 5 || m.id === 6) r.noise(m, "metal", 0);
       return;
     }
@@ -841,4 +873,44 @@ export class Household {
       if ((m.id + frame) % 3 === 0) this.step(r, m);
     }
   }
+}
+
+// Stateless packets keep reconnects simple. Avoid repeating keys for the
+// fifteen roles at 20 Hz. Task indices refer to the Blender station table.
+type MemberPacket = readonly [
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  Member["mode"],
+  boolean,
+  number | null,
+];
+export function packHouse(list: Member[]): MemberPacket[] {
+  return list.map((m) => [
+    m.id,
+    m.x,
+    m.z,
+    m.level,
+    m.yaw,
+    m.speed,
+    m.mode,
+    m.bare,
+    m.task ?? null,
+  ]);
+}
+export function unpackHouse(rows: MemberPacket[]): Member[] {
+  return rows.map(([id, x, z, level, yaw, speed, mode, bare, task]) => ({
+    id,
+    x,
+    z,
+    level,
+    yaw,
+    speed,
+    mode,
+    bare,
+    task: task ?? undefined,
+  }));
 }
