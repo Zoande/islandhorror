@@ -149,8 +149,12 @@ export function evacuate(r: Round, reason: "alarm" | "power" | "call") {
     n.sail = r.time + 240;
     r.noise({ x: 94, z: -22, level: 0 }, "assembly", 0);
     r.sim.trail.length = 0;
+    // The alarm report and the engine start override this first sweep.
+    const [x, , z] = reason === "power" ? waypoints.power : waypoints.signal;
+    r.sim.enemy.seek({ x, z, level: 0 }, "inspect");
     for (const p of r.people) {
       p.alarm = 0;
+      p.guarding = p.guardHeld = false;
       p.scrutiny = {};
       p.compromised = false;
       p.recognized = [];
@@ -176,6 +180,7 @@ export const waypoints: Record<string, [number, number, number, number?]> = {
   v0: [22.46, 2.65, 128.12],
   v1: [23.06, 2.65, 128.12],
   v2: [23.66, 2.65, 128.12],
+  supper: [9.77, 6.38, 3.15],
   music: [-26.84, 6.37, 2.78],
   log: [4.19, 15.65, 7, 2],
   screen: [12.79, 16.12, 2.21, 2],
@@ -190,6 +195,8 @@ export function operation(
     hold = (hold: string, seconds = 1.1) => ({ id, hold, seconds }),
     read = (description: string) => ({ id, hold: "Inspect", description });
   switch (key) {
+    case "supper":
+      return { id, tap: p.dining ? "Stand up" : "Take a place at supper" };
     case "music":
       return { id, tap: p.seated ? "Stand up" : "Sit at piano" };
     case "log":
@@ -299,9 +306,30 @@ export function interact(r: Round, p: Survivor, a: Intent) {
   r.gesture(p, "action");
   r.noise(p, "click", 4);
   switch (key) {
+    case "supper":
     case "music":
-      if (!p.seated && r.people.some((q) => q.online && q.seated)) return;
+      if (!p.seated && key === "supper") {
+        // Use the walkable strip immediately behind the chair for navigation.
+        const place = { x: 9.77, z: 2.4, level: 0 };
+        if (p.drag >= 0 || !r.sim.world.clear(p, place)) return;
+      }
+      if (
+        !p.seated &&
+        r.people.some(
+          (q) => q.online && q.seated && q.dining === (key === "supper"),
+        )
+      )
+        return;
       p.seated = !p.seated;
+      p.dining = p.seated && key === "supper";
+      if (p.dining) {
+        p.x = 9.77;
+        p.z = 2.4;
+        p.crouch = p.lift = 0;
+        p.epoch++;
+      }
+      p.guarding = false;
+      p.light = false;
       p.speed = 0;
       p.aim = false;
       break;

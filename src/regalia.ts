@@ -128,7 +128,8 @@ export function regalia(
     z = m.z + ((mark?.z ?? m.z) - m.z) * mixPose;
   const turn = (mark?.yaw ?? m.yaw) - m.yaw;
   const yaw = m.yaw + Math.atan2(sin(turn), cos(turn)) * mixPose;
-  const job = mark?.kind;
+  const intent = !hands ? m.intent : undefined;
+  const job = intent ? undefined : mark?.kind;
   const seated = job === "keys" || job === "supper" ? mixPose : 0;
   const drop = seated * (job === "keys" ? 0.386 : 0.295);
   const near = range < 13,
@@ -160,7 +161,9 @@ export function regalia(
         Math.min(1, v) * crouch * 0.59 -
         drop * Math.max(0, Math.min(1, (v - 0.44) / 0.49)) -
         (sleep ? 0.95 : 0),
-      w - seated * Math.max(0, Math.min(1, (0.95 - v) / 0.39)) * 0.354,
+      w +
+        (intent === "flinch" ? 0.14 : 0) * Math.max(0, v - 0.54) -
+        seated * Math.max(0, Math.min(1, (0.95 - v) / 0.39)) * 0.354,
     );
   const staff = !wine && !sentry,
     guard = security(id),
@@ -354,7 +357,20 @@ export function regalia(
   }
   const head = 1.606 + (inspect ? 0.038 : 0.011 * sin(t * 1.14));
   const shift = inspect ? -0.091 : -0.021;
-  const mask = (u: number, v: number, w: number) => p(u, head + v, w + shift);
+  // A working actor can turn their head without sliding out of a chair.
+  const glance =
+    inspect && mark
+      ? Math.max(
+          -0.84,
+          Math.min(0.84, Math.atan2(sin(m.yaw - yaw), cos(m.yaw - yaw))),
+        )
+      : 0;
+  const mask = (u: number, v: number, w: number) =>
+    p(
+      u * cos(glance) - w * sin(glance),
+      head + v,
+      w * cos(glance) + u * sin(glance) + shift,
+    );
   // Tailored staff coats and porcelain half masks.
   if (staff || portrait) {
     const skin = color(id % 3 ? 0x89563d : 0x9b7660, 7);
@@ -494,7 +510,13 @@ export function regalia(
   }
   if (!mid) return;
   const tray =
-    [1, 2, 3, 5, 8].includes(id) && !job && !hands && !bare && !sleep && !alert;
+    [1, 2, 3, 5, 8].includes(id) &&
+    !job &&
+    !hands &&
+    !bare &&
+    !sleep &&
+    !alert &&
+    !intent;
   for (const s of [-1, 1]) {
     const bearing = sentry && s === 1,
       signal = alert && s < 0;
@@ -535,6 +557,36 @@ export function regalia(
         line(hand, add(hand, [0.04, -0.119, 0.05]), 0.008, black);
       if (s > 0 && job === "cook")
         line(hand, add(hand, [0, -0.116, -0.061]), 0.015, brass, 0.036);
+    }
+    if (intent === "run")
+      hand = p(s * 0.245, 1.04 + 0.125 * s * stride, -0.17 - s * stride * 0.32);
+    if (intent === "flinch") hand = p(s * 0.154, 1.43 + 0.06 * s, -0.22);
+    if (intent === "signal" && s < 0) hand = p(-0.14, 1.58, -0.16);
+    if (intent === "wind") {
+      const extend = Math.max(0, 1 - Math.abs((m.beat ?? time) - time) / 0.24);
+      hand =
+        s > 0
+          ? p(0.32 - 0.21 * extend, 1.41, -0.09 - 0.68 * extend)
+          : p(-0.157, 1.33, -0.37);
+    }
+    if (intent === "aim" || intent === "fire") {
+      const recoil = intent === "fire" ? 0.12 : 0;
+      hand = p(0.065 * s, 1.405 + recoil, -0.55 + recoil);
+      if (s > 0) {
+        const tip = p(0.065, 1.493 + recoil, -0.785 + recoil);
+        line(
+          p(0.065, 1.493 + recoil, -0.47 + recoil),
+          tip,
+          0.057,
+          black,
+          0.046,
+        );
+        line(hand, p(0.065, 1.49 + recoil, -0.55 + recoil), 0.052, shadow);
+        if (recoil) {
+          bead(tip, 0.103, flame);
+          beams?.push([...tip, 5, 1, 0.47, 0.18, 0]);
+        }
+      }
     }
     const shoulder = p(s * 0.211, 1.328, 0);
     const elbow = add(mix(shoulder, hand, 0.54), [

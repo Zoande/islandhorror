@@ -96,6 +96,8 @@ export class Keeper {
   scan = 0;
   anchor = pos(0, -1);
   seed = rng(391);
+  // One guess based on two visible positions. No live target after contact breaks.
+  lead?: ReturnType<typeof pos>;
   seek(goal: Point, mode: Mode) {
     if (
       this.target.level !== goal.level ||
@@ -103,6 +105,11 @@ export class Keeper {
       mode !== this.mode
     )
       this.repath = 0;
+    if (
+      mode !== "chase" &&
+      !(mode === "inspect" && this.mode === "chase" && goal === this.target)
+    )
+      this.lead = undefined;
     this.target = copy(goal);
     this.mode = mode;
     this.pause = 0;
@@ -127,6 +134,22 @@ export class Keeper {
       if (this.mode !== "chase" && sim.time > sim.lastAlert + 5) {
         sim.cues.push("alert");
         sim.lastAlert = sim.time;
+      }
+      const travel = distance(p, this.target);
+      this.lead = undefined;
+      if (
+        this.mode === "chase" &&
+        p.level === this.target.level &&
+        travel > 0.11 &&
+        travel < 1.6
+      ) {
+        const scale = Math.min(3.8, travel * 5) / travel;
+        const next = pos(
+          p.x + (p.x - this.target.x) * scale,
+          p.z + (p.z - this.target.z) * scale,
+          p.level,
+        );
+        if (w.clear(p, next, true)) this.lead = next;
       }
       this.seek(p, "chase");
       return;
@@ -204,18 +227,26 @@ export class Keeper {
       } else {
         if (this.mode === "chase") return;
         if (this.searches > 0) {
-          const a = this.seed() * Math.PI * 2,
-            r = 2 + this.seed() * 6;
-          this.searches--;
-          this.seek(
-            pos(
+          let next = this.lead;
+          const trailing = !!next;
+          // Prefer the last visible direction, then sweep plausible places
+          // behind cover. Skip destinations inside furniture and solid walls.
+          for (let attempt = 0; !next && attempt < 10; attempt++) {
+            const a = this.seed() * Math.PI * 2,
+              r = 2 + this.seed() * 6;
+            const candidate = pos(
               this.anchor.x + Math.sin(a) * r,
               this.anchor.z + Math.cos(a) * r,
               this.anchor.level,
-            ),
-            "search",
-          );
-          this.pause = 0.45 + this.seed() * 0.95;
+            );
+            if (!world.free(candidate.x, candidate.z, 0.32, candidate.level))
+              continue;
+            if (attempt < 4 && world.clear(this.anchor, candidate)) continue;
+            next = candidate;
+          }
+          this.searches--;
+          this.seek(next ?? this.anchor, "search");
+          this.pause = trailing ? 0.14 : 0.45 + this.seed() * 0.95;
         } else {
           this.seek(patrol[this.next++ % patrol.length], "patrol");
           this.pause = 0.44;

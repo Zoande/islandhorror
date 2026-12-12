@@ -1,11 +1,5 @@
 import { confront, sleep } from "./encounters.ts";
-import {
-  changeCover,
-  discover,
-  cancel,
-  relay,
-  updateIncidents,
-} from "./incidents.ts";
+import { changeCover, discover, relay, updateIncidents } from "./incidents.ts";
 import { cycle, exposure, onPier, type Night } from "./departure.ts";
 import type { Round, Survivor } from "./round.ts";
 import {
@@ -27,8 +21,6 @@ import {
   security,
   watcher,
   senior,
-  fighter,
-  tool,
   identity,
   suspicion,
 } from "./etiquette.ts";
@@ -513,6 +505,7 @@ export type Worker = Member & {
   lastReport: number;
   taskYaw: number;
   investigate: number;
+  sweepUntil: number;
   missing: boolean;
   hurt: number;
   hits: number;
@@ -549,6 +542,7 @@ export function resident(id: number): Worker {
     challenge: 0,
     lastReport: -90,
     investigate: 0,
+    sweepUntil: 0,
     missing: false,
     hurt: -10,
     hits: 0,
@@ -578,7 +572,7 @@ export const memberVerb = (p: Survivor, m: Member) => {
 };
 export class Household {
   night?: Night;
-  lastSight?: Required<Point>;
+  lastSight = new Map<number, Required<Point>>();
   // An appointment persists until reached. It may be interrupted by a door,
   // local investigation or sleep and is resumed on the next staggered tick.
   appointment(r: Round, m: Worker): Stop | undefined {
@@ -706,12 +700,13 @@ export class Household {
       }
       if (m.rival >= 0 && !m.incident) {
         m.rival = -1;
-        this.inspect(m, m.mark, t + 8);
+        if (!porter) this.inspect(m, m.mark, t + 8);
       }
       m.attack = 0;
       if (m.intent !== "run" && m.intent !== "signal") m.intent = undefined;
       return false;
     }
+    if (porter) m.rival = p.id;
     confront(r, m, p, dt, porter);
     return true;
   }
@@ -778,7 +773,10 @@ export class Household {
       .filter((m) => !m.gone)
       .map((m) => {
         const { id, x, z, level, yaw, speed, mode, bare } = m;
-        const a = mode === "work" && !bare && this.station(m);
+        const a =
+          (mode === "work" || (mode === "look" && !m.intent && m.doubt > 0)) &&
+          !bare &&
+          this.station(m);
         const task =
           a && level === a.level && Math.hypot(x - a.stopX, z - a.stopZ) < 0.59
             ? this.stations.indexOf(a)
@@ -925,9 +923,35 @@ export class Household {
   inspect(m: Worker, at: Point, end: number) {
     m.goal = { x: at.x, z: at.z, level: at.level };
     m.investigate = end;
+    m.sweepUntil = 0;
     m.path = [];
     m.until = 0;
     m.stuck = 0;
+  }
+  // A noise gives the room a location, never the identity of the maker.
+  disturbance(r: Round, at: Point, radius: number) {
+    for (const n of this.list) {
+      if (
+        n.gone ||
+        n.mode === "sleep" ||
+        n.incident ||
+        n.rival >= 0 ||
+        n.doubt > 0 ||
+        n.level !== at.level ||
+        n.hurt + 0.32 > r.time ||
+        distance(n, at) > radius ||
+        (n.id === 0 && !n.trained)
+      )
+        continue;
+      const clear = r.sim.world.clear(n, at);
+      if (!clear && distance(n, at) > radius * 0.46) continue;
+      if (senior(n.id) && !watcher(n.id) && !n.investigate)
+        this.inspect(n, at, r.time + 9);
+      else if (clear && !n.investigate) {
+        n.yaw = angle(n, at);
+        n.until = Math.max(n.until, r.time + 1.35);
+      }
+    }
   }
   distract(r: Round, at: Point) {
     for (const m of this.list) {
@@ -1021,7 +1045,11 @@ export class Household {
       const now = clamp(before + (rate > 0 ? rate * 0.2 : -0.116));
       if (now > 0) p.scrutiny[m.id] = now;
       else delete p.scrutiny[m.id];
-      if (now >= 1 && t > m.lastReport + 5) {
+      if (
+        now >= 1 &&
+        t > m.lastReport + 5 &&
+        (!p.alarm || !m.known.has(identity(p)))
+      ) {
         discover(r, m, p);
         if (m.incident) return;
       }
@@ -1126,6 +1154,11 @@ export class Household {
       }
       return;
     }
+    if (!r.night.sail && !m.incident && t < m.sweepUntil) {
+      m.mode = "search";
+      m.yaw += dt * 1.72;
+      return;
+    }
     if (t < m.until) {
       if (m.mode !== "walk") m.mode = "work";
       return;
@@ -1155,6 +1188,7 @@ export class Household {
       return;
     }
     if (!node || m.stuck > 2.7) {
+      if (m.investigate && !m.incident && !r.night.sail) m.sweepUntil = t + 3.2;
       m.until = t + (m.investigate ? 3.2 : 8 + ((m.id * 7 + m.index * 3) % 14));
       if (
         !m.investigate &&
@@ -1167,7 +1201,7 @@ export class Household {
       m.investigate = 0;
       m.mode = "work";
       m.stuck = 0;
-      m.yaw = m.taskYaw;
+      if (t >= m.sweepUntil) m.yaw = m.taskYaw;
       if (this.station(m)?.kind === "keys" && distance(m, m.goal) < 0.6)
         r.noise(m, "music", 0);
       if (m.id === 5 || m.id === 6) r.noise(m, "metal", 0);
@@ -1254,9 +1288,11 @@ export class Household {
         continue;
       }
       if (
-        [...this.list, ...r.people, r.sim.enemy].some(
-          (p) => p.level === f.level && distance(p, f) < 2.21,
-        )
+        [
+          ...this.list,
+          ...r.people,
+          ...(r.night.sail ? [r.sim.enemy] : []),
+        ].some((p) => p.level === f.level && distance(p, f) < 2.21)
       )
         continue;
       this.returns.delete(id);

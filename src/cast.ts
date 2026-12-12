@@ -83,6 +83,9 @@ export class Cast {
       p.gestureEnd > now
         ? Math.sin(Math.min(1, (p.gestureEnd - now) * 2) * Math.PI * 0.82)
         : 0;
+    const jab = p.gestureEnd > now && p.gesture === "strike";
+    const heavy = p.gestureEnd > now && p.gesture === "swing";
+    const block = +!!p.guarding;
     const root = joint(
       mat4.create(),
       p.x,
@@ -139,7 +142,8 @@ export class Cast {
       bone(4 + a, joint(hip, 0, -0.42, 0, -bend * 1.88 - knee - jump * 0.59));
       const hold =
         !idle &&
-        (p.seated ||
+        (p.guarding ||
+          p.seated ||
           (a
             ? !(p.gesture === "strike" && p.gestureEnd > now) &&
               (!!p.slots[p.selected] || p.camera)
@@ -151,12 +155,21 @@ export class Cast {
         dt * 4.8,
       ));
       const raised = ready * ready * (3 - 2 * ready);
+      const fist = jab && (p.combo === 1 ? a === 0 : a === 1);
+      const sweep =
+        heavy && a ? Math.sin(Math.PI * clamp((p.gestureEnd - now) / 0.59)) : 0;
       const action =
         p.status === "grab"
           ? 0.75 + 0.14 * sin(t * 16)
           : p.drag >= 0
             ? 0.6
-            : reach;
+            : fist
+              ? Math.sin(Math.PI * clamp((p.gestureEnd - now) / 0.38) ** 1.65)
+              : jab
+                ? 0.31
+                : heavy
+                  ? sweep
+                  : reach;
       const shoulder = bone(
         8 + a,
         joint(
@@ -164,7 +177,9 @@ export class Cast {
           s * 0.222,
           0.427,
           0,
-          raised * (0.52 + p.pitch * 0.65 + action * 0.49) +
+          block * 0.19 +
+            sweep * 0.35 +
+            raised * (0.52 + p.pitch * 0.65 + action * 0.49) +
             (1 - raised) * (action * 1.21 - s * swing * 0.74 + 0.05 * breath),
           0,
           s * (0.126 + 0.07 * stride),
@@ -175,7 +190,8 @@ export class Cast {
         0,
         -0.32,
         0,
-        raised * (1.09 + p.pitch * 0.26) +
+        block * 0.39 +
+          raised * (1.09 + p.pitch * 0.26) +
           (1 - raised) * (0.18 + run * 0.48 + action * 0.28),
       );
       if (first) {
@@ -185,18 +201,29 @@ export class Cast {
           first.pitch,
           -first.yaw,
         );
-        const lift = Math.max(raised, action, jump);
+        const lift = Math.max(block, raised, action, jump);
         elbow = joint(
           camera,
-          s * (0.264 + 0.015 * swing - action * 0.072),
+          s *
+            (0.264 +
+              0.015 * swing -
+              action * 0.072 -
+              block * 0.074 -
+              sweep * 0.23),
           -0.56 +
             0.266 * lift +
             0.017 * breath +
-            action * 0.108 -
+            action * 0.108 +
+            block * 0.02 +
+            sweep * 0.034 -
             0.052 * s * swing * (1 - lift),
-          -0.12 - (p.gesture === "strike" && a ? 0.32 : 0.06) * action,
-          1.81 + 0.121 * s * swing + 0.07 * breath + action * 0.127,
-          s * 0.16,
+          -0.12 - (fist ? 0.32 : heavy ? 0.17 : 0.06) * action,
+          1.81 +
+            0.121 * s * swing +
+            0.07 * breath +
+            action * 0.127 +
+            block * 0.55,
+          s * (0.16 + block * 0.19 + sweep * 0.14),
           s * 0.03,
         );
       }

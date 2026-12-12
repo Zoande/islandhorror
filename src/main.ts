@@ -1,3 +1,5 @@
+import { clearAttention, markActor, finishAttention } from "./attention.ts";
+import { tool } from "./etiquette.ts";
 import { stage } from "./staging.ts";
 import { qualify, safe, evidence } from "./departure.ts";
 import { notes, hideNotes, toggleJournal, reading, keep } from "./journal.ts";
@@ -90,7 +92,10 @@ window.addEventListener("mouseup", (e) => {
   if (e.button === 2) aim(false);
 });
 document.addEventListener("pointerlockchange", () => {
-  if (!document.pointerLockElement) aim(false);
+  if (!document.pointerLockElement) {
+    aim(false);
+    if (lobby.running) lobby.action({ kind: "guard", verb: "down" });
+  }
 });
 const axis = (a: string, b: string) => +keys.has(a) - +keys.has(b);
 function unlock() {
@@ -167,10 +172,21 @@ lobby.onFrame = (f) => {
       1.4,
     );
   if (p.seated && !self.seated) {
-    yaw = 0;
-    pitch = -0.49;
+    light = false;
+    yaw = p.dining ? Math.PI : 0;
+    pitch = p.dining ? -0.12 : -0.49;
   }
   if (p.status !== "free" || p.hidden || p.seated) aim(false);
+  if (p.robe !== self.robe && p.compromised && !f.night.sail)
+    report("They recognize you.", 2);
+  if (self.alarm && !p.alarm && !p.compromised && !f.night.sail)
+    report("They lost you. Keep moving.", 2);
+  if (p.health < self.health && p.status === "free") {
+    canvas.animate(
+      [{ filter: "brightness(1.34) saturate(.35)" }, { filter: "none" }],
+      { duration: 225 },
+    );
+  }
   self = { ...p };
   fit.sync(world, f.time, f.changes);
   drops = { ...original, ...f.moved };
@@ -205,6 +221,14 @@ lobby.onFrame = (f) => {
       continue;
     }
     const d = distance(sim.player, at);
+    if (sound === "shot" && d < 95) {
+      const pan = Math.sin(angle(sim.player, at) - yaw);
+      const level = 0.44 / (1 + d / 18);
+      audio.hit(2700, 80, level, 0.165, true, pan);
+      audio.hit(150, 39, level, 0.38, false, pan);
+      audio.hit(710, 78, 0.32 * level, 0.79, true, -pan, 0.165);
+      continue;
+    }
     if (sound === "horn") {
       for (const f of [73, 98, 148, 220])
         audio.hit(f, f * 0.965, 0.097 / (1 + d / 202), 3.7, false, 0);
@@ -228,7 +252,19 @@ lobby.onFrame = (f) => {
     const gain =
       (at.level === sim.player.level ? 1 : 0.24) * Math.min(1, 5 / (1 + d));
     const pan = Math.sin(angle(sim.player, at) - yaw);
-    if (sound.startsWith("key")) {
+    if (sound === "warning") {
+      audio.hit(612, 435, gain * 0.13, 0.43, false, pan);
+      audio.hit(669, 432, gain * 0.09, 0.36, false, pan, 0.17);
+    } else if (
+      sound === "parry" ||
+      sound === "block" ||
+      sound === "impact" ||
+      sound === "breath"
+    ) {
+      const tone = sound === "parry" ? 1530 : sound === "impact" ? 680 : 217;
+      audio.hit(tone, 104, gain * 0.2, 0.2, true, pan);
+      audio.hit(tone * 0.55, 56, gain * 0.19, 0.28, false, pan, 0.04);
+    } else if (sound.startsWith("key")) {
       const f = [261.6, 293.7, 329.6, 349.2, 392, 440, 493.88, 523.3][
         +sound.slice(3)
       ];
@@ -384,6 +420,7 @@ window.addEventListener("mousedown", (e) => {
     return;
   }
   if (self.seated) {
+    if (self.dining) return;
     lobby.action({ kind: "piano", slot: Math.floor(Math.random() * 8) });
     return;
   }
@@ -397,22 +434,19 @@ window.addEventListener("mousedown", (e) => {
       (m) =>
         m.mode !== "sleep" &&
         m.level === self.level &&
-        distance(m, sim.player) < 2.1 &&
+        distance(m, sim.player) < 2.4 &&
         Math.abs(wrap(angle(sim.player, m) - yaw)) < 1,
     )
   ) {
-    lobby.action({ kind: "hit" });
+    lobby.action({ kind: "hit", yaw });
     return;
   }
   const k = self.slots[self.selected];
-  if (
-    k &&
-    ["bar", "driver", "ward", "staff", "hush", "wedge", "cutters"].includes(k)
-  ) {
+  if (k && ["ward", "staff", "hush", "wedge"].includes(k)) {
     report(items[k][1]);
     return;
   }
-  lobby.action({ kind: k ? "use" : "hit" });
+  lobby.action({ kind: k && !tool(k) ? "use" : "hit", yaw });
 });
 window.addEventListener("wheel", (e) => {
   if (reading()) return;
@@ -473,7 +507,12 @@ window.addEventListener("keydown", (e) => {
     );
     return;
   }
-  if (self.seated && /^Digit[1-8]$/.test(e.code)) {
+  if (e.code === "KeyG" && !free && !e.repeat && !aiming) {
+    holding = undefined;
+    lobby.action({ kind: "guard", verb: "up" });
+    return;
+  }
+  if (self.seated && !self.dining && /^Digit[1-8]$/.test(e.code)) {
     if (!e.repeat) lobby.action({ kind: "piano", slot: +e.code.slice(-1) - 1 });
     return;
   }
@@ -484,6 +523,7 @@ window.addEventListener("keydown", (e) => {
       inspection = "";
       aim(false);
       pending = false;
+      lobby.action({ kind: "guard", verb: "down" });
       free = free ? undefined : new FreeCamera(view);
       keys.clear();
     }
@@ -526,6 +566,8 @@ window.addEventListener("keydown", (e) => {
 });
 window.addEventListener("keyup", (e) => {
   keys.delete(e.code);
+  if (e.code === "KeyG" && lobby.running)
+    lobby.action({ kind: "guard", verb: "down" });
   if (e.code === "KeyE" && holding && !free) {
     if (holding.tap)
       lobby.action({ kind: "tap", id: holding.id, verb: holding.tap });
@@ -543,6 +585,7 @@ window.addEventListener("mousemove", (e) => {
   );
 });
 window.addEventListener("blur", () => {
+  if (lobby.running) lobby.action({ kind: "guard", verb: "down" });
   keys.clear();
   holding = undefined;
 });
@@ -576,8 +619,9 @@ function tick() {
       right: enabled ? axis("KeyD", "KeyA") : 0,
       yaw,
       jump: enabled && jump,
-      towing: self.drag >= 0,
-      sprint: keys.has("ShiftLeft") || keys.has("ShiftRight"),
+      towing: self.drag >= 0 || self.guarding || self.stagger > lobby.time,
+      sprint:
+        !self.guarding && (keys.has("ShiftLeft") || keys.has("ShiftRight")),
       quiet: keys.has("KeyC") || keys.has("ControlLeft"),
       light,
     },
@@ -631,6 +675,7 @@ function frame(now: number) {
   let foreground: number | undefined;
   const cast = renderer.cast;
   cast.reset();
+  clearAttention();
   if (!lobby.running) {
     dynamic.size = 0;
     view = lobby.camera();
@@ -730,8 +775,9 @@ function frame(now: number) {
         smooth(1.7, 0.5, lobby.state.lostAt - lobby.time),
       );
     if (self.seated) {
-      view.eye = [-26.84, 6.79, 3.19];
-      view.yaw = clamp(wrap(yaw), -1.37, 1.37);
+      view.eye = self.dining ? [9.77, 6.83, 3.15] : [-26.84, 6.79, 3.19];
+      const facing = self.dining ? Math.PI : 0;
+      view.yaw = facing + clamp(wrap(yaw - facing), -1.37, 1.37);
     }
     if (free) {
       clearHud();
@@ -837,6 +883,30 @@ function frame(now: number) {
         );
         if (!pose.weight || m.mode === "sleep") tasks.delete(m.id);
       }
+      if (
+        !free &&
+        !night?.sail &&
+        !reading() &&
+        self.status === "free" &&
+        !self.hidden
+      ) {
+        const weight = pose?.weight ?? 0;
+        const point = pose
+          ? {
+              ...pos,
+              x: pos.x + (pose.mark.x - pos.x) * weight,
+              z: pos.z + (pose.mark.z - pos.z) * weight,
+            }
+          : pos;
+        markActor(
+          self,
+          point,
+          world,
+          view,
+          lobby.time,
+          mark?.kind === "supper" || mark?.kind === "keys" ? 0.33 * weight : 0,
+        );
+      }
       regalia(
         dynamic,
         pos,
@@ -849,6 +919,7 @@ function frame(now: number) {
         beams,
       );
     }
+    finishAttention();
     const crew = [...(lobby.state?.people ?? lobby.people)].sort(
       (a, b) => +(a.id === lobby.id) - +(b.id === lobby.id),
     );
@@ -900,9 +971,9 @@ function frame(now: number) {
       }
       if (person.seated) {
         Object.assign(person, {
-          x: -26.84,
-          z: 3.19,
-          yaw: 0,
+          x: person.dining ? 9.77 : -26.84,
+          z: person.dining ? 3.15 : 3.19,
+          yaw: person.dining ? Math.PI : 0,
           pitch: -0.42,
           speed: 0,
           crouch: 1,

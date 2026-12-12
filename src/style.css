@@ -392,10 +392,10 @@ body:has(#finder:not([hidden])) :is(#belt, #hint, #endurance) {
 }
 #ending {
   inset: 0;
-  background: linear-gradient(transparent 46%,#05090b9e 73%,#030607fa);
+  background: linear-gradient(transparent 46%, #05090b9e 73%, #030607fa);
   text-align: center;
   padding-top: 67vh;
-  font: clamp(13px,1.35vw,18px)/1.9 Georgia;
+  font: clamp(13px, 1.35vw, 18px)/1.9 Georgia;
   color: #b9b9ac;
 }
 #ending::first-line {
@@ -502,4 +502,75 @@ body:has(#finder:not([hidden])) :is(#belt, #hint, #endurance) {
   #objective {
     max-width: 70vw;
   }
+}
+
+#attention {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+#attention span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  --accent: #f1bc69;
+  --core: #fffdf0;
+  filter: drop-shadow(0 1px 2px #000);
+}
+#attention i,
+#attention i:after {
+  position: absolute;
+  border-radius: 100%;
+}
+#attention i {
+  width: 7px;
+  height: 7px;
+  left: -3.5px;
+  top: -3.5px;
+  background: var(--core);
+  box-shadow:
+    0 0 0 1px #20160da8,
+    0 0 6px #fff3;
+}
+#attention :is(.doubt, .threat, .known) i:after {
+  content: "";
+  inset: -6px;
+  background: conic-gradient(var(--accent) var(--fill), #20150dbc 0);
+  mask: radial-gradient(closest-side, transparent 71%, black 78%);
+}
+#attention .known,
+#attention .threat {
+  --core: #ffd9a8;
+  --accent: #fa6846;
+}
+#attention .known i {
+  background: #591006;
+  width: 14px;
+  height: 14px;
+  left: -7px;
+  top: -7px;
+}
+#attention b {
+  position: absolute;
+  top: -27px;
+  left: 0;
+  transform: translateX(-50%);
+  color: #ffe8c9;
+  font: 600 10px/13px Georgia;
+  letter-spacing: 0.13em;
+  text-shadow: 0 1px 2px black;
+}
+#attention .known b {
+  top: -6px;
+  font-size: 12px;
+  letter-spacing: 0;
+}
+#attention .threat b {
+  padding: 1px 6px;
+  background: #260b06bb;
+}
+#journal .legend {
+  font: 14px/1.5 Georgia;
+  color: #bda983;
 }

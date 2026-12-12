@@ -157,7 +157,7 @@ export function focus(
   fittedAvailable = true,
   night?: Night,
 ) {
-  if (p.seated) return { id: "@music", tap: "Stand up" };
+  if (p.seated) return { id: p.dining ? "@supper" : "@music", tap: "Stand up" };
   if (p.hidden || p.status === "caged")
     return choices(p.hidden || p.cell, p, fit, drops, crew);
   if (p.status !== "free") return;
@@ -220,6 +220,11 @@ export function focus(
     const id = "n" + m.id,
       sleep = m.mode === "sleep",
       verb = memberVerb(p, m);
+    if (
+      !verb &&
+      (m.intent === "aim" || m.intent === "wind" || m.intent === "fire")
+    )
+      continue;
     check(
       id,
       m,
@@ -234,7 +239,7 @@ export function focus(
         description: watcher(m.id)
           ? "The " +
             roles[m.id] +
-            ". Stay outside the lantern’s reach, even in a mask."
+            ". A direct look makes them retreat, even in a mask."
           : sleep
             ? "Breathing very slowly."
             : "The " +

@@ -1,0 +1,150 @@
+import { chromium } from "playwright-core";
+import fs from "node:fs/promises";
+import assert from "node:assert/strict";
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium",
+  args: [
+    "--enable-unsafe-webgpu",
+    "--use-angle=swiftshader",
+    "--enable-features=Vulkan",
+    "--use-vulkan=swiftshader",
+    "--disable-vulkan-surface",
+    "--enable-unsafe-swiftshader",
+  ],
+});
+try {
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 720 },
+  });
+  const errors = [];
+  page.setDefaultTimeout(90000);
+  page.on("pageerror", (e) => {
+    errors.push(e.message);
+    console.error(e.message);
+  });
+  page.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text());
+  });
+  // Insert the scene controls only in this test's local Vite response.
+  await page.route("**/src/main.ts*", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      body:
+        (await response.text()) +
+        `
+      // A software adapter may present black in a headless compositor.
+      // Capture the submitted swap-chain texture before it is released.
+      const draw=renderer.draw.bind(renderer), still=new Image()
+      still.style.cssText="position:fixed;inset:0;width:100%;height:100%;pointer-events:none"
+      canvas.after(still)
+      let capture=false
+      renderer.draw=(...args)=>{
+        if(!capture)return
+        draw(...args)
+        still.src=canvas.toDataURL()
+        capture=false
+      }
+      window.paint=async()=>{
+        for(let i=0;i<7;i++){
+          lastDraw=performance.now()-175
+          await new Promise(requestAnimationFrame)
+        }
+        capture=true
+        while(capture)await new Promise(requestAnimationFrame)
+        await still.decode()
+        await renderer.gpu.queue.onSubmittedWorkDone()
+      }
+      window.cover=()=>lobby.local
+      window.place=(x,z,turn,tilt,robe,torch)=>{
+        const r=lobby.local
+        const p=r.people[0]
+        Object.assign(p,{x,z,level:0,robe,yaw:turn,pitch:tilt,light:torch})
+        p.health=100;p.epoch++
+        light=torch
+        yaw=turn
+        pitch=tilt
+        sim.player={x,z,level:0}
+        lobby.onFrame(r.snapshot())
+      }
+    `,
+    });
+  });
+  await page.goto(process.env.REVIEW_URL ?? "http://localhost:5173/");
+  for (const id of ["host", "create", "start"]) await page.click("#" + id);
+  await page.waitForFunction(() => window.cover?.()?.time > 0.15);
+  await fs.mkdir(".review", { recursive: true });
+  const snap = async (name) => {
+    await page.evaluate(() => window.paint());
+    console.log(
+      name,
+      await page.evaluate(() =>
+        [...document.querySelectorAll("#attention span:not([hidden])")].map(
+          (e) => [e.className, e.innerText],
+        ),
+      ),
+    );
+    await page.screenshot({ path: ".review/" + name + ".png" });
+  };
+  await page.evaluate(() => {
+    const r = window.cover();
+    r.stepFor = (ticks) => {
+      while (ticks-- > 0) Object.getPrototypeOf(r).tick.call(r);
+    };
+    r.tick = () => {};
+    window.place(-0.7, 81.4, -0.14, 0.005, 15, false);
+    r.stepFor(1);
+  });
+  await snap("enforcers");
+  assert((await page.locator("#attention span:not([hidden])").count()) >= 2);
+  await page.evaluate(() => {
+    window.place(-0.7, 81.4, -0.14, 0.005, 15, true);
+    window.cover().stepFor(80);
+  });
+  await snap("scrutiny");
+  assert((await page.locator("#attention .doubt:not([hidden])").count()) >= 1);
+  await page.evaluate(() => window.cover().stepFor(68));
+  await snap("response");
+  assert.match(await page.locator("#attention").innerText(), /MOVE/);
+  await page.evaluate(() => {
+    const r = window.cover();
+    window.place(27, 139, 1.35, -0.18, -1, true);
+    r.stepFor(85);
+  });
+  await page.keyboard.down("g");
+  await snap("guard");
+  assert.match(await page.locator("#attention").innerText(), /GUARD/);
+  assert(await page.evaluate(() => window.cover().people[0].guarding));
+  await page.keyboard.up("g");
+  await page.evaluate(() => {
+    const r = window.cover();
+    window.place(9.77, 2.4, Math.PI, -0.12, 35, false);
+    const p = r.people[0];
+    p.slots[0] = "bar";
+    r.act(0, { kind: "hit" });
+    r.stepFor(16);
+  });
+  await snap("swing");
+  await page.evaluate(() => {
+    const r = window.cover(),
+      p = r.people[0];
+    p.slots[0] = "";
+    window.place(9.25, 164, 0, 0, 35, false);
+    r.stepFor(Math.floor((217 - r.time) * 60));
+    window.place(9.77, 2.4, Math.PI, -0.12, 35, false);
+    r.act(0, { kind: "tap", id: "@supper" });
+    r.stepFor(90);
+  });
+  await snap("supper");
+  assert.equal(await page.locator("#attention span:not([hidden])").count(), 0);
+  await page.evaluate(() => {
+    const r = window.cover();
+    r.people[0].robe = 15;
+    r.stepFor(50);
+  });
+  await snap("intruder");
+  assert((await page.locator("#attention .doubt:not([hidden])").count()) >= 2);
+  if (errors.length) throw Error(errors.join("\n"));
+} finally {
+  await browser.close();
+}

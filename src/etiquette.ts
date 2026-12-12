@@ -71,6 +71,7 @@ export function enforcer(m: Member, p: Survivor) {
     k = p.robe;
   if (k < 0) return false;
   if (watcher(i) || p.recognized.includes(i) || !fits(p)) return true;
+  if (p.dining) return false;
   if (m.mode === "search" && senior(i)) return true;
   if (guest(k)) return [9, 21, 22].includes(i) || (k === fitted && i === 4);
   if (security(k)) return security(i) || i === 22;
@@ -113,7 +114,6 @@ export function suspicion(m: Member, p: Survivor, d: number, known: boolean) {
           ? 0.32
           : 0.24
         : 0;
-  if (p.dining && proper && !watcher(m.id)) rate = 0;
   if (toolOut) rate += officer ? 0.61 : 0.35;
   if (p.aim) rate += officer ? 0.6 : 0.32;
   if (p.light) rate += 0.32;

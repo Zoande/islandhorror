@@ -12,6 +12,7 @@ import {
 } from "./departure.ts";
 import type { Snapshot, Survivor } from "./round.ts";
 import { guest, watcher } from "./household.ts";
+import { area, fits, tool } from "./etiquette.ts";
 import { distance } from "./world.ts";
 import { report } from "./hud.ts";
 type Print = { id: number; image: Blob; title: string; seconds: number };
@@ -19,7 +20,7 @@ const book = document.createElement("dialog");
 book.id = "journal";
 book.innerHTML = `<header><span>FIELD NOTES &nbsp; / &nbsp; XIII</span><button aria-label="Close journal">Close &nbsp; P</button></header>
 <h1>The Sitting</h1><p>The last contact sheet from our missing reporter was marked <em>“Find out who sat in thirteen.”</em></p>
-<div class="brief"></div><div class="album"></div>`;
+<div class="brief"></div><p class="legend">White dot · knows your uniform &nbsp; / &nbsp; Gold ring · suspicion &nbsp; / &nbsp; ! · remembers you<br>Left click · strike or swing a tool &nbsp; / &nbsp; G · guard just before a blow to parry<br>Break sight before changing. An eyewitness remembers the old outfit. Watchers learn it once a report gets through.</p><div class="album"></div>`;
 const guide = document.createElement("aside");
 guide.id = "objective";
 const finder = document.createElement("aside");
@@ -210,6 +211,73 @@ function goal(p: Survivor, s: Snapshot, t: number, pin: string) {
         ? "Watching those left ashore. P · Journal"
         : "Wait for your crew.",
     ];
+  if (!n.sail) {
+    const incident = s.members.find(
+      (m) => m.subject === p.id && m.intent === "run",
+    );
+    const danger = s.members.find(
+      (m) => m.subject === p.id && m.intent === "aim",
+    );
+    const deadline = p.alarm
+      ? " · " + Math.ceil(Math.max(0, p.alarm - t)) + " s"
+      : "";
+    if (danger)
+      return [
+        "Guard taking aim" + deadline,
+        "Move out of sight. A raised guard only blocks punches.",
+      ];
+    if (p.alarm)
+      return [
+        "Change your disguise" + deadline,
+        "Break sight. Find guest silk in the hall or change at a sleeper.",
+      ];
+    if (incident && p.recognized.includes(incident.id))
+      return [
+        "A witness is running",
+        "Stop the report or change out of sight. They remember this outfit.",
+      ];
+    if (
+      p.compromised &&
+      s.members.some(
+        (m) =>
+          m.subject === p.id &&
+          m.intent === "signal" &&
+          p.recognized.includes(m.id),
+      )
+    )
+      return [
+        "They’re raising the alarm",
+        "Change out of sight. Watchers remember reported disguises.",
+      ];
+    if (s.people.some((q) => q.online && q.alarm))
+      return [
+        "A colleague has been identified",
+        "Help them find another outfit before the evacuation.",
+      ];
+    if (p.dining)
+      return [
+        fits(p) ? "A place at the table" : "The wrong place setting",
+        fits(p)
+          ? "Keep your light off. E · Stand"
+          : "Only the inner circle belongs here. E · Stand",
+      ];
+    const doubt = Math.max(0, ...Object.values(p.scrutiny));
+    if (doubt > 0.27) {
+      return [
+        area(p) + " · Under scrutiny",
+        p.compromised
+          ? "They remember this disguise. Break sight and change."
+          : p.robe < 0
+            ? "Find a disguise or get behind cover."
+            : !fits(p)
+              ? "Your clothes are out of place here. Step away."
+              : tool(p.slots[p.selected])
+                ? "Put away the tool or break sight."
+                : "Give them space. Walk slowly and lower the camera.",
+      ];
+    }
+  }
+  if (p.dining) return ["Supper has ended", "E · Stand"];
   if (p.seated)
     return ["The rehearsal", "1 – 8  ·  Play notes      E  ·  Stand"];
   const fallen = s.people.find(
@@ -240,7 +308,7 @@ function goal(p: Survivor, s: Snapshot, t: number, pin: string) {
   if (threat && !n.sail)
     return [
       "Keep him back",
-      "Face him and left click to strike. Hold E for his clothes.",
+      "Left click · Strike     G · Guard     Hold E to take his clothes.",
     ];
   if (
     s.members.some(

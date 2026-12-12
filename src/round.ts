@@ -44,6 +44,7 @@ export function survivor(seat: Seat) {
     aim: false,
     hitAt: 0,
     guarding: false,
+    guardHeld: false,
     guardAt: -10,
     stagger: 0,
     combo: 0,
@@ -189,7 +190,11 @@ export class Round {
     this.effects.push({ at: q, sound, owner });
     if (sound === "glass" || sound === "ring")
       this.household.distract(this, at);
-    if (!this.night.sail) return;
+    if (!this.night.sail) {
+      if (["impact", "shot", "thud", "slam", "parry", "block"].includes(sound))
+        this.household.disturbance(this, at, Math.min(radius, 28));
+      return;
+    }
     if (this.people.some((n) => n.status === "taken" || n.status === "grab"))
       return;
     const s = this.sim,
@@ -278,6 +283,24 @@ export class Round {
   ) {
     this.fit.changes[id] = { open, at: this.time, sign, fast, forced, wedge };
   }
+  updateGuard(p: Survivor) {
+    if (
+      p.status !== "free" ||
+      p.aim ||
+      p.hidden ||
+      p.seated ||
+      p.drag >= 0 ||
+      this.night.sail
+    )
+      p.guardHeld = false;
+    const on =
+      p.guardHeld &&
+      this.time >= p.hitAt &&
+      (p.guarding || this.time >= p.stagger);
+    if (on && !p.guarding && this.time - p.guardAt > 0.55)
+      p.guardAt = this.time;
+    p.guarding = on;
+  }
   act(id: number, a: Intent) {
     const p = this.people.find((q) => q.id === id);
     if (!p?.online) return;
@@ -308,14 +331,8 @@ export class Round {
       return;
     }
     if (a.kind === "guard") {
-      const on =
-        a.verb === "up" &&
-        !p.aim &&
-        !p.seated &&
-        p.drag < 0 &&
-        this.time >= p.hitAt;
-      if (on && !p.guarding) p.guardAt = this.time;
-      p.guarding = on;
+      p.guardHeld = a.verb === "up" && !p.aim && !p.seated && p.drag < 0;
+      this.updateGuard(p);
       return;
     }
     if (a.kind === "aim") {
@@ -347,10 +364,11 @@ export class Round {
       return;
     }
     if (a.kind === "hit") {
+      if (Number.isFinite(a.yaw)) p.yaw = a.yaw!;
       strike(this, p);
       return;
     }
-    if (a.kind === "piano" && p.seated) {
+    if (a.kind === "piano" && p.seated && !p.dining) {
       this.noise(p, "key" + clamp(Math.round(a.slot ?? 0), 0, 7), 16, p.id);
       return;
     }
@@ -757,6 +775,7 @@ export class Round {
     const online = this.people.filter((p) => p.online);
     if (!online.length) return;
     for (const p of online) {
+      this.updateGuard(p);
       if (p.status === "free" && p.drag >= 0) {
         const q = online.find((n) => n.id === p.drag && n.status === "down");
         if (q) {

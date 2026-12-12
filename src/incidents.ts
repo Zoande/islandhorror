@@ -45,6 +45,7 @@ export function discover(r: Round, m: Worker, p: Survivor) {
   remember(m, p);
   if (m.incident) return;
   const at = { x: p.x, z: p.z, level: p.level };
+  delete p.scrutiny[m.id];
   m.incident = {
     person: p.id,
     token: identity(p),
@@ -85,7 +86,7 @@ function deliver(r: Round, m: Worker) {
     }
   if (same && person.status === "free" && !person.alarm) {
     person.alarm = r.time + (repeat ? 22 : 42);
-    h.lastSight = job.at;
+    h.lastSight.set(person.id, job.at);
   }
   // A responding guard only gets a place to investigate. The uniform is
   // remembered by the eyewitnesses and Watchers, not by the whole building.
@@ -104,6 +105,7 @@ function deliver(r: Round, m: Worker) {
     h.inspect(guard, job.at, r.time + 15);
   r.noise(m, "bell", 0);
   m.lastReport = r.time;
+  if (person) delete person.scrutiny[m.id];
   m.incident = undefined;
   m.intent = undefined;
   m.investigate = 0;
@@ -118,7 +120,7 @@ export function updateIncidents(r: Round) {
     if (p.alarm && r.time >= p.alarm && p.online && p.status === "free") {
       evacuate(r, "alarm");
       r.sim.enemy.seek(
-        r.household.lastSight ?? { x: 0, z: 6, level: 0 },
+        r.household.lastSight.get(p.id) ?? { x: 0, z: 6, level: 0 },
         "inspect",
       );
       return;

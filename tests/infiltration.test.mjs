@@ -89,6 +89,8 @@ test("knocking out a runner stops a report before delivery", () => {
     r,
     actors: [runner, superior],
   } = scene(7, 22);
+  // Keep the superior outside hearing distance so the fight has no other witness.
+  superior.x = 187;
   superior.yaw = Math.PI / 2;
   discover(r, runner, p);
   p.crouch = 1;
@@ -199,4 +201,95 @@ test("timed guard parries a melee attack and a tool interrupts a counter", () =>
   r.act(0, { kind: "hit" });
   assert.equal(m.mode, "sleep");
   assert(!p.alarm);
+});
+
+test("two reports send the Keeper to the expired player's sighting, never their teammate or their live location", () => {
+  const {
+    r,
+    p,
+    q,
+    actors: [a, b],
+  } = scene(9, 22);
+  Object.assign(q, { x: 91, z: -21, level: 0 });
+  discover(r, a, p);
+  ticks(r, 60);
+  discover(r, b, q);
+  const first = { x: p.x, z: p.z, level: p.level };
+  p.x = 140;
+  q.x = 110;
+  ticks(r, 155);
+  assert(p.alarm > 0 && q.alarm > p.alarm);
+  r.sim.time = p.alarm;
+  ticks(r, 1);
+  assert(r.night.sail && r.night.exposed);
+  assert.deepEqual(r.sim.enemy.target, first);
+  assert(!p.alarm && !q.alarm);
+});
+test("blocking can be buffered during a swing and ends on key release", () => {
+  const { r, p } = scene();
+  r.act(0, { kind: "hit" });
+  r.act(0, { kind: "guard", verb: "up" });
+  assert(!p.guarding);
+  ticks(r, 30);
+  assert(p.guarding);
+  r.act(0, { kind: "guard", verb: "down" });
+  assert(!p.guarding);
+});
+test("an eyewitness can carry the news from the actual kitchen through the furnished house", () => {
+  const r = new Round(data, [{ id: 0, character: 0, online: true }], true);
+  const p = r.people[0],
+    m = r.household.list[1];
+  discover(r, m, p);
+  ticks(r, 60);
+  assert(m.incident && !p.alarm);
+  for (let i = 0; i < 60 * 30 && !p.alarm; i++) r.tick();
+  assert(p.alarm && p.recognized.includes(12));
+  assert(m.x > -10);
+});
+test("only one journalist can take the vacant seat and the late guest passes as a diner", () => {
+  const { p, q, r } = scene();
+  for (const person of [p, q]) {
+    Object.assign(person, { x: 9.77, z: 2.4, robe: 35, level: 0 });
+    r.act(person.id, { kind: "tap", id: "@supper" });
+  }
+  assert(p.seated && p.dining && !q.seated);
+  assert(fits(p));
+  p.robe = 1;
+  assert(!fits(p));
+  r.act(p.id, { kind: "tap", id: "@supper" });
+  assert(!p.seated && !p.dining && fits(p));
+});
+
+test("a nearby superior can hear a fight but must see a journalist to identify them", () => {
+  const {
+    p,
+    q,
+    r,
+    actors: [m],
+  } = scene(22);
+  m.yaw = Math.PI / 2;
+  r.noise(p, "impact", 19);
+  assert(m.investigate && !p.compromised && !q.compromised);
+  assert.equal(m.goal.x, p.x);
+  p.x = 166;
+  assert.notEqual(m.goal.x, p.x);
+});
+test("after losing sight the Keeper checks the last visible direction, even if the player doubles back", () => {
+  const { r } = scene();
+  const s = r.sim,
+    k = s.enemy;
+  Object.assign(k, { x: 170, z: 20, level: 0, yaw: Math.PI / 2 });
+  s.player = { x: 174, z: 20, level: 0 };
+  k.perceive(s, 0);
+  s.player.x += 0.45;
+  k.perceive(s, 0);
+  assert(k.lead.x > 175);
+  const projected = k.lead.x;
+  s.player.x = 160;
+  k.perceive(s, 0);
+  assert.equal(k.mode, "inspect");
+  k.x = 174.45;
+  k.advance(s, 0);
+  assert.equal(k.mode, "search");
+  assert.equal(k.target.x, projected);
 });
