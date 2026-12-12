@@ -378,9 +378,13 @@ box(metal,5.2,.57,59.45,1.21,.41,.81)
 for i in range(9):box(black,4.76+.11*i,.98,59.45,.052,.025,.59)
 box(gold,5.2,.97,59.91,.29,.12,.04)
 for j in range(20):
-    def wheel(a):return 5.7+.23*cos(a),1.08+.23*sin(a),56.98
+    def wheel(a):return 6.02+.24*cos(a),1.33+.24*sin(a),57.29
     rod(wood,wheel(j*pi/10),wheel((j+1)*pi/10),.026)
-    if j%5==0:rod(metal,wheel(j*pi/10),(5.7,1.08,56.98),.019)
+    if j%5==0:rod(metal,wheel(j*pi/10),(6.02,1.33,57.29),.019)
+box(wood,6.02,.52,57.05,.64,.85,.39)
+box(black,6.02,1.38,57.05,.66,.08,.42)
+box(glow,6.21,1.46,57.1,.07,.03,.18)
+rod(gold,(6.02,1.33,57.29),(6.02,1.33,57.04),.054)
 finish('12 • Launch')
 exec((root/'art/grounds.py').read_text())
 exec((root/'art/perimeter.py').read_text())
@@ -399,10 +403,14 @@ assert all(-1<=f["level"]<=3 for f in fixtures) and all(-1<=b[-1]<=3 for b in bl
 with gzip.GzipFile(filename=str(root/'public/estate.bin'),mode='wb',mtime=0,compresslevel=6) as out:
     for obj in bpy.context.scene.objects:
         mesh=obj.data
+        # The two high bits of the material byte bind a whole vessel to
+        # its departure transform, including submerged faces and ropes.
+        vessel={'12':64,'52':128}.get(obj.name[:2],0)
         mesh.calc_loop_triangles()
         for tri in mesh.loop_triangles:
             n=tri.normal
             c=bytes.fromhex(mesh.materials[tri.material_index].name)
+            if vessel:c=c[:3]+bytes([c[3]|vessel])
             for i in tri.vertices:
                 p=mesh.vertices[i].co
                 out.write(struct.pack('<6f4s',p.x,p.z,-p.y,n.x,n.z,-n.y,c))

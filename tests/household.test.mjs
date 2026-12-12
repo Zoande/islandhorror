@@ -175,10 +175,7 @@ test("all household members walk a continuous bell cycle through doors, stairs a
     jobs.size === estate.stations.length,
     "unvisited work station " + [...jobs],
   );
-  assert(
-    moves[0]===0 && moves.slice(1).every((d) => d > 7),
-    moves.join(","),
-  );
+  assert(moves[0] === 0 && moves.slice(1).every((d) => d > 7), moves.join(","));
   assert(
     laundry && ward && choir && cellar,
     JSON.stringify({ laundry, ward, choir, cellar }),

@@ -137,7 +137,13 @@ export class Cast {
         ),
       );
       bone(4 + a, joint(hip, 0, -0.42, 0, -bend * 1.88 - knee - jump * 0.59));
-      const hold = a ? !!p.slots[p.selected] : p.light;
+      const hold =
+        !idle &&
+        (p.seated ||
+          (a
+            ? !(p.gesture === "strike" && p.gestureEnd > now) &&
+              (!!p.slots[p.selected] || p.camera)
+            : p.light));
       const slot = i * 2 + a;
       const ready = (this.readiness[slot] += clamp(
         +hold - this.readiness[slot],
@@ -188,7 +194,7 @@ export class Cast {
             0.017 * breath +
             action * 0.108 -
             0.052 * s * swing * (1 - lift),
-          -0.12 - 0.06 * action,
+          -0.12 - (p.gesture === "strike" && a ? 0.32 : 0.06) * action,
           1.81 + 0.121 * s * swing + 0.07 * breath + action * 0.127,
           s * 0.16,
           s * 0.03,

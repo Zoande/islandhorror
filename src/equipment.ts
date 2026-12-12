@@ -38,7 +38,45 @@ export function prop(
     rod(c, 0, y, 0, y + h, r, r2);
   const seal = (c: number, y: number, r: number) =>
     m.rod(p(0, y, -0.001), p(0, y, 0.001), r, r, c, 12);
-  if (k === "hush") {
+  if (k === "camera") {
+    b(rubber, -0.073, 0.022, 0, 0.224, 0.128, 0.082);
+    b(nickel, -0.073, 0.087, 0, 0.222, 0.017, 0.087);
+    b(rubber, 0, 0.014, 0.025, 0.062, 0.133, 0.079);
+    b(rubber, -0.089, 0.108, 0, 0.074, 0.042, 0.071);
+    b(green, -0.089, 0.108, 0.038, 0.045, 0.026, 0.008);
+    b(nickel, -0.098, 0.023, 0.044, 0.136, 0.092, 0.008);
+    b(color(0x26373c, 12), -0.098, 0.023, 0.05, 0.129, 0.086, 0.005);
+    for (let i = 0; i < 5; i++)
+      rod(
+        i === 1 ? enamel : nickel,
+        -0.017,
+        0.054 - i * 0.017,
+        -0.017,
+        0.048 - i * 0.017,
+        0.005,
+        0.005,
+        0.065,
+      );
+    for (let j = 0; j < 3; j++)
+      post(j === 2 ? enamel : nickel, 0.088 + 0.007 * j, 0.007, 0.018);
+    for (let j = 0; j < 9; j++)
+      m.rod(
+        p(-0.089, 0.027, -0.04 - j * 0.014),
+        p(-0.089, 0.027, -0.054 - j * 0.014),
+        0.066,
+        0.064,
+        j === 0 || j === 6 ? brass : j % 2 ? rubber : color(0x393932, 4),
+        16,
+      );
+    m.blob(p(-0.089, 0.027, -0.164), [0.055, 0.052, 0.014], green);
+  } else if (k === "pump") {
+    b(green, 0, 0, 0, 0.27, 0.15, 0.142);
+    b(nickel, 0, 0.077, 0, 0.283, 0.026, 0.164);
+    for (const s of [-1, 1]) rod(brass, 0.12 * s, 0, 0.202 * s, 0, 0.042);
+    for (let j = 0; j < 6; j++)
+      b(rubber, -0.09 + j * 0.034, 0, 0.072, 0.012, 0.123, 0.021);
+    b(enamel, 0, 0.101, 0, 0.101, 0.027, 0.063);
+  } else if (k === "hush") {
     b(bone, 0, 0, 0, 0.197, 0.09, 0.135);
     for (const v of [-0.046, 0.026, 0.051])
       b(brass, 0, v, 0, 0.204, 0.009, 0.14);
@@ -65,6 +103,15 @@ export function prop(
     b(brass, 0, 0.012, 0.07, 0.029, 0.03, 0.008);
   } else if (k === "cutters") {
     for (const s of [-1, 1]) {
+      for (let j = 0; j < 6; j++)
+        rod(
+          rubber,
+          s * (0.069 - 0.002 * j),
+          -0.18 + 0.016 * j,
+          s * (0.069 - 0.002 * j),
+          -0.174 + 0.016 * j,
+          0.024,
+        );
       rod(enamel, s * 0.069, -0.183, s * 0.041, 0.031, 0.023);
       rod(nickel, s * 0.041, 0.031, -s * 0.039, 0.152, 0.017, 0.024);
       rod(rubber, -s * 0.039, 0.152, -s * 0.019, 0.238, 0.028, 0.011);
@@ -194,6 +241,7 @@ export function hands(
   p: Survivor,
   h: V[],
   beams: Beam[],
+  now: number,
   view?: Camera,
 ) {
   const yaw = view?.yaw ?? p.yaw,
@@ -211,7 +259,10 @@ export function hands(
       ]);
   }
   const k = p.slots[p.selected];
-  if (k) prop(m, k, h[1], yaw - 0.24, pitch - 0.34, true);
+  if (p.gesture === "strike" && p.gestureEnd > now) return;
+  if (p.aim || (!k && p.camera))
+    prop(m, "camera", h[1], yaw - 0.14, pitch - 0.1, true);
+  else if (k) prop(m, k, h[1], yaw - 0.24, pitch - 0.34, true);
 }
 export function equipment(
   m: Mesh,

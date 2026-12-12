@@ -17,6 +17,7 @@ const browser = await chromium.launch({
 });
 try {
   const page = await browser.newPage({ viewport: { width: 720, height: 405 } });
+  page.setDefaultTimeout(90000);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => {
@@ -44,6 +45,50 @@ try {
   await page.waitForFunction(
     () => document.pointerLockElement === document.querySelector("canvas"),
   );
+  await page.mouse.down({ button: "right" });
+  await page.waitForSelector("#finder:visible");
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.waitForFunction(() =>
+    document.querySelector("#detail").textContent.includes("Exposure saved"),
+  );
+  await page.mouse.up({ button: "right" });
+  await page.keyboard.press("p");
+  const photo = page.locator("#journal img").first();
+  await photo.waitFor();
+  await photo.evaluate((i) => i.decode());
+  assert.ok(
+    await photo.evaluate((i) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 96;
+      canvas.height = 54;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(i, 0, 0, 96, 54);
+      const rgb = ctx
+        .getImageData(0, 0, 96, 54)
+        .data.filter((_, k) => k % 4 !== 3);
+      return i.naturalWidth >= 700 && Math.max(...rgb) - Math.min(...rgb) > 45;
+    }),
+  );
+  await page.waitForFunction(async () => {
+    const db = await new Promise((resolve) => {
+      const open = indexedDB.open("saltwake.contact-sheets");
+      open.onsuccess = () => resolve(open.result);
+    });
+    const tx = db.transaction("prints").objectStore("prints").getAll();
+    return new Promise((resolve) => {
+      tx.onsuccess = () => {
+        db.close();
+        resolve(tx.result[0]?.image.size > 1000);
+      };
+    });
+  });
+  await photo.click();
+  await page.waitForSelector(".folio");
+  if (process.env.REVIEW)
+    await page.screenshot({ path: ".review/journal.png" });
+  await page.keyboard.press("p");
+  await page.waitForFunction(() => !!document.pointerLockElement);
   await page.keyboard.press("f");
   await page.keyboard.down("w");
   await page.waitForFunction(

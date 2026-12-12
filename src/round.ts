@@ -35,7 +35,13 @@ export function survivor(seat: Seat) {
     battery: 1,
     slots: ["", "", ""],
     selected: 0,
-    robe: -1,seated:false,camera:true,aim:false,hitAt:0,
+    robe: -1,
+    seated: false,
+    entered: false,
+    gap: false,
+    camera: true,
+    aim: false,
+    hitAt: 0,
     hidden: "",
     cell: "",
     steps: 0,
@@ -66,13 +72,25 @@ export type Intent = {
   kind: string;
   id?: string;
   slot?: number;
-  verb?: string;zoom?:number;aspect?:number;
+  verb?: string;
+  at?: number;
+  yaw?: number;
+  pitch?: number;
+  zoom?: number;
+  aspect?: number;
 };
 export type Effect = { at: Point; sound: string; owner?: number };
-import {interact,newNight,nightTick,safe,qualify} from "./departure.ts"
+import {
+  evacuate,
+  interact,
+  newNight,
+  nightTick,
+  safe,
+  qualify,
+} from "./departure.ts";
 import { Household } from "./household.ts";
 export class Round {
-  night=newNight();
+  night = newNight();
   household: Household;
   sim: Session;
   solo: boolean;
@@ -93,8 +111,13 @@ export class Round {
     this.sim = new Session(new World(data));
     this.fit.sync(this.sim.world, 0, {});
     this.household = new Household(data);
-    Object.assign(this.sim.enemy,{x:0,z:20,level:-1,target:{x:0,z:20,level:-1}})
-    this.household.night=this.night
+    Object.assign(this.sim.enemy, {
+      x: 0,
+      z: 20,
+      level: -1,
+      target: { x: 0, z: 20, level: -1 },
+    });
+    this.household.night = this.night;
   }
   get time() {
     return this.sim.time;
@@ -119,7 +142,8 @@ export class Round {
       level > 3
     )
       return;
-    if (!p.hidden&&!p.seated) {
+    if (!p.hidden && !p.seated) {
+      if (Math.abs(x) < 95 && Math.abs(z) < 75) p.entered = true;
       const d = distance(p, m);
       if (d < 3 && lift <= 0) p.steps += d;
       if (p.steps > (speed > 4 ? 1.07 : 0.83)) {
@@ -271,17 +295,53 @@ export class Round {
       }
       return;
     }
-    if(a.kind==="aim"){p.aim=a.verb==="up";return}
-    if(a.kind==="photo"&&p.camera){
-      const i=qualify(p,this.sim.world,this.household.list,this.time,this.night,clamp(a.zoom??1,1,3),clamp(a.aspect??1.77,.5,4))
-      if(i>=0)this.night.photos|=1<<i
-      this.noise(p,"shutter",13,p.id);
-      for(const m of this.household.list)if(m.mode!=="sleep"&&this.household.sees(m,p,this.sim.world,7)){m.target=p.id;m.doubt=Math.min(1,m.doubt+.42)}
-      return
+    if (a.kind === "aim") {
+      p.aim = a.verb === "up";
+      return;
     }
-    if(a.kind==="hit"){this.household.strike(this,p);return}
-    if(a.kind==="piano"&&p.seated){this.noise(p,"key"+clamp(Math.round(a.slot??0),0,7),16,p.id);return}
-    if(typeof a.id==="string"&&a.id.startsWith("@")){interact(this,p,a);return}
+    if (a.kind === "photo" && p.camera) {
+      // Keep the orientation of the captured frame between network movement samples.
+      const camera =
+        Number.isFinite(a.yaw) && Number.isFinite(a.pitch)
+          ? { ...p, yaw: a.yaw!, pitch: a.pitch! }
+          : p;
+      const time = Number.isFinite(a.at)
+        ? clamp(a.at!, this.time - 0.35, this.time + 0.05)
+        : this.time;
+      const i = qualify(
+        camera,
+        this.sim.world,
+        this.household.list,
+        time,
+        this.night,
+        clamp(a.zoom ?? 1, 1, 3),
+        clamp(a.aspect ?? 1.77, 0.5, 4),
+      );
+      if (i >= 0) this.night.photos |= 1 << i;
+      this.noise(p, "shutter", 13, p.id);
+      for (const m of this.household.list)
+        if (
+          !m.gone &&
+          m.mode !== "sleep" &&
+          this.household.sees(m, p, this.sim.world, 7)
+        ) {
+          m.target = p.id;
+          m.doubt = Math.min(1, m.doubt + 0.42);
+        }
+      return;
+    }
+    if (a.kind === "hit") {
+      this.household.strike(this, p);
+      return;
+    }
+    if (a.kind === "piano" && p.seated) {
+      this.noise(p, "key" + clamp(Math.round(a.slot ?? 0), 0, 7), 16, p.id);
+      return;
+    }
+    if (typeof a.id === "string" && a.id.startsWith("@")) {
+      interact(this, p, a);
+      return;
+    }
     if (Number.isInteger(a.slot) && a.slot! >= 0 && a.slot! < 3)
       p.selected = a.slot!;
     const held = p.slots[p.selected];
@@ -452,6 +512,7 @@ export class Round {
         : (f.side ? p.x - f.x : p.z - f.z) > 0
           ? -1
           : 1;
+      if (f.kind === "wire") for (const q of this.people) q.gap = true;
       this.change(key, open, open ? side : c!.sign, p.speed > 4, true);
       if (open && f.kind === "cage")
         for (const q of this.people)
@@ -522,8 +583,11 @@ export class Round {
     return false;
   }
   capture(p: Survivor) {
+    evacuate(this, "alarm");
     this.household.returnRobe(p);
-    p.seated=false;p.aim=false;p.status = "grab";
+    p.seated = false;
+    p.aim = false;
+    p.status = "grab";
     p.hidden = "";
     p.drag = -1;
     p.light = false;
@@ -695,7 +759,7 @@ export class Round {
         if (!p.battery) p.light = false;
       }
     }
-    nightTick(this)
+    nightTick(this);
     this.household.tick(this);
     for (const id in this.fit.changes) {
       const c = this.fit.changes[id];
@@ -705,11 +769,16 @@ export class Round {
     const captive = this.people.find(
       (p) => p.status === "grab" || p.status === "taken",
     );
-    if(online.every(p=>safe(p)||["caged","dead","down"].includes(p.status))||(this.night.launched&&this.night.sail&&this.time>=this.night.sail)) {
-      if(online.some(safe)){
-        this.night.ending ||= this.time+9;
-        this.ended=this.time>=this.night.ending;
-        return
+    if (
+      online.every(
+        (p) => safe(p) || ["caged", "dead", "down"].includes(p.status),
+      ) ||
+      (this.night.launched && this.night.sail && this.time >= this.night.sail)
+    ) {
+      if (online.some(safe)) {
+        this.night.ending ||= this.time + 9;
+        this.ended = this.time >= this.night.ending;
+        return;
       }
       if (!this.lostAt) this.lostAt = this.time + 2.45;
       this.ended = this.time >= this.lostAt;
@@ -717,9 +786,16 @@ export class Round {
     }
     this.lostAt = 0;
     if (captive) this.escort(captive);
-    else if(this.night.sail||this.night.engine==="starting"||online.some(p=>p.level===-1)||k.level!==-1) this.hunt(online);
-    else if(k.mode==="patrol"&&distance(k,k.target)>1.2)k.advance(s,0,true);
-    else k.speed=0
+    else if (
+      this.night.sail ||
+      this.night.engine === "starting" ||
+      online.some((p) => p.level === -1) ||
+      k.level !== -1
+    )
+      this.hunt(online);
+    else if (k.mode === "patrol" && distance(k, k.target) > 1.2)
+      k.advance(s, 0, true);
+    else k.speed = 0;
     for (const sound of s.cues)
       this.effects.push({ at: { x: k.x, z: k.z, level: k.level }, sound });
   }
@@ -780,7 +856,8 @@ export class Round {
     const s = this.sim,
       k = s.enemy;
     return {
-      night:this.night, members: this.household.snapshot(),
+      night: this.night,
+      members: this.household.snapshot(),
       spare: this.household.spareAvailable,
       fitted: this.household.fittedAvailable,
       pulling:

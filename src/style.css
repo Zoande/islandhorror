@@ -337,3 +337,169 @@ button.back:hover {
     backdrop-filter: saturate(0.48);
   }
 }
+
+#objective,
+#finder,
+#ending {
+  position: fixed;
+  pointer-events: none;
+  white-space: pre-line;
+  text-shadow:
+    0 2px 6px #000,
+    0 1px 3px #000;
+}
+#objective {
+  top: 4.7vh;
+  left: 3.3vw;
+  color: #e3d6b8;
+  font: clamp(13px, 1vw, 18px)/1.44 Georgia;
+  max-width: min(420px, 46vw);
+  padding: 3px 14px;
+  border-left: 1px solid #d5b87999;
+  background: linear-gradient(90deg, #090b0d65, transparent);
+}
+#objective::first-line {
+  color: #ecc888;
+  font-size: 1.41em;
+  line-height: 1.62;
+  font-variant: small-caps;
+  letter-spacing: 0.045em;
+}
+#finder {
+  inset: 5%;
+  border: 1px solid #f3ead87a;
+  box-shadow: 0 0 0 12vw #0006;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  padding: 1.3em;
+  font: 14px monospace;
+  letter-spacing: 0.08em;
+}
+#finder:before {
+  content: "";
+  position: absolute;
+  inset: 42% 44%;
+  border-inline: 2px solid currentColor;
+}
+#finder.locked {
+  color: #f4c161;
+  border-color: currentColor;
+}
+#finder[hidden],
+body:has(#finder:not([hidden])) :is(#belt, #hint, #endurance) {
+  display: none;
+}
+#ending {
+  inset: 0;
+  background: #05090be8;
+  text-align: center;
+  padding-top: 42vh;
+  font: 18px/2.5 Georgia;
+  color: #b9b9ac;
+}
+#ending::first-line {
+  font-size: clamp(32px, 5vw, 76px);
+  color: #e8c994;
+}
+#journal {
+  width: min(1080px, 93vw);
+  max-height: 91dvh;
+  background: radial-gradient(ellipse at top left, #302d23, #181915 65%);
+  color: #e6d9bb;
+  border: 1px solid #948269;
+  box-shadow: 0 10px 100px black;
+  padding: clamp(16px, 3vw, 48px);
+  font: 16px/1.45 Georgia;
+}
+#journal::backdrop {
+  background: #010405c9;
+}
+#journal header,
+.folio {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  font: 12px monospace;
+  letter-spacing: 0.17em;
+  color: #e2c283;
+}
+#journal button,
+#journal a {
+  width: auto;
+  height: auto;
+  display: inline-block;
+  background: transparent;
+  color: inherit;
+  padding: 8px 13px;
+  border: 1px solid #b3975f66;
+  font: 14px Georgia;
+  letter-spacing: normal;
+  text-transform: none;
+  text-decoration: none;
+}
+#journal button:hover,
+#journal a:hover {
+  background: #ddc19021;
+  border-color: #e2c283;
+}
+#journal header button,
+.folio a {
+  margin-left: auto;
+}
+#journal h1 {
+  font: normal clamp(40px, 5vw, 76px)/1 Georgia;
+  margin: 12px 0;
+}
+.brief,
+.album {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+}
+.brief {
+  margin: 24px 0;
+  padding-block: 21px;
+  border-block: 1px solid #dec69036;
+  color: #b4ad99;
+  font-size: 15px;
+}
+.brief strong {
+  display: block;
+  color: #ecd9ae;
+  margin-bottom: 6px;
+}
+.brief .proof strong {
+  color: #9fc6b2;
+}
+#journal .album button {
+  padding: 9px;
+  font: 12px monospace;
+}
+.album img {
+  display: block;
+  width: 100%;
+  margin-bottom: 10px;
+  max-height: 59vh;
+  object-fit: contain;
+}
+.single :is(h1, p, .brief) {
+  display: none;
+}
+.single .album {
+  display: block;
+  text-align: center;
+}
+.folio {
+  margin: 16px 0;
+}
+@media (max-width: 680px) {
+  .brief,
+  .album {
+    grid-template-columns: 1fr;
+  }
+  #objective {
+    max-width: 70vw;
+  }
+}

@@ -2,7 +2,7 @@ struct Lamp { pos:vec4f, rgb:vec4f }
 struct Frame {
   vp:mat4x4f, inv:mat4x4f, moon:mat4x4f, torch:mat4x4f,
   eye:vec4f, look:vec4f, fx:vec4f, lens:vec4f,
-  lamps:array<Lamp,12>, bones:array<mat4x4f,84>, beams:array<Lamp,10>
+  lamps:array<Lamp,12>, bones:array<mat4x4f,84>, beams:array<Lamp,10>,night:vec4f
 }
 @group(0) @binding(0) var<uniform> f:Frame;
 @group(0) @binding(1) var moonDepth:texture_depth_2d;
@@ -65,6 +65,12 @@ fn normal(v:In)->vec3f{
 }
 fn breeze(v:In)->vec3f{
  if v.n.w>0. {return (f.bones[u32(round(v.n.w*127.))]*vec4f(v.p,1.)).xyz;}
+ if v.n.w < -1.5/127. {
+    return v.p+vec3f(f.night.y,0.,-f.night.y*1.6);
+ }
+ if v.n.w<0. {
+    return v.p+vec3f(-.63,0.,1.)*f.night.z;
+ }
  let wave=sin(v.p.x*1.52+v.p.z*.73+f.eye.w*2.3)+sin(v.p.x*.53+f.eye.w*1.1);
  if abs(v.c.a*255.-13.)<.1 { return v.p+vec3f(.062,.014,.14)*wave*sat((7.5-v.p.y)*.71); }
  return v.p+select(vec3f(0),vec3f(.074,.042,.029)*wave,abs(v.c.a*255.-8.)<.1);
@@ -203,6 +209,7 @@ fn shade(v:Surf,reflection:bool)->vec4f{
  let slot=(cell.x+cell.y*80u+layer*6400u)*32u;
  for(var j=1u;j<=bank.cells[slot];j++){
   let l=bank.lamps[bank.cells[slot+j]];
+  if f.night.x>.5 && l.pos.x<163. && l.pos.z<144. && l.rgb.y>.2 {continue;}
   let diff=l.pos.xyz-p;
   let dd=dot(diff,diff);
   if(dd<l.pos.w*l.pos.w){
@@ -260,7 +267,7 @@ fn shade(v:Surf,reflection:bool)->vec4f{
    let v0=reflect(-view,n);
    col+=vec3f(.041,.086,.093)*(.58+noise(v0.xy*3.1))*(.44+pow(1.-sat(dot(view,n)),2.));
  }
- if k==6 {col=v.c.rgb*2.6;}
+ if k==6 {col=v.c.rgb*select(2.6,.063,f.night.x>.5&&p.x<163.&&p.z<144.&&v.c.g>.38); }
  if k==12 {col=v.c.rgb*(.25+lighting);}
  return vec4f(mist(col,p,d),1);
 }
@@ -337,6 +344,7 @@ fn rain(uv:vec2f,s:f32,t:f32)->f32{
  col+=bloom*.033;
  for(var j=0;j<12;j++){
     let l=f.lamps[j];
+    if f.night.x>.5 && l.pos.x<163. && l.pos.z<144. && l.rgb.y>.2 {continue;}
     let a=f.vp*vec4f(l.pos.xyz,1.);
     let at=a.xy/a.w*vec2f(.5,-.5)+.5;
     if a.w>.1&&all(at>vec2f(0))&&all(at<vec2f(1))&&distanceAt(at)>a.w-.54{

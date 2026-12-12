@@ -29,6 +29,7 @@ try {
   await page.evaluate(async () => {
     const { regalia, hanging, sleeves } = await import("/src/regalia.ts");
     const { resident } = await import("/src/household.ts");
+    const { stage } = await import("/src/staging.ts");
     const { keeper } = await import("/src/keeper.ts");
     const { Mesh } = await import("/src/geometry.ts");
     const { landscape } = await import("/src/mesh.ts");
@@ -119,6 +120,7 @@ try {
         );
         for (let i = 0; i < time * 60; i++) session.tick();
         const frame = session.snapshot();
+        stage(actor, frame, time, [x, y, z]);
         fit.changes = frame.changes;
         if (frame.fitted) hanging(actor, true);
         if (frame.spare) hanging(actor);
@@ -166,7 +168,7 @@ try {
         const camera = { eye: [x, y, z], pitch, yaw };
         const h = r.cast.animate(person, y - 1.64, 1, time, camera);
         if (monster === 15) sleeves(actor, r.cast.matrices, 1, 9);
-        hands(actor, person, h, beams, camera);
+        hands(actor, person, h, beams, time, camera);
       }
       if (monster === 1 || monster === 2)
         keeper(
@@ -288,6 +290,19 @@ try {
     side: [18, 6.65, 23, -0.72, 0.1],
     lodge: [-13, 6.65, -49, -0.55, 0.09],
     stalk: [0, 7.18, 4, 0, -0.03, 1, 4, 1],
+    slip: [11, 3.8, 166, -1.23, -0.33, 0.33],
+    port: [26, 3.01, 139, 0.95, -0.13, 0.14, 4, 16],
+    sports: [49, 6.6, 45, -0.57, -0.19, 0.47, 4, 16],
+    inspection4: [1.1, 6.64, 83, -0.06, 0.14, 0.21, 4, 16],
+    exchange: [64.53, 6.71, -4.11, 1.31, -0.071, 0.35, 37, 16],
+    patron: [0.1, 16.18, -21.94, 0, -0.076, 0.35, 304, 16],
+    sitting: [94.1, 6.7, -14.5, -0.05, 0.05, 0.15, 517, 16],
+    upper: [95.6, 11.21, -12.47, -0.15, -0.28, 0.15, 517, 16],
+    argosy: [175, 3.1, 21, 1.51, 0.19, 0, 4, 16],
+    yacht: [172, 9, 38, 0.85, -0.22, 0.13, 4, 16],
+    avenue: [89, 6.74, -2, 0.26, 0.26, 0.11, 4, 16],
+    blades: [35.24, 2.95, 129.87, 0.28, -0.43, 0.31],
+    ramp: [184.6, 2.94, 20, 1.57, 0.05, 0.35],
     catch: [0, 7.56, 0, 0, 0.035, 0.56, 4, 2],
   };
   const args = process.argv.slice(2);

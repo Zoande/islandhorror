@@ -8,6 +8,10 @@ import source from "./island.wgsl?raw";
 
 export type Camera = {
   eye: V;
+  zoom?: number;
+  dark?: boolean;
+  depart?: number;
+  launch?: number;
   underground?: boolean;
   yaw: number;
   pitch: number;
@@ -47,7 +51,10 @@ function packVertex(mesh: Mesh, j: number, out: Uint32Array, at: number) {
     n(mesh.data[j + 3]) |
     (n(mesh.data[j + 4]) << 8) |
     (n(mesh.data[j + 5]) << 16);
-  out[at + 4] = mesh.bytes[j + 6];
+  // Negative joint indices are reserved for the two boats.
+  const surface = mesh.bytes[j + 6];
+  out[at + 3] |= -(surface >>> 30) << 24;
+  out[at + 4] = surface & 0x3fffffff;
 }
 // Reorder once into spatial batches. Camera and beam reuse the same vertex buffer.
 function indexMesh(mesh: Mesh, vertices: Uint32Array) {
@@ -168,7 +175,7 @@ export async function createRenderer(
   });
   new Uint32Array(bank.getMappedRange()).set(new Uint32Array(grid.buffer));
   bank.unmap();
-  const frame = new Float32Array(176 + 84 * 16 + 10 * 8);
+  const frame = new Float32Array(176 + 84 * 16 + 10 * 8 + 4);
   const uniform = gpu.createBuffer({
     size: frame.byteLength,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
@@ -348,8 +355,9 @@ export async function createRenderer(
       const aerial = smooth(40, 195, eye[1]);
       const overview =
         2 * Math.atan(Math.max(177, (197 * height) / width) / 230);
-      const fov =
-        1.12 + 0.047 * fear - 0.19 * shock + aerial * (overview - 1.12);
+      const fov = cam.zoom
+        ? 1.12 / cam.zoom
+        : 1.12 + 0.047 * fear - 0.19 * shock + aerial * (overview - 1.12);
       const vp = projection(eye, dir, fov, width / height);
       frame.set(vp);
       frame.set(mat4.invert(mat4.create(), vp)!, 16);
@@ -379,6 +387,10 @@ export async function createRenderer(
       frame.set(cast.matrices, 176);
       frame.fill(0, 1520);
       beams.slice(0, 10).forEach((beam, i) => frame.set(beam, 1520 + i * 8));
+      frame.set(
+        [Number(!!cam.dark), cam.depart ?? 0, cam.launch ?? 0, 0],
+        1600,
+      );
       gpu.queue.writeBuffer(uniform, 0, frame);
       upload(actors, dynamic);
       const cmd = gpu.createCommandEncoder();

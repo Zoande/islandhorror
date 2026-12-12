@@ -3,7 +3,8 @@ import type { Station } from "./world.ts";
 import type { Beam } from "./equipment.ts";
 import { joinery } from "./panels.ts";
 import {
-  security,type Member,
+  security,
+  type Member,
   watcher,
   guest,
   hook,
@@ -24,10 +25,11 @@ const black = color(0x121015, 7),
 const swatches = [
   0x495255, 0x646e61, 0x2e413e, 0x475757, 0x4c3b4e, 0x57736d, 0x4f4542,
   0x3e3a34, 0x393543, 0x73132a, 0x5e1132, 0x822321, 0x211e24, 0x221f28,
-  0x151820,
-  0xede0c6,0x24352e,0x374039,0xd5d7c6,0x91bbb0,0x5b4c42,0x55423b,0x314453,
-  0x972d30,0x183342,0x6a172f,0x3c2643,0x734227,0x451423,0x4c0c14,0x273c36,0x582339,0x15151c,0x20232b,0x424e49,0x56172c,0x622128,
-].map((x) => color(x,7));
+  0x151820, 0xede0c6, 0x24352e, 0x374039, 0xd5d7c6, 0x91bbb0, 0x5b4c42,
+  0x55423b, 0x314453, 0x972d30, 0x183342, 0x6a172f, 0x3c2643, 0x734227,
+  0x451423, 0x4c0c14, 0x273c36, 0x582339, 0x15151c, 0x20232b, 0x424e49,
+  0x56172c, 0x622128,
+].map((x) => color(x, 7));
 const braid = (id: number) =>
   guest(id) || watcher(id) ? brass : id === spare ? tear : silver;
 const mix = (a: V, b: V, t: number) => add(scale(a, 1 - t), scale(b, t));
@@ -139,7 +141,7 @@ export function regalia(
     bare = m.bare;
   const t = time + id * 13.31,
     walk = Math.min(1, m.speed / 1.26),
-    stride = sin(t * 5.45) * walk;
+    stride = sin(t * (m.speed > 3 ? 9.8 : 5.45)) * walk;
   const h = sentry ? 1.088 : 1 + 0.018 * ((id % 4) - 2);
   const dy = sleep ? 0 : 0.008 * sin(t * 2.7) + 0.032 * stride * stride;
   const { point: local } = joinery(
@@ -160,8 +162,17 @@ export function regalia(
         (sleep ? 0.95 : 0),
       w - seated * Math.max(0, Math.min(1, (0.95 - v) / 0.39)) * 0.354,
     );
-  const staff=!wine&&!sentry, guard=security(id), doctor=id===5||id===18||id===19
-  const portrait=id===9&&!hands&&m.level===2&&m.z< -23&&time%720>=294&&time%720<360&&time%20<8
+  const staff = !wine && !sentry,
+    guard = security(id),
+    doctor = id === 5 || id === 18 || id === 19;
+  const portrait =
+    id === 9 &&
+    !hands &&
+    m.level === 2 &&
+    m.z < -23 &&
+    time % 720 >= 294 &&
+    time % 720 < 360 &&
+    time % 20 < 8;
   const col = bare ? ink : swatches[id],
     trim = bare ? black : braid(id);
   const line = (a: V, b: V, r: number, c: number, end = r, n = near ? 8 : 5) =>
@@ -207,10 +218,29 @@ export function regalia(
       );
     }
   }
-  const hem = bare ? 0.72 : staff?(doctor?.54:.81):sentry ? 0.094 : wine ? 0.146 : 0.24;
-  let low = ring(hem, bare||staff ? 0.202 : 0.36, bare||staff ? 0.17 : 0.317);
+  const hem = bare
+    ? 0.72
+    : staff
+      ? doctor
+        ? 0.54
+        : 0.81
+      : sentry
+        ? 0.094
+        : wine
+          ? 0.146
+          : 0.24;
+  let low = ring(
+    hem,
+    bare || staff ? 0.202 : 0.36,
+    bare || staff ? 0.17 : 0.317,
+  );
   for (const [v, w, d, c] of [
-    [hem + 0.024, bare||staff ? 0.206 : 0.36, bare||staff ? 0.167 : 0.314, trim],
+    [
+      hem + 0.024,
+      bare || staff ? 0.206 : 0.36,
+      bare || staff ? 0.167 : 0.314,
+      trim,
+    ],
     ...(seated > 0
       ? [
           [0.54, 0.21, 0.169, col],
@@ -227,24 +257,41 @@ export function regalia(
     low = next;
   }
   if (!bare) {
-    if(staff){
-      for(const s of [-1,1]){
-        line(p(s*.11,1.42,-.117),p(0,1.21,-.19),.02,doctor?wax:trim)
-        if(near)for(let i=0;i<4;i++)bead(p(s*.042,1.09+.065*i,-.168),.009,brass)
+    if (staff) {
+      for (const s of [-1, 1]) {
+        line(
+          p(s * 0.11, 1.42, -0.117),
+          p(0, 1.21, -0.19),
+          0.02,
+          doctor ? wax : trim,
+        );
+        if (near)
+          for (let i = 0; i < 4; i++)
+            bead(p(s * 0.042, 1.09 + 0.065 * i, -0.168), 0.009, brass);
       }
-      join(ring(.939,.193,.165),ring(1,.19,.162),guard?black:col)
-      if(guard){
-        bead(p(.126,1.26,-.161),.038,brass)
-        line(p(.209,.98,0),p(.208,.76,.032),.069,black,.046)
-        line(p(.21,1,.065),p(.21,1.08,.129),.036,ink)
-        line(p(-.11,1.41,0),p(-.228,1.38,0),.052,brass)
+      join(
+        ring(0.939, 0.193, 0.165),
+        ring(1, 0.19, 0.162),
+        guard ? black : col,
+      );
+      if (guard) {
+        bead(p(0.126, 1.26, -0.161), 0.038, brass);
+        line(p(0.209, 0.98, 0), p(0.208, 0.76, 0.032), 0.069, black, 0.046);
+        line(p(0.21, 1, 0.065), p(0.21, 1.08, 0.129), 0.036, ink);
+        line(p(-0.11, 1.41, 0), p(-0.228, 1.38, 0), 0.052, brass);
       }
-      if(doctor){
-        for(const s of [-1,1])line(p(s*.127,1.39,-.138),p(s*.046,1.145,-.186),.012,ink)
-        bead(p(.039,1.136,-.19),.032,silver)
+      if (doctor) {
+        for (const s of [-1, 1])
+          line(
+            p(s * 0.127, 1.39, -0.138),
+            p(s * 0.046, 1.145, -0.186),
+            0.012,
+            ink,
+          );
+        bead(p(0.039, 1.136, -0.19), 0.032, silver);
       }
     }
-    if ([1,3,spare].includes(id)) {
+    if ([1, 3, spare].includes(id)) {
       const apron =
         id === 5
           ? color(0xb7c5ad, 7)
@@ -275,50 +322,62 @@ export function regalia(
           tear,
         );
     }
-    if(!staff){for (const s of [-1, 1]) {
-      line(
-        p(s * 0.018, 1.015, -0.157),
-        p(s * 0.121, 1.391, -0.161),
-        0.011,
-        trim,
-      );
-      line(p(s * 0.018, 0.959, -0.166), p(s * 0.041, hem, -0.342), 0.009, trim);
+    if (!staff) {
+      for (const s of [-1, 1]) {
+        line(
+          p(s * 0.018, 1.015, -0.157),
+          p(s * 0.121, 1.391, -0.161),
+          0.011,
+          trim,
+        );
+        line(
+          p(s * 0.018, 0.959, -0.166),
+          p(s * 0.041, hem, -0.342),
+          0.009,
+          trim,
+        );
+      }
+      join(ring(1.235, 0.285, 0.215), ring(1.484, 0.132, 0.133), col);
+      join(ring(1.225, 0.285, 0.215), ring(1.245, 0.284, 0.215), trim);
+      if (near) {
+        for (const s of [-1, 1])
+          for (let i = 0; i < 6; i++)
+            bead(
+              p(s * i * 0.031, 1.253 + 0.0038 * i * i, -0.232 + 0.0017 * i * i),
+              0.012,
+              trim,
+            );
+        line(p(0, 1.265, -0.231), p(0, 1.191, -0.221), 0.025, trim, 0.038);
+        bead(p(0, 1.222, -0.248), 0.02, wine ? lip : ink);
+      }
     }
-    join(ring(1.235, 0.285, 0.215), ring(1.484, 0.132, 0.133), col);
-    join(ring(1.225, 0.285, 0.215), ring(1.245, 0.284, 0.215), trim);
-    if (near) {
-      for (const s of [-1, 1])
-        for (let i = 0; i < 6; i++)
-          bead(
-            p(s * i * 0.031, 1.253 + 0.0038 * i * i, -0.232 + 0.0017 * i * i),
-            0.012,
-            trim,
-          );
-      line(p(0, 1.265, -0.231), p(0, 1.191, -0.221), 0.025, trim, 0.038);
-      bead(p(0, 1.222, -0.248), 0.02, wine ? lip : ink);
-    }
-  }
   }
   const head = 1.606 + (inspect ? 0.038 : 0.011 * sin(t * 1.14));
   const shift = inspect ? -0.091 : -0.021;
   const mask = (u: number, v: number, w: number) => p(u, head + v, w + shift);
   // Tailored staff coats and porcelain half masks.
-  if(staff||portrait){
-    const skin=color(id%3?0x89563d:0x9b7660,7)
-    line(p(0,1.39,0),mask(0,.041,0),.092,skin,.121)
-    mesh.blob(mask(0,.003,0),[.134,.179,.147],skin,9)
-    mesh.blob(mask(0,.102,.018),[.147,.109,.147],guard?ink:black,8)
-    if(guard)line(mask(0,.096,0),mask(0,.121,0),.187,black,.144)
-    if(near)for(const s of [-1,1])bead(mask(s*.054,.019,-.14),.021,black)
-  }else{
-
-  line(p(0, 1.39, 0.022), mask(0, 0.095, 0), 0.202, col, 0.143, 12);
-  line(mask(0, 0.094, 0), mask(0, 0.195, 0.02), 0.146, col, 0.065, 12);
-  line(mask(0, 0.194, 0.02), mask(0, 0.21, 0.023), 0.067, col, 0.001);
+  if (staff || portrait) {
+    const skin = color(id % 3 ? 0x89563d : 0x9b7660, 7);
+    line(p(0, 1.39, 0), mask(0, 0.041, 0), 0.092, skin, 0.121);
+    mesh.blob(mask(0, 0.003, 0), [0.134, 0.179, 0.147], skin, 9);
+    mesh.blob(
+      mask(0, 0.102, 0.018),
+      [0.147, 0.109, 0.147],
+      guard ? ink : black,
+      8,
+    );
+    if (guard) line(mask(0, 0.096, 0), mask(0, 0.121, 0), 0.187, black, 0.144);
+    if (near)
+      for (const s of [-1, 1])
+        bead(mask(s * 0.054, 0.019, -0.14), 0.021, black);
+  } else {
+    line(p(0, 1.39, 0.022), mask(0, 0.095, 0), 0.202, col, 0.143, 12);
+    line(mask(0, 0.094, 0), mask(0, 0.195, 0.02), 0.146, col, 0.065, 12);
+    line(mask(0, 0.194, 0.02), mask(0, 0.21, 0.023), 0.067, col, 0.001);
   }
   if (id === 9)
     line(p(0, 1.28, 0.074), p(0, 1.597, 0.142), 0.177, shadow, 0.269, 14);
-  if (!bare&&!portrait) {
+  if (!bare && !portrait) {
     const enamel = sentry ? color(0xaca288, 4) : wax;
     let prev: V[] = [];
     for (const [v, w, d] of [
@@ -329,7 +388,7 @@ export function regalia(
       [0.136, 0.081, 0.15],
       [0.156, 0, 0.123],
     ]) {
-      if(staff&&v<-.02)continue;
+      if (staff && v < -0.02) continue;
       const row: V[] = [];
       for (let i = -4; i <= 4; i++) {
         const a = i / 4;
@@ -363,7 +422,7 @@ export function regalia(
           black,
           0.002,
         );
-        if (!near||staff) continue;
+        if (!near || staff) continue;
         line(
           mask(s * 0.014, 0.041, -0.183),
           mask(s * 0.071, 0.068, -0.163),
@@ -425,7 +484,7 @@ export function regalia(
         );
       }
     }
-  } else if(!portrait) {
+  } else if (!portrait) {
     if (!sleep) {
       // A reported sleeper comes back in an unmarked mourning shawl.
       join(ring(0.93, 0.22, 0.186), ring(1.33, 0.326, 0.208), black);
@@ -435,12 +494,7 @@ export function regalia(
   }
   if (!mid) return;
   const tray =
-    [0, 1, 2, 3, 5, 8].includes(id) &&
-    !job &&
-    !hands &&
-    !bare &&
-    !sleep &&
-    !alert;
+    [1, 2, 3, 5, 8].includes(id) && !job && !hands && !bare && !sleep && !alert;
   for (const s of [-1, 1]) {
     const bearing = sentry && s === 1,
       signal = alert && s < 0;
@@ -458,9 +512,11 @@ export function regalia(
               : wine
                 ? p(s * 0.061, 1.08 + task, -0.212)
                 : p(s * 0.282, 0.801 + task, -0.087 - s * stride * 0.21));
-    if(!hands && !sleep && (guard||id===0)&&inspect)hand=p(.18*s,1.24+.12*s,-.43-.13*sin(t*7*s))
-    if(!hands&&id===18&&m.mode==="work"&&time%30<15)hand=p(.145*s,1.17+.083*sin(t*3),-.61)
-    if(portrait&&s>0)hand=p(.32,1.25,-.35)
+    if (!hands && !sleep && (guard || id === 0) && inspect)
+      hand = p(0.18 * s, 1.24 + 0.12 * s, -0.43 - 0.13 * sin(t * 7 * s));
+    if (!hands && id === 18 && m.mode === "work" && time % 30 < 15)
+      hand = p(0.145 * s, 1.17 + 0.083 * sin(t * 3), -0.61);
+    if (portrait && s > 0) hand = p(0.32, 1.25, -0.35);
     if (job) {
       const cycle = sin(t * 3 + s * 2),
         reach = cos(t * 3.3 + s);

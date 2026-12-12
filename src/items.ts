@@ -1,7 +1,11 @@
 import { amount, type Fittings } from "./fittings.ts";
 import type { Point } from "./world.ts";
 export const items: Record<string, [string, string, string]> = {
-  pump:["Cooling pump","A spare from the garage. Use the test rig on the left bench in the boatworks.","M3 11H10V7H21V11H29V19H23V25H9V19H3Z M12 16a4 4 0 1 0 8 0a4 4 0 1 0-8 0"],
+  pump: [
+    "Cooling pump",
+    "A spare from the garage. Use the test rig on the left bench in the boatworks.",
+    "M3 11H10V7H21V11H29V19H23V25H9V19H3Z M12 16a4 4 0 1 0 8 0a4 4 0 1 0-8 0",
+  ],
   hush: [
     "The Hush",
     "One tune left. Hold E behind a lone member to put them to sleep. Take their mask before they wake. Watchers are deaf to the tune.",
@@ -134,7 +138,7 @@ export function stock(fit: Fittings) {
   socket("battery", "index");
   socket("bottle", "records");
   put("hush", -136.39, 6.93, 2.38);
-  put("pump",61.28,5.94,33.34);
+  put("pump", 61.28, 5.94, 33.34);
   return out;
 }
 export function displayed(d: Drop, fit: Fittings, t: number): Drop | undefined {

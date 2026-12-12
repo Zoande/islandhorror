@@ -110,7 +110,12 @@ for x,z in [(183.6,12.5),(184,27.52)]:
 pillar(steel,170,1.3,21.82,.095,1.37)
 pillar(brass,170,2.61,21.82,.292,.28,.124)
 box(claret,170,2,21.82,.38,.38,.28)
-box(wood,190,1.18,20,4.29,.13,2.76)
+box(wood,190.31,1.18,20,4.93,.13,2.76)
+for s in (-1,1):
+    for j in range(5):pillar(brass,188+j,1.31,20+s*1.35,.043,.92)
+    for h in (1.69,2.23):rod(rope,(188,h,20+s*1.35),(192,h,20+s*1.35),.051)
+    pillar(glow,192,2.23,20+s*1.35,.082,.16)
+box(claret,190.31,1.31,20,4.9,.016,1.88)
 finish('51 • Passenger pier and freight bell')
 # Tapered displacement hull, long band of brass portlights and stepped sun decks
 for i in range(36):
@@ -126,9 +131,19 @@ for i in range(36):
             rod('f1b26906',(a-.081,h,b),(a+.081,h,b),.172,n=12)
         a,h,b=hull(i,s,1)
         u,v,w=hull(i+1,s,1)
+        if s==-1 and 16<=i<20:continue
         pillar(steel,a,h,b,.033,.78)
         for j in (.39,.78):rod(steel,(a,h+j,b),(u,v+j,w),.036)
-    face(oak,hull(i,-1,1),hull(i,1,1),hull(i+1,1,1),hull(i+1,-1,1))
+    if i<16 or i>=20:face(oak,hull(i,-1,1),hull(i,1,1),hull(i+1,1,1),hull(i+1,-1,1))
+# Recessed boarding companionway with a brass-edged runner and saloon doors
+for j in range(7):
+    box(walnut,192.85+j*.35,1.11,20,.36,.19+.185*j,4.02)
+    box(claret,192.85+j*.35,1.31+.185*j,20,.36,.025,1.88)
+    box(brass,192.69+j*.35,1.31+.185*j,20,.03,.032,1.9)
+for s in (-1,1):
+    box(walnut,193.26,.53,20+s*2,1.8,2.78,.17)
+    box(brass,193.26,3.31,20+s*2,1.8,.08,.2)
+    box(glow,193,2.61,20+s*1.9,.32,.49,.11)
 for j in range(3):
     h=2.46+j*2.47
     a,b=10+2*j,33-j*5
@@ -141,6 +156,12 @@ for j in range(3):
             box(white,197+s*block*.5,h+.92,k,.19,1.36,.115)
             if k%4==0:box('d6a56306',197+s*(block*.5+.03),h+1,k+.74,.043,.9,1.29)
         for k in range(4):box(white,197+s*k*.81,h+.92,a,.089,1.36,.19)
+for s in (-1,1):
+    box(walnut,193.48,2.46,20+s*.57,.32,2.42,1.13)
+    for h in (2.65,3.85):
+        box(brass,193.31,h,20+s*.57,.035,.83,.88)
+        box(oak if h<3 else 'efa45206',193.28,h+.06,20+s*.57,.032,.71,.76)
+    pillar(brass,193.21,3.36,20+s*.13,.041,.44)
 pillar(steel,197,9.95,19,.156,5.91,.068)
 for h in (11.4,13.4):box(white,197,h,19,4.81,.11,.39)
 pillar(glow,197,15.87,19,.102,.18)
