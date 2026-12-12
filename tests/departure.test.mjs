@@ -306,7 +306,7 @@ test("a solo report cannot be undone by darkness or by switching places with a t
   use(r, "silk");
   use(r, "signal");
   use(r, "signal");
-  r.household.report(r, r.household.list[13], p, -1);
+  evacuate(r, "alarm");
   use(r, "power");
   use(r, "signal");
   use(r, "ramp");

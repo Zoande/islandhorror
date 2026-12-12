@@ -110,7 +110,7 @@ test("inspection belongs to its witness and subsides outside sight, a distractio
   const r = game(),
     p = r.people[0],
     h = r.household,
-    n = h.list[9],
+    n = h.list[11],
     w = h.list[12];
   r.sim.time = 12;
   Object.assign(w, { x: n.x, z: n.z, yaw: 0 });
@@ -126,12 +126,12 @@ test("inspection belongs to its witness and subsides outside sight, a distractio
   assert.equal(w.doubt, 0);
   p.hidden = "";
   for (let i = 0; i < 17; i++) h.perceive(r, w);
-  assert.equal(w.mode, "call");
+  assert.equal(w.intent, "signal");
   assert(w.known.has(9));
   assert(!h.list[14].known.has(9));
   const position = { x: p.x, z: p.z, level: 0 };
   p.z += 4;
-  assert.deepEqual(w.goal, position);
+  assert.deepEqual(w.incident.at, position);
   r.noise(position, "ring", 56);
   assert.deepEqual(n.goal, position);
 });
@@ -185,24 +185,28 @@ test("all household members walk a continuous bell cycle through doors, stairs a
     5 + Number(r.time >= 720),
   );
 });
-test("a witnessed theft sends the Keeper to the last sighting, never redirects a drag", () => {
+test("a senior witness starts a trace and the Keeper only gets the old location when time runs out", () => {
   const r = game(),
-    [p, other] = r.people,
+    [p] = r.people,
     h = r.household,
     n = h.list[9],
     k = r.sim.enemy;
+  for (const m of h.list) if (m !== n) m.gone = true;
   Object.assign(p, { x: n.x, z: n.z - 2.5, immune: 0 });
-  Object.assign(k, { x: n.x, z: n.z + 1, level: 0 });
+  const spot = { x: p.x, z: p.z, level: p.level };
   h.witness(r, p);
-  h.perceive(r, n);
-  assert.equal(n.mode, "call");
-  assert.equal(k.mode, "inspect");
-  const old = { x: p.x, z: p.z, level: 0 };
-  assert.deepEqual(k.target, old);
-  p.z -= 1;
-  other.status = "taken";
-  h.report(r, h.list[13], p, -1);
-  assert.deepEqual(k.target, old);
+  assert.equal(n.intent, "signal");
+  assert.equal(r.night.sail, 0);
+  p.z = 162;
+  p.x = 9;
+  ticks(r, 180);
+  assert(p.alarm > r.time);
+  assert(!r.night.sail);
+  assert.equal(k.mode, "patrol");
+  r.sim.time = p.alarm;
+  r.tick();
+  assert(r.night.exposed);
+  assert.deepEqual(k.target, spot);
 });
 test("the dresser notices the guest silk missing on return to the fitting rail", () => {
   const r = game(),
@@ -217,7 +221,7 @@ test("the dresser notices the guest silk missing on return to the fitting rail",
   assert(!h.fittedAvailable && h.spareAvailable);
   Object.assign(n, { x: -15, z: -8, level: 1 });
   h.perceive(r, n);
-  assert(n.missing && n.known.has(fitted));
+  assert(n.missing && n.investigate > r.time && !n.known.has(fitted));
   hold(r, p, "rail");
   assert(h.fittedAvailable);
 });

@@ -177,12 +177,14 @@ export function shot(
   p: Pose,
   k: Pose,
   carrying = false,
+  active = true,
 ): Camera {
   const { time, death } = sim;
   const shock = death ? 1 : 0;
-  const fear =
-    clamp(1 - Math.hypot(distance(k, p), p.y - k.y) / 16) *
-    (sim.enemy.mode === "chase" ? 1 : 0.45);
+  const fear = !active
+    ? 0
+    : clamp(1 - Math.hypot(distance(k, p), p.y - k.y) / 16) *
+      (sim.enemy.mode === "chase" ? 1 : 0.45);
   const walking = clamp(sim.speed / 4);
   const bob = sin(sim.stride * 2) * walking * 0.036 + 0.007 * sin(time * 2.55);
   const rush = smooth(0, 0.26, death);
@@ -193,18 +195,19 @@ export function shot(
     ? [k.x - dist * sin(facing), k.y + 2.02 + shiver, k.z + dist * cos(facing)]
     : [p.x, p.y + 1.64 + bob - sim.crouch * 0.6 + sim.lift, p.z];
   mesh.size = 0;
-  keeper(
-    mesh,
-    k.x,
-    k.z,
-    death ? facing + Math.PI : k.yaw,
-    sim.enemy.stride,
-    k.speed,
-    time,
-    shock,
-    k.y,
-    carrying,
-  );
+  if (active)
+    keeper(
+      mesh,
+      k.x,
+      k.z,
+      death ? facing + Math.PI : k.yaw,
+      sim.enemy.stride,
+      k.speed,
+      time,
+      shock,
+      k.y,
+      carrying,
+    );
   for (const t of sim.trail) {
     const h = sim.world.height(t);
     const a = t.yaw + 0.1 * t.side;

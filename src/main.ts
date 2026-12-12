@@ -609,7 +609,7 @@ function tick() {
     lift: sim.lift,
     epoch: self.epoch,
   });
-  audio?.update(sim, yaw);
+  audio?.update(sim, yaw, !!lobby.state?.night.sail);
 }
 function frame(now: number) {
   requestAnimationFrame(frame);
@@ -669,7 +669,16 @@ function frame(now: number) {
       self.status === "grab"
         ? Math.max(0.01, lobby.time - self.until + (lobby.multi ? 2.25 : 3))
         : 0;
-    view = shot(sim, dynamic, yaw, pitch, player, keeper, pulling);
+    view = shot(
+      sim,
+      dynamic,
+      yaw,
+      pitch,
+      player,
+      keeper,
+      pulling,
+      !!lobby.state?.night.sail,
+    );
     view.time += weatherOffset;
     sim.death = 0;
     if (self.hidden) {

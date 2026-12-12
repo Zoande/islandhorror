@@ -1,4 +1,12 @@
-import { cycle, exposure, evacuate, onPier, type Night } from "./departure.ts";
+import { confront, sleep } from "./encounters.ts";
+import {
+  changeCover,
+  discover,
+  cancel,
+  relay,
+  updateIncidents,
+} from "./incidents.ts";
+import { cycle, exposure, onPier, type Night } from "./departure.ts";
 import type { Round, Survivor } from "./round.ts";
 import {
   World,
@@ -12,9 +20,19 @@ import {
 import { angle, wrap, step } from "./simulation.ts";
 import { lock } from "./fittings.ts";
 
-// The index of an outfit is its unique check token. Rail tokens follow the fixed cast.
-export const spare = 34,
-  fitted = 35;
+import {
+  spare,
+  fitted,
+  guest,
+  security,
+  watcher,
+  senior,
+  fighter,
+  tool,
+  identity,
+  suspicion,
+} from "./etiquette.ts";
+export { spare, fitted, guest, security, watcher } from "./etiquette.ts";
 export const rail = { x: -14.85, z: -9.46, level: 1 };
 export const hook = { x: -55.28, z: -4.02, level: 0 };
 export const roles = [
@@ -56,11 +74,6 @@ export const roles = [
   "late guest",
   "checkroom guest",
 ];
-export const watcher = (i: number) =>
-  (i >= 12 && i <= 14) || i === 32 || i === 33;
-export const guest = (i: number) =>
-  (i >= 9 && i < 12) || i === fitted || i === 36 || (i >= 23 && i <= 31);
-export const security = (id: number) => id >= 15 && id <= 17;
 type Stop = [x: number, z: number, level?: number, yaw?: number];
 const point = ([x, z, level = 0]: Stop) => ({ x, z, level });
 // Four legs per person. Bell changes are staggered and do not interrupt a task.
@@ -469,8 +482,11 @@ export type Member = Required<Point> & {
   mode: "work" | "walk" | "look" | "call" | "sleep" | "search";
   bare: boolean;
   task?: number;
+  intent?: "run" | "signal" | "wind" | "aim" | "flinch" | "fire";
+  subject?: number;
+  beat?: number;
 };
-type Worker = Member & {
+export type Worker = Member & {
   goal: Point;
   path: Point[];
   leg: number;
@@ -479,7 +495,20 @@ type Worker = Member & {
   stuck: number;
   target: number;
   doubt: number;
-  known: Map<number, number>;
+  known: Set<number>;
+  incident?: {
+    person: number;
+    token: number;
+    at: Required<Point>;
+    recipient: number;
+    signal: number;
+    repath: number;
+    started: number;
+  };
+  rival: number;
+  cooldown: number;
+  ranged: boolean;
+  mark: Point;
   challenge: number;
   lastReport: number;
   taskYaw: number;
@@ -512,7 +541,11 @@ export function resident(id: number): Worker {
     bare: false,
     target: -1,
     doubt: 0,
-    known: new Map(),
+    known: new Set(),
+    rival: -1,
+    cooldown: 0,
+    ranged: false,
+    mark: { x: 0, z: 0 },
     challenge: 0,
     lastReport: -90,
     investigate: 0,
@@ -543,68 +576,9 @@ export const memberVerb = (p: Survivor, m: Member) => {
   )
     return "Knock out";
 };
-function allowed(id: number, p: Point) {
-  if (p.level === -1) return id === 6;
-  if (p.x > 80) return true;
-  if (security(id) || id === 18 || id === 19) return true;
-  if ((p.level ?? 0) >= 2) return guest(id) || [4, 5, 8, 9].includes(id);
-  if (p.x > 49 && p.x < 71 && p.z >= -17 && p.z <= 3) return id === 5;
-  if (guest(id))
-    return p.x > -40 && p.x < 50 && (p.level !== 1 || id === fitted);
-  return !(
-    p.level === 1 &&
-    Math.abs(p.x) < 29 &&
-    p.z < 8 &&
-    p.z > -28 &&
-    ![3, 4, 8].includes(id)
-  );
-}
-
 export class Household {
   night?: Night;
-  strike(r: Round, p: Survivor) {
-    if (r.time < p.hitAt) return;
-    p.hitAt = r.time + 0.44;
-    r.gesture(p, "strike");
-    const m = this.list
-      .filter(
-        (n) =>
-          !n.gone &&
-          n.mode !== "sleep" &&
-          n.level === p.level &&
-          distance(n, p) < 2.06 &&
-          Math.abs(wrap(angle(p, n) - p.yaw)) < 0.96 &&
-          r.sim.world.clear(p, n),
-      )
-      .sort((a, b) => distance(a, p) - distance(b, p))[0];
-    if (!m) {
-      r.noise(p, "cloth", 3);
-      return;
-    }
-    if (watcher(m.id)) {
-      this.report(r, m, p, -1 - p.id);
-      return;
-    }
-    m.hits = r.time - m.hurt > 4 ? 1 : m.hits + 1;
-    m.hurt = r.time;
-    m.yaw = angle(m, p);
-    m.mode = "look";
-    m.until = r.time + 0.34;
-    m.speed = 0;
-    m.attack = Math.max(m.attack, r.time + 0.49);
-    if (m.hits >= (security(m.id) ? 3 : 2)) {
-      m.mode = "sleep";
-      m.until = r.time + (m.id === 0 ? 135 : 68);
-      m.path = [];
-      m.investigate = 0;
-      m.target = -1;
-      m.doubt = 0;
-      m.hits = 0;
-      if (m.id === 0) m.trained = true;
-    }
-    this.witness(r, p);
-    r.noise(p, "thud", 10, p.id);
-  }
+  lastSight?: Required<Point>;
   // An appointment persists until reached. It may be interrupted by a door,
   // local investigation or sleep and is resumed on the next staggered tick.
   appointment(r: Round, m: Worker): Stop | undefined {
@@ -664,9 +638,10 @@ export class Household {
     const t = r.time,
       w = r.sim.world;
     if (m.hurt + 0.32 > t) return true;
+    if (m.intent === "flinch") m.intent = undefined;
     if (r.night.sail && (!watcher(m.id) || onPier(m))) return false;
     const porter = m.id === 0 && !m.trained;
-    if (!porter && !security(m.id) && !watcher(m.id)) return false;
+    if (!porter && m.rival < 0 && !watcher(m.id)) return false;
     const contacts = r.people
       .filter(
         (p) =>
@@ -674,7 +649,7 @@ export class Household {
           p.status === "free" &&
           !p.hidden &&
           p.level === m.level &&
-          p.immune <= t &&
+          (p.immune <= t || p.id === m.rival) &&
           (porter
             ? p.z < 141.35 && p.z >= 127 && p.x > 20 && p.x < 38
             : p.z < 145) &&
@@ -682,7 +657,10 @@ export class Household {
           w.clear(m, p),
       )
       .sort((a, b) => distance(a, m) - distance(b, m));
-    const p = contacts[0];
+    const p =
+      porter || watcher(m.id)
+        ? contacts[0]
+        : contacts.find((q) => q.id === m.rival);
     if (watcher(m.id)) {
       // A closer bystander cannot hide a second journalist looking our way.
       // Carry momentum beyond a corner without tracking anyone out of view.
@@ -726,30 +704,15 @@ export class Household {
         m.doubt = 0;
         m.target = -1;
       }
-      return false;
-    }
-    const a = angle(m, p),
-      d = distance(m, p);
-    if (!porter && (p.robe >= 0 || (!m.doubt && !this.sees(m, p, w, 11))))
-      return false;
-    m.yaw = a;
-    m.path = [];
-    if (d > 1.3) {
-      m.mode = "walk";
-      m.speed = porter ? 3.6 : 4.08;
-      w.move(m, Math.sin(a) * dt * m.speed, -Math.cos(a) * dt * m.speed);
-    } else {
-      m.mode = "look";
-      if (!m.attack || m.attack < t - 3) m.attack = t + (porter ? 1.22 : 0.73);
-      if (t >= m.attack) {
-        r.noise(p, "thud", 10);
-        p.health = Math.max(
-          porter ? Math.min(50, p.health) : 1,
-          p.health - (porter ? 5 : 12),
-        );
-        m.attack = t + (porter ? 1.91 : 1.28);
+      if (m.rival >= 0 && !m.incident) {
+        m.rival = -1;
+        this.inspect(m, m.mark, t + 8);
       }
+      m.attack = 0;
+      if (m.intent !== "run" && m.intent !== "signal") m.intent = undefined;
+      return false;
     }
+    confront(r, m, p, dt, porter);
     return true;
   }
 
@@ -822,6 +785,11 @@ export class Household {
             : undefined;
         return {
           task,
+          intent: m.intent,
+          subject: m.intent
+            ? (m.incident?.person ?? (m.rival >= 0 ? m.rival : undefined))
+            : undefined,
+          beat: m.intent ? m.attack || undefined : undefined,
           id,
           x: Math.round(x * 100) / 100,
           z: Math.round(z * 100) / 100,
@@ -901,14 +869,7 @@ export class Household {
           return;
         }
         if (action === "Play the Hush") p.slots[p.selected] = "";
-        if (m.id === 0) m.trained = true;
-        m.mode = "sleep";
-        m.speed = 0;
-        m.until = t + (action === "Knock out" ? 72 : 45);
-        m.doubt = 0;
-        m.target = -1;
-        m.path = [];
-        m.investigate = 0;
+        sleep(r, m, action === "Knock out" ? 72 : 45);
         r.noise(m, action === "Knock out" ? "thud" : "music", 6);
       } else if (
         action === "Take robe and mask" ||
@@ -924,12 +885,32 @@ export class Household {
     r.noise(p, "cloth", 5);
   }
   witness(r: Round, p: Survivor) {
+    if (r.night.sail) return;
+    changeCover(r, p);
     for (const n of this.list)
-      if (!n.gone && n.mode !== "sleep" && this.sees(n, p, r.sim.world, 12)) {
-        n.known.set(p.robe >= 0 ? p.robe : -1 - p.id, r.time + 46);
-        n.doubt = 1;
-        n.target = p.id;
+      if (!n.gone && n.mode !== "sleep" && this.sees(n, p, r.sim.world, 12))
+        discover(r, n, p);
+  }
+  shutter(r: Round, p: Survivor) {
+    if (r.night.sail) return;
+    for (const n of this.list) {
+      if (
+        n.gone ||
+        n.mode === "sleep" ||
+        (n.id === 0 && !n.trained) ||
+        distance(p, n) > 8 ||
+        n.level !== p.level
+      )
+        continue;
+      if (this.sees(n, p, r.sim.world, 8)) {
+        const value = (p.scrutiny[n.id] ?? 0) + 0.46;
+        if (value >= 1) discover(r, n, p);
+        else p.scrutiny[n.id] = value;
+      } else if (!n.incident && distance(n, p) < 5 && r.sim.world.clear(n, p)) {
+        n.yaw = angle(n, p);
+        n.challenge = r.time + 1.4;
       }
+    }
   }
   sees(m: Worker, p: Point, w: World, range: number) {
     const d = distance(m, p);
@@ -955,7 +936,8 @@ export class Household {
         distance(m, at) > 19 ||
         m.gone ||
         m.mode === "sleep" ||
-        m.mode === "call"
+        m.mode === "call" ||
+        m.incident
       )
         continue;
       m.doubt = 0;
@@ -963,160 +945,101 @@ export class Household {
       this.inspect(m, at, r.time + 10);
     }
   }
-  report(r: Round, m: Worker, p: Point, token: number) {
-    const t = r.time;
-    if ("status" in p) evacuate(r, "alarm");
+  // Missing clothing creates a local search. No witness can identify
+  // a thief they never actually saw.
+  missingGarment(r: Round, m: Worker, at: Point) {
+    m.missing = true;
     m.mode = "call";
-    m.speed = 0;
-    m.until = t + 2.35;
-    m.lastReport = t;
-    m.doubt = 0;
-    m.target = -1;
-    m.known.set(token, t + 50);
-    r.noise(m, "cry", 26, -1, p);
-    // Only the closest Watcher in earshot receives a location. They search the
-    // sighting, never a pointer to a player behind a wall.
-    const sentry = this.list
-      .filter(
-        (n) =>
-          watcher(n.id) &&
-          n !== m &&
-          n.level === m.level &&
-          distance(n, m) < 28 &&
-          n.mode !== "call",
-      )
-      .sort((a, b) => distance(a, m) - distance(b, m))[0];
-    if (sentry) {
-      sentry.known.set(token, t + 45);
-      this.inspect(sentry, p, t + 14);
-    }
-    if (watcher(m.id)) {
-      this.inspect(m, p, t + 11);
-      m.until = t + 1.6;
-      if (t > this.lastMessage + 7) {
-        this.lastMessage = t;
-        r.noise(m, "bell", 58, -1, p);
-      }
-    }
+    m.until = r.time + 1.7;
+    this.inspect(m, at, r.time + 8);
+    m.until = r.time + 1.7;
+    r.noise(m, "murmur", 0);
   }
   perceive(r: Round, m: Worker) {
     const t = r.time,
-      w = r.sim.world,
-      guard = watcher(m.id);
-    if (m.mode === "sleep" || m.mode === "call" || t < m.lastReport + 6) return;
-    if (m.id === 0 && !m.trained) return;
-    if (m.id === 4) {
-      if (this.fittedAvailable) m.missing = false;
+      w = r.sim.world;
+    if (
+      r.night.sail ||
+      m.mode === "sleep" ||
+      m.incident ||
+      (m.id === 0 && !m.trained)
+    )
+      return;
+    if (m.id === 4 || m.id === 3) {
+      const present = m.id === 4 ? this.fittedAvailable : this.spareAvailable;
+      const spot = m.id === 4 ? rail : hook;
+      if (present) m.missing = false;
       else if (
         !m.missing &&
-        m.level === rail.level &&
-        distance(m, rail) < 2.57 &&
-        w.clear(m, rail)
+        m.level === spot.level &&
+        distance(m, spot) < 2.57 &&
+        w.clear(m, spot)
       ) {
-        m.missing = true;
-        this.report(r, m, rail, fitted);
+        this.missingGarment(r, m, spot);
         return;
       }
     }
-    if (guard || m.id === 3) {
-      const loss = this.list.find(
-        (n) =>
-          n.bare &&
-          n.mode === "sleep" &&
-          !m.known.has(n.id) &&
-          this.sees(m, n, w, 7),
+    if (senior(m.id) && !m.investigate && t > m.challenge) {
+      const fallen = this.list.find(
+        (n) => n.mode === "sleep" && n !== m && this.sees(m, n, w, 7),
       );
-      if (loss) {
-        this.report(r, m, loss, loss.id);
-        return;
+      if (fallen) {
+        m.challenge = t + 15;
+        this.inspect(m, fallen, t + 7);
+        r.noise(m, "murmur", 0);
       }
-      if (
-        m.id === 3 &&
-        !this.spareAvailable &&
-        !m.missing &&
-        distance(m, hook) < 3 &&
-        m.level === 0 &&
-        w.clear(m, hook)
-      ) {
-        m.missing = true;
-        this.report(r, m, hook, spare);
-        return;
-      }
-      if (this.spareAvailable) m.missing = false;
     }
-    let threat = 0,
-      who: Survivor | undefined;
+    let most = 0,
+      target = -1;
     for (const p of r.people) {
-      if (
-        !p.online ||
-        p.status !== "free" ||
-        p.hidden ||
-        p.immune > t ||
-        p.z > 145
-      )
-        continue;
-      const d = distance(m, p);
-      if (
-        !this.sees(
+      const d = distance(m, p),
+        before = p.scrutiny[m.id] ?? 0;
+      if (!before && d > 21) continue;
+      const visible =
+        p.online &&
+        p.status === "free" &&
+        !p.hidden &&
+        p.immune <= t &&
+        p.z < 145 &&
+        this.sees(
           m,
           p,
           w,
           p.light
-            ? 19
+            ? 20
             : p.crouch > 0.5
               ? w.concealed(p)
                 ? 2.4
                 : 6
-              : guard
-                ? 16
-                : 11,
-        )
-      )
-        continue;
-      const token = p.robe >= 0 ? p.robe : -1 - p.id;
-      const known = (m.known.get(token) ?? 0) > t;
-      const obvious =
-        p.aim || p.light || p.speed > 4.1 || p.drag >= 0 || p.lift > 0.12;
-      const restricted = p.robe >= 0 && !allowed(p.robe, p);
-      const rate = known
-        ? 2.3
-        : p.robe < 0
-          ? obvious
-            ? 1.12
-            : 0.52
-          : obvious
-            ? 0.58
-            : restricted && (guard || d < 4)
-              ? 0.42
-              : guard && d < 4
-                ? p.robe === spare
-                  ? 0.49
-                  : 0.32
-                : 0;
-      if (rate > threat) {
-        who = p;
-        threat = rate;
+              : watcher(m.id)
+                ? 17
+                : security(m.id)
+                  ? 15
+                  : 11,
+        );
+      const rate = visible ? suspicion(m, p, d, m.known.has(identity(p))) : 0;
+      const now = clamp(before + (rate > 0 ? rate * 0.2 : -0.116));
+      if (now > 0) p.scrutiny[m.id] = now;
+      else delete p.scrutiny[m.id];
+      if (now >= 1 && t > m.lastReport + 5) {
+        discover(r, m, p);
+        if (m.incident) return;
+      }
+      if (now > most) {
+        most = now;
+        target = p.id;
+      }
+      if (rate > 0 && !before && t >= m.challenge) {
+        m.challenge = t + 5;
+        r.noise(m, "murmur", 0);
       }
     }
-    if (!who) {
-      if (m.mode === "look" && m.doubt > 0 && m.doubt < 1)
-        m.doubt = Math.min(m.doubt, 0.5);
-      m.doubt = Math.max(0, m.doubt - 0.145);
-      if (!m.doubt) m.target = -1;
-      return;
+    m.doubt = most;
+    m.target = target;
+    if (most && target >= 0) {
+      const q = r.people.find((p) => p.id === target)!;
+      if (!q.hidden && this.sees(m, q, w, 20)) m.yaw = angle(m, q);
     }
-    if (m.target !== who.id) {
-      m.target = who.id;
-      m.doubt = 0;
-    }
-    if (!m.doubt && t > m.challenge) {
-      r.noise(m, "murmur", 0);
-      m.challenge = t + 6;
-    }
-    m.doubt += threat * 0.2;
-    m.yaw = angle(m, who);
-    if (m.doubt >= 1)
-      this.report(r, m, who, who.robe >= 0 ? who.robe : -1 - who.id);
   }
 
   next(m: Worker, t: number) {
@@ -1148,13 +1071,15 @@ export class Household {
       if (t < m.until) return;
       m.mode = "work";
       if (m.bare) {
-        this.report(r, m, m, m.id);
+        this.missingGarment(r, m, m);
         return;
       }
     }
-    if (m.mode === "call" && t < m.until) return;
+    if (m.hurt + 0.32 > t) return;
+    if (m.incident && relay(r, m)) return;
+    if (!m.incident && m.mode === "call" && t < m.until) return;
     if (this.react(r, m, dt)) return;
-    const goal = this.appointment(r, m);
+    const goal = m.incident ? undefined : this.appointment(r, m);
     if (m.gone) return;
     if (goal && (r.night.sail || !m.investigate)) {
       const at = point(goal),
@@ -1181,6 +1106,7 @@ export class Household {
       this.next(m, t);
       m.until = 0;
     }
+    if (m.incident && m.intent === "signal") return;
     if (m.mode === "call" && !m.investigate) {
       this.next(m, t);
     }
@@ -1286,11 +1212,13 @@ export class Household {
     }
     const speed = r.night.sail
       ? 3.15
-      : m.appointment
-        ? 2.16
-        : m.investigate
+      : m.incident
+        ? 4.12
+        : m.appointment
           ? 2.16
-          : 1.29 + 0.065 * (m.id % 5);
+          : m.investigate
+            ? 2.16
+            : 1.29 + 0.065 * (m.id % 5);
     const d = Math.min(distance(m, node), dt * speed);
     const x = m.x,
       z = m.z;
@@ -1309,6 +1237,7 @@ export class Household {
       r.noise(m, "cloth", 0);
   }
   tick(r: Round) {
+    updateIncidents(r);
     if (!this.list.length) return;
     const frame = this.count++,
       t = r.time;
@@ -1339,11 +1268,7 @@ export class Household {
         m.gone = true;
         continue;
       }
-      if (
-        (!r.night.sail || (!r.night.exposed && watcher(m.id) && !onPier(m))) &&
-        (m.id + frame) % 12 === 0
-      )
-        this.perceive(r, m);
+      if (!r.night.sail && (m.id + frame) % 12 === 0) this.perceive(r, m);
       if ((m.id + frame) % 3 === 0) this.step(r, m);
     }
   }
@@ -1361,30 +1286,69 @@ type MemberPacket = readonly [
   Member["mode"],
   boolean,
   number | null,
+  Member["intent"]?,
+  (number | null)?,
+  (number | null)?,
 ];
 export function packHouse(list: Member[]): MemberPacket[] {
-  return list.map((m) => [
-    m.id,
-    m.x,
-    m.z,
-    m.level,
-    m.yaw,
-    m.speed,
-    m.mode,
-    m.bare,
-    m.task ?? null,
-  ]);
+  return list.map((m) => {
+    const row: MemberPacket = [
+      m.id,
+      m.x,
+      m.z,
+      m.level,
+      m.yaw,
+      m.speed,
+      m.mode,
+      m.bare,
+      m.task ?? null,
+    ];
+    return m.intent
+      ? [
+          m.id,
+          m.x,
+          m.z,
+          m.level,
+          m.yaw,
+          m.speed,
+          m.mode,
+          m.bare,
+          m.task ?? null,
+          m.intent,
+          m.subject ?? null,
+          m.beat ?? null,
+        ]
+      : row;
+  });
 }
 export function unpackHouse(rows: MemberPacket[]): Member[] {
-  return rows.map(([id, x, z, level, yaw, speed, mode, bare, task]) => ({
-    id,
-    x,
-    z,
-    level,
-    yaw,
-    speed,
-    mode,
-    bare,
-    task: task ?? undefined,
-  }));
+  return rows.map(
+    ([
+      id,
+      x,
+      z,
+      level,
+      yaw,
+      speed,
+      mode,
+      bare,
+      task,
+      intent,
+      subject,
+      beat,
+    ]) => ({
+      id,
+      x,
+      z,
+      level,
+      yaw,
+      speed,
+      mode,
+      bare,
+      task: task ?? undefined,
+      intent,
+      subject: subject ?? undefined,
+      beat: beat ?? undefined,
+    }),
+  );
 }

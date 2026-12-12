@@ -1,3 +1,4 @@
+import { strike } from "./encounters.ts";
 import { Fittings, locker, lock } from "./fittings.ts";
 import { choices } from "./interaction.ts";
 import { stock, displayed, type Drops } from "./items.ts";
@@ -42,6 +43,16 @@ export function survivor(seat: Seat) {
     camera: true,
     aim: false,
     hitAt: 0,
+    guarding: false,
+    guardAt: -10,
+    stagger: 0,
+    combo: 0,
+    dining: false,
+    attire: -1,
+    recognized: [] as number[],
+    scrutiny: {} as Record<number, number>,
+    alarm: 0,
+    compromised: false,
     hidden: "",
     cell: "",
     steps: 0,
@@ -178,6 +189,7 @@ export class Round {
     this.effects.push({ at: q, sound, owner });
     if (sound === "glass" || sound === "ring")
       this.household.distract(this, at);
+    if (!this.night.sail) return;
     if (this.people.some((n) => n.status === "taken" || n.status === "grab"))
       return;
     const s = this.sim,
@@ -295,7 +307,19 @@ export class Round {
       }
       return;
     }
+    if (a.kind === "guard") {
+      const on =
+        a.verb === "up" &&
+        !p.aim &&
+        !p.seated &&
+        p.drag < 0 &&
+        this.time >= p.hitAt;
+      if (on && !p.guarding) p.guardAt = this.time;
+      p.guarding = on;
+      return;
+    }
     if (a.kind === "aim") {
+      p.guarding = false;
       p.aim = a.verb === "up";
       return;
     }
@@ -319,19 +343,11 @@ export class Round {
       );
       if (i >= 0) this.night.photos |= 1 << i;
       this.noise(p, "shutter", 13, p.id);
-      for (const m of this.household.list)
-        if (
-          !m.gone &&
-          m.mode !== "sleep" &&
-          this.household.sees(m, p, this.sim.world, 7)
-        ) {
-          m.target = p.id;
-          m.doubt = Math.min(1, m.doubt + 0.42);
-        }
+      this.household.shutter(this, p);
       return;
     }
     if (a.kind === "hit") {
-      this.household.strike(this, p);
+      strike(this, p);
       return;
     }
     if (a.kind === "piano" && p.seated) {
@@ -445,6 +461,7 @@ export class Round {
     if (f.kind === "window") {
       if (verb !== "Break glass" || c?.forced) return;
       this.change(key, true, 1, true, true);
+      this.household.witness(this, p);
       this.noise(f, "glass", 43, p.id);
       this.gesture(p, "strike");
       if (a.verb === "vault") p.health = Math.max(1, p.health - 8);
@@ -469,6 +486,7 @@ export class Round {
         return;
       const k = this.sim.enemy;
       if (
+        this.night.sail &&
         distance(k, p) < 13 &&
         this.sim.world.clear(k, p) &&
         (distance(k, p) < 2 || Math.abs(wrap(angle(k, p) - k.yaw)) < 1.38)
@@ -476,6 +494,7 @@ export class Round {
         this.witness = p.id;
         k.seek(p, "inspect");
       }
+      p.guarding = false;
       p.hidden = key;
       p.speed = p.lift = 0;
       p.light = false;
@@ -585,7 +604,7 @@ export class Round {
   capture(p: Survivor) {
     evacuate(this, "alarm");
     this.household.returnRobe(p);
-    p.seated = false;
+    p.guarding = p.dining = p.seated = false;
     p.aim = false;
     p.status = "grab";
     p.hidden = "";
@@ -797,15 +816,7 @@ export class Round {
     }
     this.lostAt = 0;
     if (captive) this.escort(captive);
-    else if (
-      this.night.sail ||
-      this.night.engine === "starting" ||
-      online.some((p) => p.level === -1) ||
-      k.level !== -1
-    )
-      this.hunt(online);
-    else if (k.mode === "patrol" && distance(k, k.target) > 1.2)
-      k.advance(s, 0, true);
+    else if (this.night.sail) this.hunt(online);
     else k.speed = 0;
     for (const sound of s.cues)
       this.effects.push({ at: { x: k.x, z: k.z, level: k.level }, sound });

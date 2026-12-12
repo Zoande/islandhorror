@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { Round, berth } from "../src/round.ts";
 import { items, displayed } from "../src/items.ts";
 import { focus } from "../src/interaction.ts";
+import { evacuate } from "../src/departure.ts";
 import { Session } from "../src/simulation.ts";
 import { World } from "../src/world.ts";
 const data = JSON.parse(readFileSync("public/estate.json"));
@@ -248,6 +249,7 @@ test("an alarm delays investigation, glow sticks expire, doorstops are recoverab
   const r = game(1),
     p = r.people[0],
     k = r.sim.enemy;
+  evacuate(r, "call");
   p.slots = ["clock", "glow", "wedge"];
   near(p, { x: 20, z: 90.5, level: 0 });
   Object.assign(k, { x: 0, z: 68, level: 0, yaw: 0 });
@@ -280,6 +282,7 @@ test("a witnessed hiding place is checked while an unseen occupant stays safe", 
     );
     near(p, r.fit.list[id]);
     Object.assign(k, { x: p.x, z: p.z + 1.4, level: 0, yaw: 0 });
+    evacuate(r, "call");
     if (!watched) k.z += 14;
     r.act(0, { kind: "hold", id });
     assert.equal(p.hidden, id);

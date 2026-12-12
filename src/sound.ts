@@ -144,18 +144,20 @@ export class Sound {
       }
     }
   }
-  update(s: Session, yaw: number) {
+  update(s: Session, yaw: number, active = true) {
     const t = this.ctx.currentTime,
       p = s.player;
     const inside = p.level === -1 || sheltered(p.x, p.z);
-    const fear = clamp(
-      1 -
-        Math.hypot(
-          distance(p, s.enemy),
-          s.world.height(p) - s.world.height(s.enemy),
-        ) /
-          19,
-    );
+    const fear = !active
+      ? 0
+      : clamp(
+          1 -
+            Math.hypot(
+              distance(p, s.enemy),
+              s.world.height(p) - s.world.height(s.enemy),
+            ) /
+              19,
+        );
     const pan = Math.sin(angle(p, s.enemy) - yaw);
     if (p.level === -1 && t > this.drip) {
       const side = Math.sin(t * 7),

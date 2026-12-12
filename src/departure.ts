@@ -1,3 +1,4 @@
+import { cancel, changeCover } from "./incidents.ts";
 import type { Round, Survivor, Intent } from "./round.ts";
 import type { Choice } from "./interaction.ts";
 import type { Member } from "./household.ts";
@@ -147,7 +148,15 @@ export function evacuate(r: Round, reason: "alarm" | "power" | "call") {
   if (!n.sail) {
     n.sail = r.time + 240;
     r.noise({ x: 94, z: -22, level: 0 }, "assembly", 0);
+    r.sim.trail.length = 0;
+    for (const p of r.people) {
+      p.alarm = 0;
+      p.scrutiny = {};
+      p.compromised = false;
+      p.recognized = [];
+    }
     for (const m of r.household.list) {
+      cancel(m);
       m.doubt = 0;
       m.target = -1;
       m.investigate = 0;
@@ -307,6 +316,10 @@ export function interact(r: Round, p: Survivor, a: Intent) {
         n.silk--;
         p.robe = 36;
       }
+      if (!n.sail) {
+        changeCover(r, p);
+        r.household.witness(r, p);
+      }
       break;
     case "signal":
       if (!n.sail) evacuate(r, "call");
@@ -351,6 +364,7 @@ export function interact(r: Round, p: Survivor, a: Intent) {
         r.noise(p, "stall", 34);
       } else if (n.engine === "tested") {
         p.slots[p.slots.indexOf("pump")] = "";
+        evacuate(r, "call");
         n.engine = "starting";
         n.primed = t + 26;
         r.noise(p, "motor", 300);

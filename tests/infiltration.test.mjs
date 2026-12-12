@@ -1,0 +1,202 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { Round } from "../src/round.ts";
+import { evacuate } from "../src/departure.ts";
+import { changeCover, discover } from "../src/incidents.ts";
+import { enforcer, identity, suspicion, fits } from "../src/etiquette.ts";
+import { packHouse, unpackHouse } from "../src/household.ts";
+const data = JSON.parse(readFileSync("public/estate.json"));
+const ticks = (r, k) => {
+  while (k-- > 0) r.tick();
+};
+function scene(...ids) {
+  const r = new Round(
+    data,
+    [0, 1].map((id) => ({ id, online: true, character: id })),
+  );
+  const h = r.household;
+  for (const m of h.list) m.gone = !ids.includes(m.id);
+  const [p, q] = r.people;
+  Object.assign(p, { x: 172, z: 20, level: 0, yaw: Math.PI / 2, robe: 36 });
+  const actors = ids.map((i, j) =>
+    Object.assign(h.list[i], {
+      x: 174 + j * 7,
+      z: 20,
+      yaw: -Math.PI / 2,
+      level: 0,
+      until: 1000,
+      mode: "work",
+    }),
+  );
+  changeCover(r, p);
+  return { p, q, h, r, actors };
+}
+test("a courier has to reach a superior, who does not personally learn the costume", () => {
+  const {
+    p,
+    q,
+    h,
+    r,
+    actors: [runner, boss],
+  } = scene(7, 22);
+  discover(r, runner, p);
+  ticks(r, 20);
+  assert.equal(runner.intent, "run");
+  assert(runner.x > 174 && runner.x < 179);
+  assert(!p.alarm);
+  const frame = h.snapshot();
+  assert.deepEqual(
+    unpackHouse(JSON.parse(JSON.stringify(packHouse(frame)))),
+    frame,
+  );
+  ticks(r, 170);
+  assert(p.alarm > r.time);
+  assert(!boss.known.has(identity(p)));
+  const old = identity(p);
+  assert(h.list[13].known.has(old) && runner.known.has(old));
+  p.robe = 15;
+  changeCover(r, p);
+  assert(!p.alarm && !p.compromised);
+  q.robe = 36;
+  changeCover(r, q);
+  assert(!q.compromised);
+  r.sim.time += 90;
+  p.robe = 36;
+  changeCover(r, p);
+  assert(
+    p.compromised && p.recognized.includes(7) && !p.recognized.includes(22),
+  );
+  assert(!r.night.sail);
+});
+test("a delayed report contains the previous clothes only", () => {
+  const {
+    p,
+    r,
+    actors: [runner],
+  } = scene(7, 22);
+  discover(r, runner, p);
+  const old = identity(p);
+  p.robe = 15;
+  changeCover(r, p);
+  ticks(r, 180);
+  assert(!p.alarm && !p.compromised);
+  assert(r.household.list[12].known.has(old));
+});
+test("knocking out a runner stops a report before delivery", () => {
+  const {
+    p,
+    r,
+    actors: [runner, superior],
+  } = scene(7, 22);
+  superior.yaw = Math.PI / 2;
+  discover(r, runner, p);
+  p.crouch = 1;
+  r.act(0, { kind: "hit" });
+  p.x = 173;
+  ticks(r, 27);
+  r.act(0, { kind: "hit" });
+  assert.equal(runner.mode, "sleep");
+  ticks(r, 240);
+  assert(!p.alarm && !r.night.sail);
+});
+test("ordinary clothing rules change at room thresholds and shift leads have different dots", () => {
+  const { p, h } = scene(5, 15, 18);
+  Object.assign(p, { x: 0, z: 4, robe: 15 });
+  assert(!fits(p));
+  p.robe = 36;
+  assert(fits(p));
+  p.x = 10;
+  assert(!fits(p));
+  p.robe = 35;
+  assert(fits(p));
+  assert(!enforcer(h.list[15], p));
+  p.x = 59;
+  p.z = -5;
+  p.robe = 5;
+  assert(enforcer(h.list[18], p) && !enforcer(h.list[15], p));
+  p.x = 0;
+  p.z = 54;
+  p.robe = 15;
+  assert(enforcer(h.list[15], p) && !enforcer(h.list[18], p));
+  const m = h.list[1];
+  assert.equal(suspicion(m, p, 3, false), 0);
+  p.slots[0] = "bar";
+  assert(suspicion(m, p, 3, false) > 0);
+});
+test("suspicion is individual, subsides in cover, and a switched uniform resets the meter", () => {
+  const {
+    p,
+    q,
+    h,
+    r,
+    actors: [m],
+  } = scene(22);
+  Object.assign(q, { x: 171, z: 20, robe: 36 });
+  changeCover(r, q);
+  for (let i = 0; i < 5; i++) h.perceive(r, m);
+  assert(p.scrutiny[m.id] > 0 && q.scrutiny[m.id] > 0);
+  p.hidden = "1";
+  for (let i = 0; i < 4; i++) h.perceive(r, m);
+  assert(!p.scrutiny[m.id] && q.scrutiny[m.id] > 0.3);
+  q.robe = 22;
+  changeCover(r, q);
+  assert(!q.scrutiny[m.id]);
+});
+test("no basement Keeper, hidden target or noise tracking before horror", () => {
+  const { p, r } = scene();
+  const k = r.sim.enemy;
+  Object.assign(p, { x: k.x, z: k.z, level: -1 });
+  r.noise(p, "glass", 60);
+  ticks(r, 240);
+  assert.equal(p.status, "free");
+  assert.equal(k.mode, "patrol");
+  assert.equal(k.speed, 0);
+  evacuate(r, "call");
+  ticks(r, 3);
+  assert.equal(p.status, "grab");
+});
+test("guard telegraphs a shot, breaks off on loss of contact and can down a player", () => {
+  const {
+    p,
+    r,
+    actors: [m],
+  } = scene(15);
+  m.x = 180;
+  discover(r, m, p);
+  ticks(r, 32);
+  assert.equal(m.intent, "aim");
+  assert.equal(p.health, 100);
+  p.hidden = "1";
+  ticks(r, 80);
+  assert.equal(p.health, 100);
+  p.hidden = "";
+  ticks(r, 88);
+  assert.equal(p.health, 77);
+  p.health = 5;
+  ticks(r, 215);
+  assert.equal(p.status, "down");
+  assert.equal(p.health, 0);
+});
+test("timed guard parries a melee attack and a tool interrupts a counter", () => {
+  const {
+    p,
+    r,
+    actors: [m],
+  } = scene(15);
+  p.x = 172.8;
+  discover(r, m, p);
+  ticks(r, 30);
+  r.act(0, { kind: "guard", verb: "up" });
+  ticks(r, 16);
+  assert.equal(p.health, 100);
+  assert(r.effects.some((e) => e.sound === "parry"));
+  p.slots[0] = "bar";
+  r.act(0, { kind: "hit" });
+  assert.equal(p.gesture, "swing");
+  assert.equal(m.attack, 0);
+  ticks(r, 45);
+  r.act(0, { kind: "hit" });
+  assert.equal(m.mode, "sleep");
+  assert(!p.alarm);
+});
