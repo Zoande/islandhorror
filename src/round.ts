@@ -310,7 +310,7 @@ export class Round {
     if (
       a.kind === "hold" &&
       typeof a.id === "string" &&
-      (/^n\d{1,2}$/.test(a.id) || a.id === "hanger")
+      (/^n\d{1,2}$/.test(a.id) || a.id === "hanger" || a.id === "rail")
     ) {
       if (p.drag < 0) this.household.act(this, p, a.id, a.verb);
       return;
@@ -751,6 +751,7 @@ export class Round {
     return {
       members: this.household.snapshot(),
       spare: this.household.spareAvailable,
+      fitted: this.household.fittedAvailable,
       pulling:
         this.people.some((q) => q.status === "taken") &&
         this.phase !== "withdraw" &&

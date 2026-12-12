@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Round } from "../src/round.ts";
 import {
+  rail,
+  fitted,
   packHouse,
   unpackHouse,
   hook,
@@ -29,6 +31,7 @@ const aim = (r, p) =>
     r.time,
     r.household.snapshot(),
     r.household.spareAvailable,
+    r.household.fittedAvailable,
   );
 const ticks = (r, n) => {
   for (let i = 0; i < n; i++) r.tick();
@@ -203,4 +206,21 @@ test("a witnessed theft sends the Keeper to the last sighting, never redirects a
   other.status = "taken";
   h.report(r, h.list[13], p, -1);
   assert.deepEqual(k.target, old);
+});
+test("the dresser notices the guest silk missing on return to the fitting rail", () => {
+  const r = game(),
+    [p] = r.people,
+    h = r.household,
+    n = h.list[4];
+  Object.assign(p, { ...rail, z: rail.z + 1.55, yaw: 0, pitch: -0.17 });
+  assert(r.sim.world.free(p.x, p.z, 0.28, 1));
+  assert.equal(aim(r, p)?.hold, "Wear guest silk");
+  hold(r, p, "rail");
+  assert.equal(p.robe, fitted);
+  assert(!h.fittedAvailable && h.spareAvailable);
+  Object.assign(n, { x: -15, z: -8, level: 1 });
+  h.perceive(r, n);
+  assert(n.missing && n.known.has(fitted));
+  hold(r, p, "rail");
+  assert(h.fittedAvailable);
 });

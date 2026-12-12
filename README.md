@@ -1,10 +1,10 @@
 # Saltwake
 
-A first-person island horror game for one to six players. Arrive on a rain-soaked jetty, explore a walled estate and evade the Keeper. This build focuses on pursuit, scavenging and getting your friends back alive. Escape routes, puzzle chains and cultists are planned for later phases.
+A first-person island horror game for one to six players. Arrive on a rain-soaked jetty, explore a walled estate and evade the Keeper. Follow the household from supper to the chapel, borrow a mask, scavenge supplies and get your friends back alive. The current build is a survival sandbox. Puzzle chains, evacuation and escape endings are still ahead.
 
 ![Six survivors on the jetty below the palms](docs/crew.webp)
 
-[Phase 3 proposal and room survey](docs/phase3/README.md) · [Browse 281 current views by room](docs/phase3/rooms.md)
+[Tour the Night Assembly](docs/night/README.md) · [Original proposal](docs/phase3/README.md) · [281 views before the remodel](docs/phase3/rooms.md)
 
 ## Play
 
@@ -41,13 +41,27 @@ The flashlight has five charge segments and its own hand. Three slots hold every
 
 ![First-person cutters and flashlight in the motor pool](docs/equipment.webp)
 
-- The same 32 items appear in the same places each run. Try the crates on the jetty and the workbenches in the boatworks first. Open drawers and trunks to expose their contents.
+- All 33 pickups have fixed homes. Start at the jetty and boatworks. Pull out individual drawers in the desks and fitted cabinets, then aim down into the tray. The red-tagged key is in the clinic admissions desk.
 - Select a tool and hold E at the matching surface. Wire cutters make a permanent gap in a wire panel. Pry bars lift boards, screwdrivers remove service shutters and the staff key opens green locks. A doorstop buys a few seconds against the Keeper.
 - Bottles break on impact. Set a wind-up alarm for a delayed distraction. Matches and light sticks leave lit markers. Tool use, footfalls and broken glass carry different distances.
 - Crouching leaves no fresh trail. Break sight before entering wardrobes, lockers, beds, the laundry lines or chapel confessionals. The Keeper checks hiding places he saw you enter. Keep your light off and crouch among dense shrubs to shorten sight range.
 - In solo play, click repeatedly during a grab. Breaking away costs 32 health. Bandages can restore health before the next encounter.
 - In co-op, hold E to pull a friend free, including during the entire drag to the ward. The Keeper uses the stairs and corridors, opens a vacant cell, leaves the captive inside and locks the grille. Prisoners can rattle the bars. Use the infirmary’s ward key or force the grille with a pry bar.
 - A third completed capture or depleted health leaves a player down. A medical case revives them on site. Alternatively drag them to an infirmary bed, then hold E to resuscitate. A fourth completed capture is fatal. Survivors can use bandages on each other. When nobody remains able to rescue the crew, the run ends.
+
+## The Night Assembly
+
+![The guests at supper, 220 seconds into a rehearsal](docs/night/rehearsal.webp)
+
+Twelve household members and three lantern-bearing Watchers move through an eight-minute routine. The bell sounds every two minutes. Follow them through preparation, supper, the walk to the chapel and the return. Doors, interruptions and the length of the walk can delay them.
+
+**Borrow a mask.** Hold E at the patched robe over the laundry rail, or look in the west dressing room upstairs for the late guest’s silk. The workers check those hooks on their rounds. Either hook can take a borrowed outfit back. Clothes leave all three slots available.
+
+**Steal a specific role.** Find the Hush on the worktable in the old net hut at the west settlement. Select it, approach a lone ordinary member and hold E to play. Hold E again at the sleeper to borrow their robe and mask. The music box has one charge. A second member within four metres with a clear view spoils the attempt and saves the charge. Watchers are immune. You have 45 seconds before the sleeper wakes.
+
+**Pass inspection.** Go slowly, switch off the torch and stay in the right part of the estate. The orderly can work the ward. The engineer can go below. A Watcher raises a lantern and closes in to check a mask. Break sight or move away before the cry. A bottle or a delayed alarm can draw people away. A witnessed theft, an uncovered sleeper or a missing garment can give you away. Only the Keeper can grab you. Changing costumes will not shake him off.
+
+[See the rooms, costumes and rehearsal captures](docs/night/README.md)
 
 ## Hosting
 
@@ -100,13 +114,13 @@ The grand staircase is behind reception. A second flight serves the kitchen wing
 
 | Dining room | West library |
 | --- | --- |
-| ![Six settings](docs/supper.webp) | ![Study desk](docs/books.webp) |
+| ![Six settings](docs/night/rehearsal.webp) | ![Study desk](docs/night/library.webp) |
 | **Music room** | **Kitchen** |
-| ![Piano](docs/piano.webp) | ![Range](docs/kitchen.webp) |
+| ![Piano](docs/night/keyboard.webp) | ![Range](docs/night/service.webp) |
 | **Portrait hall** | **Private suite** |
-| ![Portraits](docs/portrait.webp) | ![Bedroom](docs/suite.webp) |
+| ![Portraits](docs/night/portrait.webp) | ![Bedroom](docs/night/case.webp) |
 | **Observation ward** | **Attic** |
-| ![Operating light](docs/observation.webp) | ![Roof trusses](docs/loft.webp) |
+| ![Operating light](docs/night/casting.webp) | ![Roof trusses](docs/loft.webp) |
 
 <details>
 <summary>Show the five floor plans and shortcuts</summary>
@@ -124,7 +138,7 @@ Two stairs descend to the lower works. The maze connects the boiler and morgue c
 
 | Detention aisle | Ritual chamber |
 | --- | --- |
-| ![Cell block](docs/cells.webp) | ![Chamber](docs/ritual.webp) |
+| ![Cell block](docs/night/cells.webp) | ![Chamber](docs/night/witness.webp) |
 | **West gallery** | **Cave mouth** |
 | ![Flooded passage](docs/stream.webp) | ![Cave](docs/cave.webp) |
 
@@ -136,15 +150,15 @@ Outside the compound, the northern path forks toward the lighthouse, chapel and 
 
 | Infirmary | Ward |
 | --- | --- |
-| ![Clinic](docs/clinic.webp) | ![Operating bay](docs/ward.webp) |
+| ![Clinic](docs/night/clinic.webp) | ![Admissions desk](docs/night/rounds.webp) |
 | **Motor pool** | **Staff quarters** |
-| ![Garage](docs/garage.webp) | ![Dormitory](docs/dorm.webp) |
+| ![Garage](docs/night/garage.webp) | ![Dormitory](docs/night/dormback.webp) |
 | **Fountain court** | **Bathhouse** |
 | ![Fountain](docs/court.webp) | ![Bathhouse](docs/wash.webp) |
 | **Generator yard** | **Water tower** |
 | ![Shed](docs/shed.webp) | ![Tank](docs/tower.webp) |
 | **Pool deck** | **Chapel** |
-| ![Pool](docs/pool.webp) | ![Chapel](docs/chapel.webp) |
+| ![Pool](docs/pool.webp) | ![Chapel](docs/night/chapel.webp) |
 | **Old settlement** | **Votive shed** |
 | ![Settlement](docs/village.webp) | ![Altar](docs/altar.webp) |
 
@@ -152,10 +166,11 @@ Outside the compound, the northern path forks toward the lighthouse, chapel and 
 
 - `npm run cast` runs the Blender rig exporter in `art/cast.py`. Six survivors share a thirteen-joint hierarchy. `src/cast.ts` animates the character meshes and the matching first-person arms locally.
 - `src/round.ts` runs the same shared interactions, pursuit, escort and rescue rules in solo and multiplayer. `server/rooms.ts` handles room membership, starts and reconnects. Movement and camera control respond locally. The server distributes 20 snapshots per second. `src/motion.ts` adapts its interpolation delay to jitter, then coasts for up to 80 ms if a packet is late.
+- `src/household.ts` runs the bell cycle, movement, reports and garment ownership. The room server sends compact role and pose rows. `src/regalia.ts` animates the masks, clothing, gestures and lanterns locally. Blender exports marks for the actors to line up with the furniture.
 - `src/fittings.ts` uses the Blender metadata for moving collision and visibility. `src/items.ts` defines the fixed spawns and icons. `src/equipment.ts` builds the held and dropped models. `src/panels.ts` draws articulated furniture and gates.
 
 - `npm run model` runs `art/estate.py` with Blender on PATH (tested with 4.3.2). It rebuilds the editable local `art/estate.blend`, replacing any local edits to that file. Change `house.py`, `cellar.py`, `rooms.py`, `fittings.py`, `campus.py`, `coast.py` and the other construction scripts in `art/` to make lasting edits. Run `npm run plan` after layout changes to regenerate the SVGs. Labels live in `art/plan.mjs`.
-- `public/estate.bin` contains gzip-compressed triangles with float positions and normals plus packed RGB and surface ID. `public/estate.json` contains layered collision rectangles, floor slabs, stair links, fixtures and lamps. Both are committed so players need no Blender installation.
+- `public/estate.bin` contains gzip-compressed triangles with float positions and normals plus packed RGB and surface ID. `public/estate.json` contains layered collision rectangles, floor slabs, stair links, fixtures, work positions and lamps. Both are committed so players need no Blender installation.
 - `src/world.ts` defines the island, collision and layered half-metre navigation graph. Coordinates are metres, north is negative Z and the sea is at Y = 0. A shared ramp model handles player and Keeper movement. The Keeper searches with a weighted distance estimate, then checks shortcuts against his body radius. Sight rays can cross low barriers. Collision uses simplified footprints and continuous ramps. Only designated open windows support vaulting.
 - `src/simulation.ts` runs movement, stamina, perception and navigation at 60 Hz. The local controls and rig stay responsive without waiting for a server round trip.
 - `src/mesh.ts` and `src/paths.ts` generate deterministic planting, shoreline detail, paths and debris. `src/keeper.ts` animates the placeholder character and frames the capture. `src/sound.ts` synthesizes the soundscape with Web Audio.

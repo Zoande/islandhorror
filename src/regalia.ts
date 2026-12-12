@@ -2,7 +2,15 @@ import { type V, type Mesh, color, add, scale } from "./geometry.ts";
 import type { Station } from "./world.ts";
 import type { Beam } from "./equipment.ts";
 import { joinery } from "./panels.ts";
-import { type Member, watcher, guest, hook, spare } from "./household.ts";
+import {
+  type Member,
+  watcher,
+  guest,
+  hook,
+  rail,
+  fitted,
+  spare,
+} from "./household.ts";
 const { cos, sin, PI } = Math;
 const black = color(0x121015, 7),
   ink = color(0x1d1921, 7),
@@ -16,7 +24,7 @@ const black = color(0x121015, 7),
 const swatches = [
   0x495255, 0x646e61, 0x2e413e, 0x475757, 0x4c3b4e, 0x57736d, 0x4f4542,
   0x3e3a34, 0x393543, 0x73132a, 0x5e1132, 0x822321, 0x211e24, 0x221f28,
-  0x151820, 0x424e49,
+  0x151820, 0x424e49, 0x56172c,
 ].map((x) => color(x, 7));
 const braid = (id: number) =>
   guest(id) || watcher(id) ? brass : id === spare ? tear : silver;
@@ -49,11 +57,18 @@ export function sleeves(
       );
   }
 }
-export function hanging(mesh: Mesh) {
-  const { point: p, box: b } = joinery(mesh, hook.x, 5.05, hook.z, PI);
+export function hanging(mesh: Mesh, upstairs = false) {
+  const spot = upstairs ? rail : hook;
+  const { point: p, box: b } = joinery(
+    mesh,
+    spot.x,
+    upstairs ? 10.04 : 5.05,
+    spot.z,
+    PI,
+  );
   for (let i = -3; i <= 3; i++)
     b(
-      i === 0 ? tear : swatches[spare],
+      i === 0 ? (upstairs ? brass : tear) : swatches[upstairs ? fitted : spare],
       i * 0.055,
       1.119 + 0.036 * sin(i),
       -0.02 * cos(i * 3),
@@ -61,9 +76,20 @@ export function hanging(mesh: Mesh) {
       1.31,
       0.066,
     );
-  b(thread, 0.072, 1.02, -0.054, 0.155, 0.191, 0.021);
-  for (let i = 0; i < 5; i++)
-    b(tear, 0.013 + i * 0.03, 1.095, -0.068, 0.011, 0.036, 0.009);
+  if (upstairs) {
+    for (let i = -3; i <= 3; i++)
+      mesh.rod(
+        p(i * 0.03, 1.77, -0.155),
+        p(i * 0.04, 1.86 - 0.014 * Math.abs(i), -0.13),
+        0.017,
+        0.001,
+        brass,
+      );
+  } else {
+    b(thread, 0.072, 1.02, -0.054, 0.155, 0.191, 0.021);
+    for (let i = 0; i < 5; i++)
+      b(tear, 0.013 + i * 0.03, 1.095, -0.068, 0.011, 0.036, 0.009);
+  }
   for (const s of [-1, 1])
     mesh.rod(
       p(0, 1.94, 0.014),
@@ -366,8 +392,14 @@ export function regalia(
         );
       }
     }
-  } else
+  } else {
+    if (!sleep) {
+      // A reported sleeper comes back in an unmarked mourning shawl.
+      join(ring(0.93, 0.22, 0.186), ring(1.33, 0.326, 0.208), black);
+      join(ring(1.33, 0.326, 0.208), ring(1.44, 0.14, 0.12), black);
+    }
     line(mask(0, -0.085, -0.077), mask(0, 0.087, -0.064), 0.078, shadow, 0.102);
+  }
   if (!mid) return;
   const tray =
     [0, 1, 2, 3, 5, 8].includes(id) &&

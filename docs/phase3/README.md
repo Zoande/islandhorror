@@ -1,5 +1,7 @@
 # The Night Assembly
 
+This proposal and its gallery document the estate **before the remodel**. [Open the implemented room tour and play notes](../night/README.md).
+
 **Saltwake · Phase 3, part one · Proposal**  
 [Room-by-room review](rooms.md) · [Capture manifest](cameras.json) · [Door survey](doors.csv)
 

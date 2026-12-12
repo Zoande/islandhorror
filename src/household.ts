@@ -12,7 +12,9 @@ import { angle, wrap, step } from "./simulation.ts";
 import { lock } from "./fittings.ts";
 
 // The index of an outfit is its unique check token. 15 is the patched spare.
-export const spare = 15;
+export const spare = 15,
+  fitted = 16;
+export const rail = { x: -14.85, z: -9.46, level: 1 };
 export const hook = { x: -55.28, z: -4.02, level: 0 };
 export const roles = [
   "porter",
@@ -30,9 +32,11 @@ export const roles = [
   "gate Watcher",
   "house Watcher",
   "choir Watcher",
+  "laundry spare",
+  "late guest",
 ];
 export const watcher = (i: number) => i >= 12 && i < spare;
-export const guest = (i: number) => i >= 9 && i < 12;
+export const guest = (i: number) => (i >= 9 && i < 12) || i === fitted;
 type Stop = [x: number, z: number, level?: number, yaw?: number];
 const point = ([x, z, level = 0]: Stop) => ({ x, z, level });
 // Four legs per person. Bell changes are staggered and do not interrupt a task.
@@ -374,7 +378,8 @@ function allowed(id: number, p: Point) {
   if (p.level === -1) return id === 6;
   if ((p.level ?? 0) >= 2) return [4, 5, 8, 9].includes(id);
   if (p.x > 49 && p.x < 71 && p.z >= -17 && p.z <= 3) return id === 5;
-  if (guest(id)) return p.x > -40 && p.x < 50;
+  if (guest(id))
+    return p.x > -40 && p.x < 50 && (p.level !== 1 || id === fitted);
   return !(
     p.level === 1 &&
     Math.abs(p.x) < 29 &&
@@ -387,6 +392,7 @@ function allowed(id: number, p: Point) {
 export class Household {
   list: Worker[] = [];
   spareAvailable = true;
+  fittedAvailable = true;
   plan: World;
   stations: Station[];
   station(m: Worker) {
@@ -464,21 +470,38 @@ export class Household {
   }
   returnRobe(p: Survivor) {
     if (p.robe === spare) this.spareAvailable = true;
+    else if (p.robe === fitted) this.fittedAvailable = true;
     else if (p.robe >= 0 && this.list[p.robe]) this.list[p.robe].bare = false;
     p.robe = -1;
   }
   act(r: Round, p: Survivor, key: string, expected?: string) {
     const t = r.time,
       w = r.sim.world;
-    if (key === "hanger") {
+    if (key === "hanger" || key === "rail") {
+      const upstairs = key === "rail",
+        spot = upstairs ? rail : hook;
       if (
         expected &&
-        expected !== (p.robe >= 0 ? "Return robe" : "Wear patched robe")
+        expected !==
+          (p.robe >= 0
+            ? "Return robe"
+            : upstairs
+              ? "Wear guest silk"
+              : "Wear patched robe")
       )
         return;
-      if (p.level !== 0 || distance(p, hook) > 2.7 || !w.clear(p, hook)) return;
+      if (
+        p.level !== spot.level ||
+        distance(p, spot) > 2.7 ||
+        !w.clear(p, spot)
+      )
+        return;
       if (p.robe >= 0) this.returnRobe(p);
-      else if (this.spareAvailable) {
+      else if (upstairs) {
+        if (!this.fittedAvailable) return;
+        p.robe = fitted;
+        this.fittedAvailable = false;
+      } else if (this.spareAvailable) {
         p.robe = spare;
         this.spareAvailable = false;
       } else return;
@@ -600,6 +623,19 @@ export class Household {
       w = r.sim.world,
       guard = watcher(m.id);
     if (m.mode === "sleep" || m.mode === "call" || t < m.lastReport + 6) return;
+    if (m.id === 4) {
+      if (this.fittedAvailable) m.missing = false;
+      else if (
+        !m.missing &&
+        m.level === rail.level &&
+        distance(m, rail) < 2.57 &&
+        w.clear(m, rail)
+      ) {
+        m.missing = true;
+        this.report(r, m, rail, fitted);
+        return;
+      }
+    }
     if (guard || m.id === 3) {
       const loss = this.list.find(
         (n) =>
@@ -616,7 +652,9 @@ export class Household {
         m.id === 3 &&
         !this.spareAvailable &&
         !m.missing &&
-        distance(m, hook) < 3
+        distance(m, hook) < 3 &&
+        m.level === 0 &&
+        w.clear(m, hook)
       ) {
         m.missing = true;
         this.report(r, m, hook, spare);
@@ -703,6 +741,9 @@ export class Household {
     m.index = m.leg === leg ? (m.index + 1) % posts[m.id][leg].length : 0;
     m.mode = "walk";
     m.leg = leg;
+    // A different guest leaves a vacant setting on later repetitions.
+    const night = Math.floor(t / 480);
+    if (leg === 1 && night > 0 && m.id === 9 + ((night - 1) % 3)) m.index = 1;
     const station = posts[m.id][leg][m.index];
     m.goal = point(station);
     m.taskYaw = station[3] ?? 0;
@@ -778,6 +819,13 @@ export class Household {
     }
     if (!node || m.stuck > 2.7) {
       m.until = t + (m.investigate ? 3.2 : 8 + ((m.id * 7 + m.index * 3) % 14));
+      if (
+        !m.investigate &&
+        this.station(m)?.kind === "supper" &&
+        distance(m, m.goal) < 0.59 &&
+        t % 480 < 240
+      )
+        m.until = Math.floor(t / 480) * 480 + 241 + m.id * 0.8;
       m.path = [];
       m.investigate = 0;
       m.mode = "work";

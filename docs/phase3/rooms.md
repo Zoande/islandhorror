@@ -1,5 +1,7 @@
 # Room review
 
+These are archival images from before the remodel. [See the new rooms and household](../night/README.md).
+
 [Phase 3 proposal](README.md) · [Camera positions](cameras.json) · [Door checks](doors.csv)
 
 Each numbered link is an in-engine view from the current build. The last two columns describe the proposed changes.

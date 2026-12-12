@@ -9,7 +9,14 @@ import {
 import type { Survivor } from "./round.ts";
 import { items, displayed, type Drops } from "./items.ts";
 import { distance, type World, type Point } from "./world.ts";
-import { type Member, memberVerb, hook, roles, watcher } from "./household.ts";
+import {
+  type Member,
+  memberVerb,
+  hook,
+  rail,
+  roles,
+  watcher,
+} from "./household.ts";
 export type Choice = {
   id: string;
   tap?: string;
@@ -139,6 +146,7 @@ export function focus(
   t: number,
   members: Member[] = [],
   spareAvailable = true,
+  fittedAvailable = true,
 ) {
   if (p.hidden || p.status === "caged")
     return choices(p.hidden || p.cell, p, fit, drops, crew);
@@ -210,6 +218,12 @@ export function focus(
       },
     );
   }
+  if (p.level === 1 && (p.robe >= 0 || fittedAvailable))
+    check("rail", rail, 11.43, 0.44, 0.84, -0.25, {
+      id: "rail",
+      hold: p.robe >= 0 ? "Return robe" : "Wear guest silk",
+      seconds: 1.05,
+    });
   if (p.level === 0 && (p.robe >= 0 || spareAvailable))
     check("hanger", hook, 6.44, 0.44, 0.84, -0.25, {
       id: "hanger",

@@ -1,5 +1,5 @@
 import { regalia, hanging, sleeves } from "./regalia.ts";
-import { hook, spare, roles } from "./household.ts";
+import { hook, rail, spare, roles } from "./household.ts";
 import { focus, type Choice } from "./interaction.ts";
 import { report, clearHud, updateHud } from "./hud.ts";
 import { Fittings, locker } from "./fittings.ts";
@@ -262,6 +262,7 @@ function target() {
     lobby.time,
     lobby.state?.members,
     lobby.state?.spare,
+    lobby.state?.fitted,
   );
 }
 function select(slot: number) {
@@ -568,6 +569,11 @@ function frame(now: number) {
     equipment(dynamic, drops, fit, lobby.time, eye, beams);
     if (lobby.state?.spare && Math.hypot(eye[0] - hook.x, eye[2] - hook.z) < 24)
       hanging(dynamic);
+    if (
+      lobby.state?.fitted &&
+      Math.hypot(eye[0] - rail.x, eye[2] - rail.z) < 24
+    )
+      hanging(dynamic, true);
     for (const m of lobby.state?.members ?? []) {
       const d = Math.hypot(eye[0] - m.x, eye[2] - m.z);
       if (d > 57) continue;

@@ -39,7 +39,7 @@ try {
     const { panels } = await import("/src/panels.ts");
     const { equipment, hands } = await import("/src/equipment.ts");
     const { stock } = await import("/src/items.ts");
-    const { survivor } = await import("/src/round.ts");
+    const { survivor, Round } = await import("/src/round.ts");
     const fit = new Fittings(e.fixtures);
     const m = landscape(e, asset);
     const canvas = document.querySelector("canvas");
@@ -110,6 +110,38 @@ try {
         if (monster === 8) person(5, 56, -1.63, 2.06, 5.07);
         if (monster === 9) hanging(actor);
       }
+      if (monster === 16) {
+        // Rehearsal views are actual shared state after deterministic ticks.
+        const session = new Round(
+          e,
+          [{ id: 0, character: 0, online: true }],
+          true,
+        );
+        for (let i = 0; i < time * 60; i++) session.tick();
+        const frame = session.snapshot();
+        fit.changes = frame.changes;
+        if (frame.fitted) hanging(actor, true);
+        if (frame.spare) hanging(actor);
+        for (const n of frame.members) {
+          const d = Math.hypot(n.x - x, n.z - z);
+          if (d > 57) continue;
+          const job =
+            n.task === undefined
+              ? undefined
+              : { mark: e.stations[n.task], weight: 1 };
+          regalia(
+            actor,
+            n,
+            session.sim.world.height(n),
+            time,
+            d,
+            undefined,
+            0,
+            job,
+            beams,
+          );
+        }
+      }
       panels(actor, fit, time, [x, y, z]);
       equipment(actor, stock(fit), fit, time, [x, y, z], beams);
       if (monster === 3 || monster === 4) {
@@ -171,6 +203,15 @@ try {
   });
   await fs.mkdir(".review", { recursive: true });
   const scenes = {
+    rehearsal: [9.42, 7.15, 1.45, 3.03, -0.21, 0.09, 220, 16],
+    fitting: [-15.91, 11.67, -6.91, 0.355, -0.133, 0.39, 4, 16],
+    rounds: [59, 6.69, 0.13, -1.04, -0.11, 0.16, 4, 16],
+    keyboard: [-24.65, 7, 3.98, -1.035, -0.221, 0.105, 4, 16],
+    bell: [-0.91, 6.64, 68.12, 2.52, -0.088, 0.24, 4, 16],
+    after: [28, 9.63, -111, 0.02, -0.097, 0.21, 378, 16],
+    refuge: [-135.78, 7.59, 3.86, -0.384, -0.337, 0.66],
+    witness: [32.1, 2.67, 24.7, 0.811, -0.129, 0.23],
+    walkIn: [25.65, 9.69, -115.88, 0.55, -0.161, 0.24, 405, 16],
     record: [14.55, 11.38, 4.14, 2.18, -0.21, 0.36],
     case: [25.42, 11.6, -5.27, 0.655, -0.362, 0.33],
     billiards: [20.67, 7.17, -14.51, 0.73, -0.22, 0.15],
