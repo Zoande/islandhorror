@@ -1,6 +1,8 @@
 # The Sitting
 
-**Proposed next pass for Saltwake** · Solo and 2–6 player co-op
+**Design archive** · [Current rules, screenshots and controls](../sitting/README.md)
+
+This proposal predates playtesting. The shipped game supports a quiet departure call, a staffed bell after discovery, simpler launch repairs and Watchers that flee when spotted.
 
 [87 current screenshots and room notes](rooms.md) · [Island plan](routes.svg) · [Current game](../../README.md)
 
