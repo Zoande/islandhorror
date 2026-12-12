@@ -107,12 +107,19 @@ export function choices(
       seconds: 0.6,
     };
   if (f.kind === "window")
-    return {
-      id,
-      hold: "Inspect",
-      description:
-        "The sash is missing. Face the sill and press Space to vault.",
-    };
+    return c?.forced
+      ? {
+          id,
+          hold: "Inspect",
+          description: "Broken glass. Face the sill and press Space to vault.",
+        }
+      : {
+          tap: "Break glass",
+          id,
+          hold: "Inspect",
+          description:
+            "Strike the pane or sprint and vault through it. Flying glass will cut you.",
+        };
   if (c?.wedge) return { id, tap: "Pull doorstop" };
   if (bed(f))
     return p.drag >= 0 && f.kind === "clinic"

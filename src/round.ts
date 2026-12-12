@@ -108,7 +108,7 @@ export class Round {
     const { x, z, level, yaw, pitch, speed, crouch, lift, light } = m;
     if (
       ![x, z, level, yaw, pitch, speed, crouch, lift].every(Number.isFinite) ||
-      Math.abs(x) > 190 ||
+      Math.abs(x) > 193 ||
       Math.abs(z) > 170 ||
       !Number.isInteger(level) ||
       level < -1 ||
@@ -367,6 +367,14 @@ export class Round {
       c = this.fit.changes[key];
     if (!f || !inReach(f) || (c && this.time < c.at + (c.fast ? 0.24 : 0.58)))
       return;
+    if (f.kind === "window") {
+      if (verb !== "Break glass" || c?.forced) return;
+      this.change(key, true, 1, true, true);
+      this.noise(f, "glass", 43, p.id);
+      this.gesture(p, "strike");
+      if (a.verb === "vault") p.health = Math.max(1, p.health - 8);
+      return;
+    }
     if (verb === "Resuscitate") {
       const q = this.people.find((n) => n.id === p.drag && n.status === "down");
       if (q) {

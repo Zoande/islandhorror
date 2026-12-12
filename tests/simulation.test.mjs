@@ -120,7 +120,7 @@ test("the Keeper cannot catch through windows or lose contact along an open wall
   assert.ok(s.death > 0);
 });
 test("all built flights can be ascended and descended without a jump or blocked landing", () => {
-  assert.equal(e.stairs.length, 15);
+  assert.equal(e.stairs.length, 17);
   for (const { x, z, run, low } of e.stairs) {
     const p = { x, z: z + 1, level: low };
     const id = JSON.stringify(p);
@@ -166,7 +166,10 @@ test("routes reach the correct island building and level, including both ends of
     [28, -108],
     [-154, -54],
     [20, 86],
-    [29, 134],
+    [32, 132], // clear aisle alongside the restored hull
+    [94, -17],
+    [186, 20],
+    [102, -14, 1],
     [52, 40],
     [48, -48],
     [-126, -36],

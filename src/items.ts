@@ -95,7 +95,7 @@ export function stock(fit: Fittings) {
   }
   put("battery", 10.29, 2.073, 159);
   put("glow", 7.7, 2.184, 154);
-  put("cutters", 54.87, 5.94, 33.32);
+  put("cutters", 56.96, 5.94, 33.32);
   put("cutters", 35.76, 2.24, 128.43);
   put("bar", 23.94, 2.24, 128.39);
   put("driver", 78.88, 5.92, 19.77);

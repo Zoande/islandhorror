@@ -272,7 +272,8 @@ export class Session {
   lift = 0;
   vertical = 0;
   vault?: { start: Point; end: Point; t: number };
-  jump(yaw: number) {
+  shattered?: import("./fittings.ts").Fixture;
+  jump(yaw: number, sprint = false) {
     const p = this.player;
     if (this.exhausted || this.lift > 0 || this.vault || this.stamina < 0.19)
       return;
@@ -297,6 +298,10 @@ export class Session {
         Math.abs(this.world.height(p) - this.world.height(q)) > 0.75
       )
         continue;
+      if (this.world.panes.has(f)) {
+        if (!sprint || this.speed < 3.6) return;
+        this.shattered = f;
+      }
       this.vault = { start: copy(p), end: q, t: 0 };
       this.vertical = 0;
       return;
@@ -362,7 +367,7 @@ export class Session {
     this.light = cmd.light;
     this.quiet = cmd.quiet;
     this.crouch += clamp(+cmd.quiet - this.crouch, -step * 4, step * 4);
-    if (cmd.jump && !cmd.towing) this.jump(cmd.yaw);
+    if (cmd.jump && !cmd.towing) this.jump(cmd.yaw, cmd.sprint);
     if (this.vault) {
       const v = this.vault,
         t = Math.min(1, (v.t += step / 0.69));

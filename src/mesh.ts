@@ -137,6 +137,7 @@ export function landscape(estate: Estate, asset: ArrayBuffer) {
   function reserve(x: number, z: number) {
     return (
       pathDistance(x, z) < 1.53 ||
+      (x > 156 && Math.abs(z - 20) < 10) ||
       sites.some(
         ([a, b, w, d]) =>
           Math.abs(x - a) < w / 2 + 2 && Math.abs(z - b) < d / 2 + 2,

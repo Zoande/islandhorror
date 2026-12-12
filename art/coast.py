@@ -36,7 +36,7 @@ for s in (-1,1):
         if z%3==0:pile(a,y+.51,z,2)
     lamp(28+2.13*s,y+2.67,-93.41,1.27,10)
     box(stone,28+s*2.35,y,-93.76,.66,9,.81,1)
-    for z in (-119,-115):urn(28+s*7.3,y,z,1.34)
+    for z in (-116.75,):urn(28+s*5.25,y,z,1.14)
 # A pair of carved confessionals. A narrow break in each curtain
 # looks down the nave toward the doors.
 for u in (22,34):
@@ -58,7 +58,7 @@ for u in (22,34):
 rug(28,y,-105,3.01,21.6)
 piano(28,y,-120.68)
 for s in (-1,1):
-    padded(28+s*3.43,y,-118.94,1.91,claret)
+    padded(28+s*3.05,y,-118.94,1.91,claret)
     candles(28+s*2,y,-118.81)
     pegs(28+s*4,y,-94.49,4,2)
 light_strip(28,y+3.14,-120.65,3.14)
@@ -223,8 +223,11 @@ for x,z in [(-134,-6),(-116,5),(-116,-6),(-134,5)]:
         h=.31+rand.random()*2.9
         box(panels,x+5,y,z-4.2+i*.68,.17,h,.58,int(h>1.46))
     for j in range(5):
-        rod(wood,(x-5,y+3.54,z-4+j*2),(x+3.76,y+2.91,z-4+j*2),.12,n=4)
-    for j in range(9):box(wood,x-4.74+j*.47,y+3.69,z,.42,.09,9)
+        rod(wood,(x-5,y+3.54,z-4+j*2),(x+2.36+1.72*sin(j*2.65),y+2.91,z-4+j*2),.12,n=4)
+    for j in range(9):
+        length=6.9+1.91*(.5+.5*sin(j*4.4+x))
+        box(wood,x-4.74+j*.47,y+3.69,z-4.5+length/2,.42,.09,length)
+        for k in (-1,1):box(wood,x-4.74+j*.47+k*.141,y+3.69,z-4.5+length,.074,.073,.27+.22*sin(k+j))
     vine(x-3.71,y+3.61,z+4.1,2.5)
     if x==-134 and z<0:
         shelf(x-2.37,y,z-3.74,2.17,'files')

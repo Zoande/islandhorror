@@ -71,7 +71,7 @@ def windows(span):
 
 def frame(x,z,w,d,y,height=4.5,c=stone):
     for s in (-1,1):
-        wall(x,y,z+s*d/2,w,False,windows(w),height,c)
+        wall(x,y,z+s*d/2,w,False,[o for o in windows(w) if not(level==2 and s>0 and o[0]>16)],height,c)
         holes=windows(d)
         if level==2 and w==41:
             holes[1]=(holes[1][0],2.2,'door')

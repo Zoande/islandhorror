@@ -182,6 +182,11 @@ for x in (9.11,):
 shelf(2.84,y,-3.65,3.62,'files',-1)
 millwork(5.8,y,7.17,5.21,6,oak,2,'records')
 bureau(2.32,y,2.09,'study')
+for a in (2.47,6.53):
+    with turn(9.41,a,1):shelf(9.41,y,a,1.96,'files')
+with turn(.59,6.92,-1):shelf(.59,y,6.92,1.34,'files')
+matting(5.2,y,4.43,3.88,2.42)
+clockface(7.86,y+2.42,1.29)
 for i in range(4):pile(4+i,y+.96,7.11,2+i)
 box(black,15,y,-9.69,5.72,3.88,.113)
 table(14.99,y,-5.45,4.61,1.24,steel)
@@ -206,7 +211,7 @@ conduit(10.8,y,1.29,8.41,3)
 for x in (17.31,18.02):
     rod(steel,(x,y+1.24,2.25),(x,y+1.24,2.36),.281,n=12)
     rod(black,(x,y+1.24,2.36),(x,y+1.24,2.41),.138)
-locker(18.75,y,5.84,1.74)
+locker(18.56,y,7.31,1.74)
 finish('30 • Mask foundry, surveillance and investiture')
 storey(3)
 y+=4.5

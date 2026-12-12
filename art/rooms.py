@@ -33,7 +33,12 @@ def piano(x,y,z):
         box(gold,x+t*.33,y+.14,z+.44,.064,.05,.36)
         box(paper,x+t*.16,y+.89,z+.05,.303,.44,.03)
         for j in range(8):box(black,x+t*.16,y+.97+j*.04,z+.069,.23,.007,.006)
-    table(x,y,z+.98,1.07,.62,leather,.5)
+    table(x,y,z+.98,1.07,.62,walnut,.46)
+    box(leather,x,y+.466,z+.98,1.11,.102,.628)
+    for i in range(5):
+        for j in (-1,1):pillar(brass,x+.198*(i-2),y+.566,z+.98+j*.121,.014,.006)
+    for j in (-1,1):
+        rod(brass,(x+j*.49,y+.37,z+.98),(x+j*.61,y+.37,z+.98),.062)
     if level==0:
         leg,index=(2,1) if y>7 else (0,0)
         station(10,leg,index,"keys",x,z+.98,x,z+1.78)

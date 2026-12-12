@@ -90,9 +90,11 @@ export class Fittings {
     this.last = token;
     const fixed: Block[] = [],
       doors: Block[] = [];
+    w.panes.clear();
     this.list.forEach((f, i) => {
       const c = changes[i],
         a = amount(c, t);
+      if (f.kind === "window" && !c?.forced) w.panes.add(f);
       if (f.kind === "cage" || f.kind === "wire") {
         if (a < 0.7)
           fixed.push([

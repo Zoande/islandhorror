@@ -62,7 +62,7 @@ def carve(cell):
             carve(dest)
 carve((1,1))
 bulk(0,-10,84,False,[-39,-21,-3,15,33])
-bulk(0,14,84,False,[-33,-15,3,21,39])
+bulk(0,14,84,False,[-37.5,-10.5,16.5,39])
 for i in range(14):
     for j in range(4):
         x,z=-39+i*6,-7+j*6
@@ -116,7 +116,7 @@ for z in (18,18.5):rod(rust,(-133,3.92,z),(-42,3.92,z),.23)
 pendant(-141,32,alarm)
 for i in range(31):
     a=pi*i/30
-    pillar(stone,-144+cos(a)*2.9,y,26+sin(a)*6,1.05,3.7,.37,n=5)
+    pillar(stone,-147.65+cos(a)*.28,y,26+sin(a)*6,.55,3.7,.37,n=5)
 # North conduit to the pool. Dry landing behind the pump shed.
 sump=(58,-44,4,8)
 vault(30,-38,6,4)

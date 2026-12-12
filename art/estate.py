@@ -51,7 +51,7 @@ def face(c,*points):
 
 # Each module moves as a unit with its lights and colliders.
 placement = {'05':(-17,-28),'06':(-10,-32),'07':(5,-32),'08':(45,25),'09':(-26,-11),
- 'Pool':(35,-26),'11':(0,96),'12':(0,96),'14 • Canvas loggia -29':(-17,-28),'14 • Canvas loggia -10':(-10,-32),'14 • Canvas loggia 15':(5,-32),'15':(0,-21),'16':(45,25),'17':(35,-26),'18':(-26,-11)}
+ 'Pool':(35,-26),'11':(0,96),'12':(.28,105),'14 • Canvas loggia -29':(-17,-28),'14 • Canvas loggia -10':(-10,-32),'14 • Canvas loggia 15':(5,-32),'15':(0,-21),'16':(45,25),'17':(35,-26),'18':(-26,-11)}
 last_block=last_light=last_fixture=0
 def finish(name):
     global last_block,last_light,last_fixture
@@ -171,8 +171,9 @@ def wall(x,y,z,length,side,openings,h=4.5,c=stone):
             bottom=.83
             span(c,a,0,w,bottom,.32,0)
             span(white,a,bottom-.1,w+.4,.14,.56)
-            if level==0 and a>=0 and w>=1.55:
+            if w>=1.3:
                 fixture('window',fx,y,fz,w,side)
+                fixtures[-1]['height']=top-bottom
                 span(lime,a,2.77,w,.06,.12)
             else:
                 for i in range(1,4):span(lime,a+w*(i/4-.5),bottom,.045,top-bottom,.07)
@@ -186,7 +187,7 @@ def wall(x,y,z,length,side,openings,h=4.5,c=stone):
 
 Y=5.54
 for z in (-10,8):
-    wall(0,Y,z,38,False,[(0,3.2,'door')]+[(s*u,2.4,'door' if z==-10 and u==7.8 else 'win') for s in (-1,1) for u in (3.85,7.8,12,16.5)])
+    wall(0,Y,z,38,False,[(0,3.2,'door')]+[(s*u,2.4,'door' if z==-10 and u==7.8 else 'win') for s in (-1,1) for u in (3.85,7.8,12,16.5) if not(z==8 and s>0 and u in (7.8,12))])
 for x in (-19,19):
     wall(x,Y,-1,18,True,[(-6.1,2.6,'win'),(0,2,'door'),(5.5,2.6,'win')])
 # Four rooms per wing around a continuous east-west passage
@@ -259,12 +260,12 @@ def cottage(name,x,z,w,d,front=1,y=5):
     glass=[(-w*.32,1.42,'win')]
     if not laundry:glass.append((w*.32,1.42,'win'))
     wall(x,y,z+d*front/2,w,False,[(0,1.9,'door')]+glass,3.7)
-    wall(x,y,z-d*front/2,w,False,[(0,2.4,'win')],3.7)
+    wall(x,y,z-d*front/2,w,False,[] if laundry or name.startswith('08') else [(0,2.4,'win')],3.7)
     for s in (-1,1):
         if laundry and s==1:
             wall(x+w*s/2,y,z,d,True,[(-1.6,1.53,'door')],3.7)
             lamp(x+w*s/2+.47,y+2.55,z-.46,.69,6)
-        else:wall(x+w*s/2,y,z,d,True,[(0,1.8,'win')],3.7)
+        else:wall(x+w*s/2,y,z,d,True,[] if laundry else [(0,1.8,'win')],3.7)
         for t in (-1,1):box(lime,x+w*s/2,y,z+t*d/2,.56,3.8,.56)
     box(wood,x,y+3.68,z,w,.16,d)
     hip(x,y+3.98,z,w+1.6,d+1.6,2.37)
@@ -367,6 +368,19 @@ for s in (-1,1):
 pillar(metal,5.2,1.78,56,.036,2.16)
 pillar(glow,5.2,3.94,56,.072,.15)
 box(black,5.2,.21,61,.64,.99,.6)
+for z in (55.82,57.94,59.18):
+    box(wood,5.2,.51,z,1.76,.14,.35)
+for s in (-1,1):
+    for h in (.59,.67):rod(gold,(5.2+s*.84,h,57.4),(5.2+s*.64,h,60.3),.034)
+    rod(metal,(5.2+s*.74,.61,58),(5.2+s*.74,.92,58),.036)
+    box('64453407',5.2+s*.49,.65,57.91,.73,.11,.39)
+box(metal,5.2,.57,59.45,1.21,.41,.81)
+for i in range(9):box(black,4.76+.11*i,.98,59.45,.052,.025,.59)
+box(gold,5.2,.97,59.91,.29,.12,.04)
+for j in range(20):
+    def wheel(a):return 5.7+.23*cos(a),1.08+.23*sin(a),56.98
+    rod(wood,wheel(j*pi/10),wheel((j+1)*pi/10),.026)
+    if j%5==0:rod(metal,wheel(j*pi/10),(5.7,1.08,56.98),.019)
 finish('12 • Launch')
 exec((root/'art/grounds.py').read_text())
 exec((root/'art/perimeter.py').read_text())
@@ -379,6 +393,7 @@ exec((root/'art/campus.py').read_text())
 exec((root/'art/coast.py').read_text())
 exec((root/'art/patina.py').read_text())
 exec((root/'art/trim.py').read_text())
+exec((root/'art/departure.py').read_text())
 # Bake triangles from Blender meshes. Packed sRGB and surface occupy one word.
 assert all(-1<=f["level"]<=3 for f in fixtures) and all(-1<=b[-1]<=3 for b in blocks)
 with gzip.GzipFile(filename=str(root/'public/estate.bin'),mode='wb',mtime=0,compresslevel=6) as out:

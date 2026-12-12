@@ -68,14 +68,51 @@ export function panels(m: Mesh, fixtures: Fittings, t: number, eye: V) {
     const d = (x - eye[0]) ** 2 + (z - eye[2]) ** 2 + (y - eye[1]) ** 2;
     if (
       d > (k === "wire" ? 72 ** 2 : k === "door" ? 44 ** 2 : 24 ** 2) ||
-      bed(f) ||
-      k === "window"
+      bed(f)
     )
       return;
     const c = fixtures.changes[i],
       a = amount(c, t);
     const { box, point } = joinery(m, x, y, z, f.side ? Math.PI / 2 : 0);
+    if (k === "window") {
+      if (!c?.forced) {
+        const top = 0.83 + (f.height ?? 2.25);
+        m.quad(
+          point(-w / 2, 0.83, 0),
+          point(w / 2, 0.83, 0),
+          point(w / 2, top, 0),
+          point(-w / 2, top, 0),
+          color(0x82a8ad, 19),
+        );
+        for (const s of [-1, 1])
+          box(steel, s * (w / 2 - 0.078), 1.92, 0, 0.052, 2.18, 0.06);
+        box(steel, 0, 1.98, 0, w, 0.035, 0.04);
+      } else {
+        for (let j = 0; j < 12; j++) {
+          const u = w * (j / 12 - 0.5),
+            h = j % 2 ? 0.83 : 3.06;
+          m.tri(
+            point(u, h, 0),
+            point(u + w * 0.074, h, 0),
+            point(
+              u + 0.034,
+              h + (0.04 + 0.09 * Math.sin(j + 1) ** 2) * (j % 2 ? 1 : -1),
+              0.018,
+            ),
+            color(0x94babb, 4),
+          );
+        }
+      }
+      return;
+    }
     if (k === "wire") {
+      for (let j = 8; j <= 24; j++) box(steel, 0, j * 0.31, 0, w, 0.018, 0.023);
+      for (let j = 0; j < 4; j++)
+        box(iron, w * (j / 4 - 0.5), 4.86, 0, 0.026, 5.25, 0.026);
+      if (Math.abs(x - 57) < 1 && z === 75)
+        for (const u of [-0.6, 0.6])
+          box(color(0xe4aa51, 12), u, 1.6, 0.03, 0.13, 0.43, 0.045);
+
       if (a > 0.5) {
         for (const s of [-1, 1])
           box(steel, s * (w / 2 - 0.025), 1.1, 0, 0.045, 2.2, 0.045);

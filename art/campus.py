@@ -4,8 +4,10 @@ def pavilion(x,z,w,d,y,c=stone,upper=None,opening=2.4,back=True):
     slab(x,z,w,d,y,c=tile,thickness=.47)
     for s in (-1,1):
         a,b=x+s*w/2,z+s*d/2
-        wall(a,y,z,d,True,windows(d),c=c)
+        wall(a,y,z,d,True,[] if x==20 and s<0 else windows(d),c=c)
         holes=[(0,opening,'door')]+[(w*t*.334,1.67,'win') for t in (-1,1)]
+        if s<0 and x in (20,29,52):holes=holes[:1]
+        if x==52 and s>0:holes=holes[:1]
         wall(x,y,b,w,False,holes if s>0 or back else windows(w),c=c)
         for t in (-1,1):
             box(lime,a,y,z+d*t/2,.67,4.5,.67)
@@ -52,17 +54,7 @@ def cart(x,y,z,c=jade):
     box(metal,x,y+.72,z+2.35,1.23,.48,.06)
     for i in range(8):box(steel,x-.49+.14*i,y+.76,z+2.39,.047,.39,.04)
     for j in range(4):ring(rope,x,y+1.29+j*.076,z-1.51,.59,.041)
-def service_bench(x,y,z):
-    table(x,y,z,3.96,1.13,metal)
-    box(oak,x,y+.87,z-.44,3.88,1.69,.13)
-    for i in range(13):
-        a=x-1.67+.27*i
-        box(steel,a,y+1.36+rand.random()*.32,z-.31,.061,.65,.056)
-        box(rust,a,y+1.33,z-.31,.094,.24,.1)
-        box(steel,a,y+1.98,z-.31,.16,.09,.13)
-    for i in range(5):bottle(x-.124+.24*i,y+.87,z+.11,rust)
-    box(patina,x-1.2,y+.87,z+.05,.69,.32,.38)
-    fluorescent(x,y+2.62,z+.17)
+exec((root/'art/workshop.py').read_text())
 y=5.07
 exec((root/'art/clinic.py').read_text())
 pavilion(-64,41,20,16,y,panels,(-71,45,3,8))
@@ -99,11 +91,11 @@ storey(0)
 for x in (-70,-58):bench(x,y,50.14)
 finish('34 • Dormitory and refectory')
 pavilion(52,40,22,16,y,'99795a02',opening=5.4)
-for x in (45,54,60):
+for x in (45,56.95,61):
     service_bench(x,y,33.05)
     fluorescent(x,y+3.94,41)
-    shelf(x,y,47.26,3.68,'store',-1)
-for x in (46,58):cart(x,y,40,'93452c04' if x==46 else patina)
+    shelf(x,y,47.26,3.33,'store',-1)
+for x in (46,58):tourer(x,y,40,'93452c04' if x==46 else patina)
 for z in (37,43):
     for i in range(4):pillar(black,42.52,y+.33*i,z,.59,.31,n=12)
 for x in (45,59):
@@ -175,31 +167,23 @@ for x in (-62.32,-60.33):box(steel,x,y+.94,.41,.091,.66,.33)
 pegs(-55.28,y,-4.18,5)
 cart_shelf(-61,y,2.31)
 service_bench(78,y,19.5)
-locker(81.25,y,20.13)
+locker(81.48,y,19.24)
 shelf(76.96,y,24.76,2,'store',-1)
 with turn(81.09,24.87,2):dials(81.09,y+1.08,24.87)
 conduit(79.3,y,25.17,3.32,2.89)
 for i in range(3):drum(81.33,21.7+i*.89)
 finish('36 • Bathhouses, cabanas, laundry and generator shop')
 pavilion(20,86,10,9,5.07,ink)
-console(22.9,5.07,82.61,1)
+console(22.9,5.07,82.34,1)
 locker(16.47,5.07,82.34)
-bureau(16.79,5.07,87.33,'gate',-1,'gate',2)
+bureau(15.82,5.07,87.33,'gate',-1,'gate',2)
 clockface(22.38,7.89,81.89)
 matting(20,5.07,89.43,2.16,1.13)
 pavilion(29,134,18,14,1.37,panels,opening=4.8)
 for x in (23,35):
     service_bench(x,1.37,128.18)
     fluorescent(x,5.37,135)
-    for z in (132,135,138):
-        trestle(x,1.37,z,1.52,.83,oak,.73)
-        for j in range(4):ring(rope,x,2.14+j*.077,z,.39,.044,12)
-        for j in (-1,1):rod(wood,(x+j*1.65,1.4,z),(x+j*1.85,5.25,z+.47),.069)
-trestle(29,1.37,135.41,3.49,1.69,wood,.82)
-for i in range(8):
-    a=27.54+i*.42
-    for s in (-1,1):rod(oak,(a,2.214,135.4),(a,2.81,135.4+s*(.82-.044*(i-3)**2)),.051,n=4)
-rod(wood,(27.02,2.27,135.4),(31.21,2.27,135.4),.083,n=4)
+restoration()
 cart(-19,4.04,112,rust)
 lamp(-19,4.61,108.56,.42,4,alarm)
 for i in (1,2):drum(-16.52,112+i*1.49)

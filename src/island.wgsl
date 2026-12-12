@@ -265,6 +265,11 @@ fn shade(v:Surf,reflection:bool)->vec4f{
  return vec4f(mist(col,p,d),1);
 }
 @fragment fn solid(v:Surf)->@location(0) vec4f{
+ if abs(v.c.a*255.-19.)<.1{
+   let glint=fbm(v.p.xz*4.+vec2f(v.p.y*.76,v.p.y*.16));
+   if hash(floor(v.clip.xy))>.07+.24*glint{discard;}
+   return vec4f(vec3f(.15,.26,.32)*(.25+glint),1);
+ }
  let color=shade(v,false);
  if f.lens.w>0. && abs(v.p.y-5.08)<.001 && abs(v.c.a*255.-10.)<.1{
    let t=f.eye.w*.45;

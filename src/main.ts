@@ -297,6 +297,11 @@ window.addEventListener("mousedown", (e) => {
     report("", 0);
     return;
   }
+  const aimed = target();
+  if (aimed?.tap === "Break glass") {
+    lobby.action({ kind: "tap", id: aimed.id });
+    return;
+  }
   const k = self.slots[self.selected];
   if (
     k &&
@@ -434,6 +439,14 @@ function tick() {
     wasAirborne
   )
     lobby.action({ kind: "land" });
+  if (sim.shattered) {
+    lobby.action({
+      kind: "tap",
+      id: String(fit.list.indexOf(sim.shattered)),
+      verb: "vault",
+    });
+    sim.shattered = undefined;
+  }
   jump = false;
   lobby.advance({
     ...sim.player,
@@ -567,6 +580,30 @@ function frame(now: number) {
     const eye = free?.eye ?? view.eye;
     refreshPanels(eye);
     equipment(dynamic, drops, fit, lobby.time, eye, beams);
+    for (const id in fit.changes) {
+      const f = fit.list[+id],
+        age = lobby.time - fit.changes[id].at;
+      if (f?.kind !== "window" || age < 0 || age > 1.1) continue;
+      for (let j = 0; j < 58; j++) {
+        const a = j * 7.33,
+          h =
+            f.y +
+            1.91 +
+            Math.sin(j) * 0.93 +
+            age * (1.9 * Math.sin(a) - 5 * age);
+        if (h < f.y) continue;
+        const u = f.w * 0.45 * Math.cos(j * 11),
+          d = age * Math.sin(a) * 2.5;
+        const x = f.x + (f.side ? d : u),
+          z = f.z + (f.side ? u : d);
+        dynamic.tri(
+          [x, h, z],
+          [x + 0.09 * Math.cos(a + age * 7), h + 0.057, z + 0.083],
+          [x + 0.023, h + 0.129, z - 0.037],
+          0x0cccb9a3,
+        );
+      }
+    }
     if (lobby.state?.spare && Math.hypot(eye[0] - hook.x, eye[2] - hook.z) < 24)
       hanging(dynamic);
     if (

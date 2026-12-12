@@ -61,6 +61,7 @@ export const sites = [
   [-125, 0, 31, 24, 6],
   [-139, 30, 18, 20, 5],
   [-19, 112, 12, 9, 4],
+  [94, -22, 27, 29, 5],
 ];
 export function shore(x: number, z: number) {
   const a = Math.atan2(z, x);
@@ -106,13 +107,29 @@ export function terrain(x: number, z: number) {
       Math.max(0, 5 - h) *
       smooth(9, 3, Math.abs(z - 20)) *
       smooth(-154, -146, x);
+  if (x > 98 && x < 171) {
+    const along = clamp((x - 103) / 61);
+    const lane = 3 + along * 16.5;
+    h +=
+      (5 - along * 3.7 - h) *
+      smooth(9, 3.8, Math.abs(z - lane)) *
+      smooth(171, 164, x);
+  }
   return h;
+}
+export function pier(x: number, z: number, r = 0) {
+  return (
+    x >= 164 &&
+    ((x < 188 - r && Math.abs(z - 20) < 2.78 - r) ||
+      (x > 181.8 + r && x < 188.2 - r && Math.abs(z - 20) < 9.6 - r) ||
+      (x > 187 && x <= 191.65 - r && Math.abs(z - 20) < 1.33 - r))
+  );
 }
 export function deck(x: number, z: number) {
   return Math.abs(x - 9) < 1.9 && z >= 144 && z < 166;
 }
 export function ground(x: number, z: number) {
-  if (deck(x, z)) return 1.3;
+  if (deck(x, z) || pier(x, z)) return 1.3;
   if (Math.abs(x) <= 30 && z >= -29.2 && z <= 13.2) return 5.54;
   if (Math.abs(x) <= 30 && z > 13.2 && z < 15)
     return 5 + (0.54 * (15 - z)) / 1.8;
@@ -149,6 +166,7 @@ export class World {
       )
     );
   }
+  panes = new Set<import("./fittings.ts").Fixture>();
   windows: import("./fittings.ts").Fixture[] = [];
   fences?: World;
   doors?: World;
@@ -247,6 +265,7 @@ export class World {
     if (!Number.isFinite(level) || this.blocked(x, z, r, false, level))
       return false;
     if (level !== 0) return !!this.floor(x, z, level);
+    if (pier(x, z, r)) return true;
     if (deck(x, z)) return Math.abs(x - 9) < 1.9 - r && z < 166 - r;
     return terrain(x, z) > 0.24 && !(Math.abs(x - 9) < 2.1 && z >= 144);
   }
@@ -423,6 +442,8 @@ export class World {
 }
 export function sheltered(x: number, z: number) {
   return [
+    [94, -22, 24, 26],
+    [185, 20, 6, 19],
     [0, -10, 58, 36],
     [0, 10, 21, 5],
     [-46, -53, 11, 8],

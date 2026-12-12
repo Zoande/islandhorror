@@ -65,7 +65,7 @@ with turn(-18.46,2.29,-1):shelf(-18.46,y,2.29,1.56)
 # Music. Bench and feet point towards the keyboard.
 piano(-26.84,y,1.94)
 rug(-24,y,4.51,6.21,5.12)
-seat(-26,y,5.67,claret)
+seat(-26,y,5.67,claret,2)
 seat(-22.07,y,5.94,leather,1)
 padded(-24,y,6.92,2.97,claret,2)
 portrait(-21.41,y+1.34,1.31)
