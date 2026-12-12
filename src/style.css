@@ -392,14 +392,14 @@ body:has(#finder:not([hidden])) :is(#belt, #hint, #endurance) {
 }
 #ending {
   inset: 0;
-  background: #05090be8;
+  background: linear-gradient(transparent 46%,#05090b9e 73%,#030607fa);
   text-align: center;
-  padding-top: 42vh;
-  font: 18px/2.5 Georgia;
+  padding-top: 67vh;
+  font: clamp(13px,1.35vw,18px)/1.9 Georgia;
   color: #b9b9ac;
 }
 #ending::first-line {
-  font-size: clamp(32px, 5vw, 76px);
+  font-size: clamp(28px, 4vw, 56px);
   color: #e8c994;
 }
 #journal {

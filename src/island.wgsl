@@ -59,17 +59,27 @@ fn ray(uv:vec2f)->vec3f{
 
 struct In { @location(0) p:vec3f,@location(1) n:vec4f,@location(2) c:vec4f }
 struct Surf { @builtin(position) clip:vec4f,@location(0) p:vec3f,@location(1) n:vec3f,@location(2) c:vec4f }
+fn swingShip(q:vec3f,theta:f32)->vec3f{
+ let c=cos(theta);let s=sin(theta);
+ return vec3f(q.x*c-q.z*s,q.y,q.x*s+q.z*c);
+}
+fn course(v:In)->f32{
+ return select(-2.58*smoothstep(1.,6.,f.night.z),.56*smoothstep(3.,16.,f.night.y),v.n.w< -1.5/127.);
+}
 fn normal(v:In)->vec3f{
+ if v.n.w<0. {return swingShip(v.n.xyz,course(v));}
  if v.n.w>0. {return (f.bones[u32(round(v.n.w*127.))]*vec4f(v.n.xyz,0.)).xyz;}
  return v.n.xyz;
 }
 fn breeze(v:In)->vec3f{
  if v.n.w>0. {return (f.bones[u32(round(v.n.w*127.))]*vec4f(v.p,1.)).xyz;}
  if v.n.w < -1.5/127. {
-    return v.p+vec3f(f.night.y,0.,-f.night.y*1.6);
+    let pivot=vec3f(197.,0.,20.);
+    return pivot+swingShip(v.p-pivot,course(v))+vec3f(f.night.y,0.,-f.night.y*1.6);
  }
  if v.n.w<0. {
-    return v.p+vec3f(-.63,0.,1.)*f.night.z;
+    let pivot=vec3f(5.48,0.,162.5);
+    return pivot+swingShip(v.p-pivot,course(v))+vec3f(-.63,0.,1.)*f.night.z;
  }
  let wave=sin(v.p.x*1.52+v.p.z*.73+f.eye.w*2.3)+sin(v.p.x*.53+f.eye.w*1.1);
  if abs(v.c.a*255.-13.)<.1 { return v.p+vec3f(.062,.014,.14)*wave*sat((7.5-v.p.y)*.71); }
@@ -296,6 +306,11 @@ fn shade(v:Surf,reflection:bool)->vec4f{
  let p=corner[i]*540.;
  return f.vp*vec4f(p.x,0,p.y,1);
 }
+fn wake(q:vec2f,dir:vec2f,r:f32,travel:f32,froth:f32)->f32{
+ let back=-dot(q,dir);let off=abs(dot(q,vec2f(dir.y,-dir.x)));
+ let crest=abs(off-(r+.24*back)+froth);
+ return smoothstep(0.,2.,back+r)*(1.-smoothstep(travel*.6,travel+.1,back))*(1.-smoothstep(.0,1.25,crest))*sat(.5+froth);
+}
 @fragment fn sea(@builtin(position)coord:vec4f)->@location(0) vec4f{
  let uv=coord.xy/f.lens.xy;
  let v=ray(uv);
@@ -309,6 +324,14 @@ fn shade(v:Surf,reflection:bool)->vec4f{
  if f.lens.w>0. || length(f.eye.xz)<116. { reflection=clouds(reflect(v,n)); }
  let fres=.25+.68*pow(1.-sat(dot(-v,n)),3.);
  var c=mix(vec3f(.015,.096,.112)*(1.+ripples.x),reflection,fres)+shine*cold*.83;
+ if f.night.y>0. {
+  let dir=vec2f(1.,-1.6);
+  c+=vec3f(.29,.36,.33)*wake(p.xz-vec2f(197.,20.)-dir*f.night.y,normalize(dir),4.,1.89*f.night.y,ripples.x*3.);
+ }
+ if f.night.z>0. {
+  let dir=vec2f(-.63,1.);
+  c+=vec3f(.29,.36,.33)*wake(p.xz-vec2f(5.48,162.5)-dir*f.night.z,normalize(dir),1.2,1.18*f.night.z,ripples.x*2.);
+ }
  return vec4f(mix(c,haze,smoothstep(45.,175.,d*mix(1.,.069,survey()))),1);
 }
 fn distanceAt(uv:vec2f)->f32{

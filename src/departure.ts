@@ -16,7 +16,8 @@ export function newNight() {
     silk: 5,
     launched: false,
     castOff: 0,
-    engine: "idle",
+    engine: "idle" as
+      "idle" | "broken" | "bench" | "ready" | "tested" | "starting",
     valves: [0, 0, 0],
     primed: 0,
     warned: 0,
@@ -43,11 +44,29 @@ export const marks = [
   { x: 93.02, z: -22, level: 0 },
 ];
 export const cycle = (t: number) => t % 720;
+// Keep the next live opportunity in the guide, even after a missed scene.
+const windows = [
+  [12, 175, 30, 15],
+  [300, 360, 20, 8],
+  [480, 600, 30, 12],
+];
+export function nextScene(mask: number, t: number) {
+  const a = cycle(t);
+  return windows
+    .map(([start, end, period, span], i) => {
+      const turn = a % period;
+      let next =
+        a < start ? start : a + Math.max(0, turn >= span ? period - turn : 0);
+      if (next >= end) next = start + 720;
+      return { i, wait: Math.ceil(next - a) };
+    })
+    .filter(({ i }) => !(mask & (1 << i)))
+    .sort((a, b) => a.wait - b.wait)[0];
+}
 export function exposure(i: number, t: number) {
   const a = cycle(t);
-  if (i === 0) return a >= 12 && a < 175 && a % 30 < 15;
-  if (i === 1) return a >= 294 && a < 360 && a % 20 < 8;
-  return a >= 480 && a < 600 && a % 30 < 12;
+  const [start, end, period, span] = windows[i];
+  return a >= start && a < end && a % period < span;
 }
 export function ready(i: number, m: Member | undefined, t: number) {
   return (
@@ -87,8 +106,14 @@ export function qualify(
     const sights = [
       [m.x, w.height(m) + 1.55, m.z],
       ...[
-        [[67.36, 6.23, -5.11]],
-        [[0.41, 15.87, -25.15]],
+        [
+          [67.4, 6.21, -5.1],
+          [67.42, 6.045, -5],
+        ],
+        [
+          [m.x - 0.33, 15.83, -25.1],
+          [m.x - 0.33, 15.62, -25],
+        ],
         [
           [94, 6.15, -22],
           [94, 9.43, -29.66],
@@ -221,7 +246,7 @@ export function operation(
         return t >= n.primed
           ? hold("Board launch", 0.65)
           : read("Wait for the pump to prime. The engine is loud.");
-      if (n.engine === "bench")
+      if (n.engine === "bench" || n.engine === "ready")
         return read("The pump is still on the boatworks bench.");
       break;
     case "jig":
@@ -366,8 +391,11 @@ export function nightTick(r: Round) {
       n.volunteer = -1;
     else if (Math.floor(t * 60) % 150 === 0) r.noise(p, "ring", 35);
   }
-  if (n.sail && t >= n.sail && t < n.sail + 1 / 60)
-    r.noise({ x: 185, z: 20 }, "assembly", 0);
+  if (n.sail && !n.ending) {
+    const left = n.sail - t;
+    if ([30, 0].some((at) => left <= at && left > at - 1 / 60))
+      r.noise({ x: 185, z: 20 }, "horn", 0);
+  }
   if (n.engine === "starting" && t < n.primed && Math.floor(t * 60) % 180 === 0)
     r.noise({ x: 7, z: 162, level: 0 }, "motor", 300);
 }

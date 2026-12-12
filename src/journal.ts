@@ -1,11 +1,12 @@
 import {
   evidence,
-  cycle,
+  nextScene,
+  actors,
   flow,
   arrows,
   pattern,
   marks,
-  exposure,
+  ready,
   safe,
   type Night,
 } from "./departure.ts";
@@ -142,11 +143,17 @@ export function toggleJournal(n?: Night) {
         ((n?.photos ?? 0) & (1 << i) ? "✓ " : "") +
         label +
         "</strong>" +
-        [
-          "Clinic · east ward. Frame the doctor with the XIII mask.",
-          "Manor · second flight, north mirror. Catch the host unmasked.",
-          "Assembly hall · east. Include the host, chair and projection.",
-        ][i] +
+        ((n?.photos ?? 0) & (1 << i)
+          ? [
+              "A patient number tied to a mask. The same hand wrote the number on our envelope.",
+              "The host signed the discharge. Now I have his face beside the missing patient’s number.",
+              "They all turned away when the screen came on. I know that face. We shared a desk for six years.",
+            ]
+          : [
+              "East ward. Frame the doctor with the XIII mask during intake.",
+              "Manor, two flights up. Catch the host unmasked at the north mirror.",
+              "Assembly hall, east. Include the host, chair and projection.",
+            ])[i] +
         "</div>",
     )
     .join("");
@@ -186,8 +193,7 @@ export function hideNotes() {
 }
 hideNotes();
 function goal(p: Survivor, s: Snapshot, t: number, pin: string) {
-  const n = s.night,
-    a = cycle(t);
+  const n = s.night;
   if (p.status === "grab" && s.people.length === 1)
     return ["Struggle", "Click rapidly to escape at the cost of health."];
   if (p.status === "taken" || p.status === "grab")
@@ -242,7 +248,10 @@ function goal(p: Survivor, s: Snapshot, t: number, pin: string) {
     ) &&
     !n.sail
   )
-    return ["A Watcher is watching", "Break sight before he recognizes you."];
+    return [
+      "Lantern close by",
+      "Look straight at the Watcher to drive him off.",
+    ];
   if (n.volunteer === p.id)
     return [
       "Keep the bell ringing",
@@ -351,7 +360,7 @@ function goal(p: Survivor, s: Snapshot, t: number, pin: string) {
     ];
   if (!p.entered && p.z >= 75 && Math.abs(p.x) < 96) {
     const slot = p.slots.indexOf("cutters");
-    if (p.robe >= 0)
+    if (p.robe >= 0 && slot < 0 && p.z < 123)
       return [
         "Blend into the household",
         "Walk slowly. Avoid the lanterns. The east gate has one guard.",
@@ -372,18 +381,21 @@ function goal(p: Survivor, s: Snapshot, t: number, pin: string) {
         : "E · Take the cutters from the lit right bench in the boatworks.",
     ];
   }
-  const i = !(n.photos & 1) ? 0 : !(n.photos & 2) ? 1 : 2;
-  const due = [12, 294, 480][i];
-  const near = distance(p, marks[i]) < 13;
-  const end = [175, 360, 600][i];
-  const when =
-    a < due || a > end
-      ? " · " + Math.ceil((due - a + 720) % 720) + " s"
-      : near
-        ? exposure(i, t)
-          ? " · Now"
-          : " · Wait for the turn"
-        : "";
+  const { i, wait } = nextScene(n.photos, t);
+  const near =
+    distance(p, marks[i]) < 13 &&
+    (p.level === marks[i].level || (i === 2 && p.level === 1));
+  const when = wait
+    ? " · " + Math.floor(wait / 60) + ":" + String(wait % 60).padStart(2, "0")
+    : near
+      ? ready(
+          i,
+          s.members.find((m) => m.id === actors[i]),
+          t,
+        )
+        ? " · Now"
+        : " · Wait for the subject"
+      : "";
   return [
     evidence[i] + when,
     near
@@ -411,10 +423,10 @@ export function notes(
   const n = s.night;
   const title =
     n.photos === 7
-      ? "The full story"
+      ? "XIII was our missing reporter"
       : n.photos
         ? "A fragment survives"
-        : "No proof";
+        : "The story stayed on the island";
   fin.hidden = !n.ending;
   if (n.ending) {
     const count = (k: string) => s.people.filter((q) => q.status === k).length;
@@ -434,8 +446,29 @@ export function notes(
   const label = titleLine + "\n" + sub;
   if (label !== guide.textContent) guide.textContent = label;
   if (aim) {
+    const nearby = n.sail
+      ? -1
+      : marks.findIndex(
+          (m, i) =>
+            distance(p, m) < [10, 14, 17][i] &&
+            (p.level === m.level || (i === 2 && p.level === 1)),
+        );
+    const note =
+      nearby < 0
+        ? ""
+        : ready(
+              nearby,
+              s.members.find((m) => m.id === actors[nearby]),
+              t,
+            )
+          ? [
+              "Include doctor and XIII",
+              "Include his face and mask",
+              "Include host, chair and screen",
+            ][nearby]
+          : "Wait for the scene";
     finder.textContent =
-      (shot >= 0 ? "◆ " + evidence[shot] : "◇") +
+      (shot >= 0 ? "◆ " + evidence[shot] : "◇ " + note) +
       "   /   " +
       zoom.toFixed(1) +
       "×     P · Journal";

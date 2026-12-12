@@ -776,7 +776,18 @@ export class Round {
       (this.night.launched && this.night.sail && this.time >= this.night.sail)
     ) {
       if (online.some(safe)) {
-        this.night.ending ||= this.time + 9;
+        // Once nobody can still board, start the crossing immediately.
+        // Never shorten a sailing while another survivor is still ashore.
+        if (!this.night.ending) {
+          this.night.ending = this.time + 9;
+          if (online.some((p) => p.status === "yacht"))
+            this.night.sail = Math.min(this.time, this.night.sail);
+          if (online.some((p) => p.status === "launch")) {
+            this.night.castOff = Math.min(this.time, this.night.castOff);
+            this.night.launched = true;
+          }
+          this.noise({ x: 185, z: 20, level: 0 }, "horn", 0);
+        }
         this.ended = this.time >= this.night.ending;
         return;
       }

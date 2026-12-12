@@ -205,6 +205,11 @@ lobby.onFrame = (f) => {
       continue;
     }
     const d = distance(sim.player, at);
+    if (sound === "horn") {
+      for (const f of [73, 98, 148, 220])
+        audio.hit(f, f * 0.965, 0.097 / (1 + d / 202), 3.7, false, 0);
+      continue;
+    }
     if (sound === "assembly") {
       for (let j = 0; j < 3; j++)
         for (const f of [172, 345, 508, 919])
@@ -870,7 +875,7 @@ function frame(now: number) {
       )
         continue;
       if (
-        self.status === "dead" &&
+        (self.status === "dead" || safe(self)) &&
         person.status === "free" &&
         Math.hypot(person.x - view.eye[0], person.z - view.eye[2]) < 0.3
       )
@@ -960,6 +965,27 @@ function frame(now: number) {
     camera.depart = n.sail
       ? Math.min(180, Math.max(0, lobby.time - n.sail) ** 1.4)
       : 0;
+  }
+  if (n?.ending && lobby.running) {
+    clearHud();
+    const elapsed = clamp(9 + lobby.time - n.ending, 0, 9);
+    const yacht =
+      !!n.sail &&
+      (!n.launched ||
+        n.castOff < n.sail ||
+        (n.castOff === n.sail && self.status === "yacht"));
+    const shift = yacht ? (camera.depart ?? 0) : (camera.launch ?? 0);
+    const x = yacht ? 197 + shift : 5.48 - 0.63 * shift,
+      z = yacht ? 20 - shift * 1.6 : 162.5 + shift;
+    // A wide shot from beyond the bow keeps the island in the background.
+    camera.eye = yacht
+      ? [x + 27, 10 + elapsed * 0.8, z + 22]
+      : [x - 12, 5 + elapsed * 0.57, z + 10];
+    camera.yaw = angle({ x: camera.eye[0], z: camera.eye[2] }, { x, z });
+    camera.pitch = yacht ? -0.13 - elapsed * 0.02 : -0.16 - elapsed * 0.03;
+    camera.underground = false;
+    camera.fear = camera.flash = camera.shock = 0;
+    camera.black = Math.max(smooth(0.7, 0, elapsed), smooth(7, 9, elapsed));
   }
   renderer.draw(camera, dynamic, beams, foreground);
   if (print !== undefined) {

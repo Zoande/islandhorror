@@ -154,7 +154,7 @@ try {
         }
       }
       const foreground = actor.size;
-      if (monster === 5 || monster === 15) {
+      if (monster === 5 || monster === 15 || monster === 17) {
         const person = survivor({ id: 0, character: 1, online: true });
         Object.assign(person, {
           x,
@@ -163,7 +163,11 @@ try {
           pitch,
           light: true,
           battery: 0.72,
-          slots: [monster === 15 ? "hush" : "cutters", "", ""],
+          slots: [
+            monster === 15 ? "hush" : monster === 17 ? "" : "cutters",
+            "",
+            "",
+          ],
         });
         const camera = { eye: [x, y, z], pitch, yaw };
         const h = r.cast.animate(person, y - 1.64, 1, time, camera);
@@ -184,7 +188,9 @@ try {
       r.draw(
         {
           eye: [x, y, z],
-          underground: y < 4 && z < 50,
+          underground: y < 4 && z < 50 && x < 100,
+          depart: monster === 18 ? 10 : 0,
+          launch: monster === 19 ? 11 : 0,
           yaw,
           pitch,
           time,
@@ -196,7 +202,9 @@ try {
         },
         actor,
         beams,
-        monster === 5 || monster === 15 ? foreground : actor.size,
+        monster === 5 || monster === 15 || monster === 17
+          ? foreground
+          : actor.size,
       );
       const img = canvas.toDataURL("image/webp", 0.95);
       await r.gpu.queue.onSubmittedWorkDone();
@@ -290,6 +298,10 @@ try {
     side: [18, 6.65, 23, -0.72, 0.1],
     lodge: [-13, 6.65, -49, -0.55, 0.09],
     stalk: [0, 7.18, 4, 0, -0.03, 1, 4, 1],
+    outward: [234, 14, 26, -0.888, -0.23, 0, 4, 18],
+    runabout: [-13.45, 7.85, 183.5, 0.876, -0.31, 0, 4, 19],
+    camera: [9.25, 2.95, 164.4, -0.058, -0.038, 0.3, 4, 17],
+    rig: [23.18, 3.05, 130.23, -0.04, -0.23, 0.5, 4, 16],
     slip: [11, 3.8, 166, -1.23, -0.33, 0.33],
     port: [26, 3.01, 139, 0.95, -0.13, 0.14, 4, 16],
     sports: [49, 6.6, 45, -0.57, -0.19, 0.47, 4, 16],

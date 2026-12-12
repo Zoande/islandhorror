@@ -72,6 +72,7 @@ function indexMesh(mesh: Mesh, vertices: Uint32Array) {
   for (let i = 0; i < mesh.size; i += 21) {
     const size = extent(i);
     const id =
+      (mesh.bytes[i + 6] >>> 30) * 100000 +
       (size < 0.19 ? 20000 : size < 0.61 ? 10000 : 0) +
       Math.floor(mesh.data[i] / 13) +
       100 * Math.floor(mesh.data[i + 2] / 13);
@@ -104,7 +105,8 @@ function indexMesh(mesh: Mesh, vertices: Uint32Array) {
       }
     }
     return {
-      limit: key > 15000 ? 34 : key > 5000 ? 72 : 236,
+      vessel: Math.round(key / 100000),
+      limit: key > 90000 ? 236 : key > 15000 ? 34 : key > 5000 ? 72 : 236,
       first: start / 5,
       count: (first - start) / 5,
       x: (x0 + x1) / 2,
@@ -422,16 +424,22 @@ export async function createRenderer(
         const reflectY = pipe === reflect ? -1 : 1,
           theta = pipe === torch ? 0.9 : angle;
         for (const c of chunks) {
-          const x = c.x - eye[0],
+          const shift =
+            c.vessel === 2
+              ? (cam.depart ?? 0)
+              : c.vessel === 1
+                ? (cam.launch ?? 0)
+                : 0;
+          const x = c.x - eye[0] + (c.vessel === 2 ? shift : -0.63 * shift),
             y = c.y * reflectY + (1 - reflectY) * plane - eye[1],
-            z = c.z - eye[2];
+            z = c.z - eye[2] + (c.vessel === 2 ? -1.6 * shift : shift);
           const d = Math.hypot(x, y, z),
             dot = x * dir[0] + y * dir[1] + z * dir[2];
           if (
             pipe !== lunar &&
             (d - c.r > (c.limit === 236 && eye[1] > 40 ? 400 : c.limit) ||
               (cam.underground && d - c.r > 98) ||
-              dot < Math.cos(theta) * d - 1.5 * c.r ||
+              (!c.vessel && dot < Math.cos(theta) * d - 1.5 * c.r) ||
               (pipe === torch && d > 36 + c.r))
           )
             continue;

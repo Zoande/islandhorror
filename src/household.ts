@@ -488,6 +488,7 @@ type Worker = Member & {
   hurt: number;
   hits: number;
   escape: number;
+  fleeYaw: number;
   attack: number;
   trained: boolean;
   gone: boolean;
@@ -519,6 +520,7 @@ export function resident(id: number): Worker {
     hurt: -10,
     hits: 0,
     escape: 0,
+    fleeYaw: 0,
     attack: 0,
     trained: false,
     gone: false,
@@ -619,13 +621,11 @@ export class Household {
       if (watcher(i)) {
         if (!n.exposed && i < 32)
           return [143 + (i - 12) * 4, 15 + (i - 12) * 1.25, 0, -1.57];
-        {
-          const diverted = n.exposed ? n.volunteer >= 0 : n.lure > t;
-          const j = i >= 32 ? i - 32 : i - 10;
-          return diverted
-            ? [170 + j * 0.77, 21.5, 0, -1.57]
-            : [185 + j * 0.68, 19 + (j % 2) * 2, 0, -1.57];
-        }
+        const diverted = n.exposed ? n.volunteer >= 0 : n.lure > t;
+        const j = i >= 32 ? i - 32 : i - 10;
+        return diverted
+          ? [170 + j * 0.77, 21.5, 0, -1.57]
+          : [185 + j * 0.68, 19 + (j % 2) * 2, 0, -1.57];
       }
       if (m.x > 188.6 && onPier(m)) {
         m.gone = true;
@@ -667,7 +667,7 @@ export class Household {
     if (r.night.sail && (!watcher(m.id) || onPier(m))) return false;
     const porter = m.id === 0 && !m.trained;
     if (!porter && !security(m.id) && !watcher(m.id)) return false;
-    const p = r.people
+    const contacts = r.people
       .filter(
         (p) =>
           p.online &&
@@ -681,7 +681,46 @@ export class Household {
           distance(p, m) < (porter ? 14 : watcher(m.id) ? 23 : 11) &&
           w.clear(m, p),
       )
-      .sort((a, b) => distance(a, m) - distance(b, m))[0];
+      .sort((a, b) => distance(a, m) - distance(b, m));
+    const p = contacts[0];
+    if (watcher(m.id)) {
+      // A closer bystander cannot hide a second journalist looking our way.
+      // Carry momentum beyond a corner without tracking anyone out of view.
+      const threat = contacts.find(
+        (q) =>
+          distance(m, q) < 5.4 || Math.abs(wrap(angle(q, m) - q.yaw)) < 0.35,
+      );
+      if (threat) {
+        m.escape = t + 1.65;
+        m.fleeYaw = angle(threat, m);
+      }
+      if (m.escape > t) {
+        for (const offset of [0, 0.82, -0.82, 1.47, -1.47]) {
+          const dir = m.fleeYaw + offset,
+            dx = Math.sin(dir),
+            dz = -Math.cos(dir);
+          const next = { x: m.x + 0.55 * dx, z: m.z + 0.55 * dz };
+          if (!w.free(next.x, next.z, 0.32, m.level)) continue;
+          if (
+            contacts.some(
+              (q) => distance(q, m) < 5.4 && distance(q, next) < distance(q, m),
+            )
+          )
+            continue;
+          m.yaw = dir;
+          w.move(m, dx * dt * 4.25, dz * dt * 4.25);
+          m.speed = 4.25;
+          break;
+        }
+        m.mode = m.speed ? "walk" : "look";
+        m.path = [];
+        return true;
+      }
+      if (!p || r.night.sail) return false;
+      m.yaw = angle(m, p);
+      m.mode = "look";
+      return true;
+    }
     if (!p) {
       if (porter) {
         m.doubt = 0;
@@ -691,35 +730,6 @@ export class Household {
     }
     const a = angle(m, p),
       d = distance(m, p);
-    if (watcher(m.id)) {
-      const seen = d < 5.4 || Math.abs(wrap(angle(p, m) - p.yaw)) < 0.35;
-      if (seen) m.escape = t + 1.65;
-      if (m.escape > t) {
-        for (const offset of [0, 0.82, -0.82, 1.47, -1.47]) {
-          const dir = a + Math.PI + offset;
-          if (
-            w.free(
-              m.x + Math.sin(dir) * 0.55,
-              m.z - Math.cos(dir) * 0.55,
-              0.32,
-              m.level,
-            )
-          ) {
-            m.yaw = dir;
-            w.move(m, Math.sin(dir) * dt * 4.25, -Math.cos(dir) * dt * 4.25);
-            m.speed = 4.25;
-            break;
-          }
-        }
-        m.mode = "walk";
-        m.path = [];
-        return true;
-      }
-      if (r.night.sail) return false;
-      m.yaw = a;
-      m.mode = "look";
-      return true;
-    }
     if (!porter && (p.robe >= 0 || (!m.doubt && !this.sees(m, p, w, 11))))
       return false;
     m.yaw = a;
@@ -926,7 +936,8 @@ export class Household {
     return (
       m.level === p.level &&
       d < range &&
-      (d < 1.46 || Math.abs(wrap(angle(m, p) - m.yaw)) < 1.04) &&
+      (d < ("crouch" in p && Number(p.crouch) > 0.5 ? 0.68 : 1.46) ||
+        Math.abs(wrap(angle(m, p) - m.yaw)) < 1.04) &&
       w.clear(m, p)
     );
   }
@@ -1301,7 +1312,7 @@ export class Household {
     if (!this.list.length) return;
     const frame = this.count++,
       t = r.time;
-    if (t >= this.nextBell) {
+    if (!r.night.sail && t >= this.nextBell) {
       this.nextBell += 120;
       r.noise({ x: 0, z: -5, level: 0 }, "assembly", 0);
     }
