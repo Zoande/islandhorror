@@ -4,6 +4,8 @@ A first-person island horror game for one to six players. Arrive on a rain-soake
 
 ![Six survivors on the jetty below the palms](docs/crew.webp)
 
+[Proposed journalist mission and escapes](docs/departure/README.md) · [87 current location views](docs/departure/rooms.md)
+
 [Tour the Night Assembly](docs/night/README.md) · [Original proposal](docs/phase3/README.md) · [281 views before the remodel](docs/phase3/rooms.md)
 
 ## Play
