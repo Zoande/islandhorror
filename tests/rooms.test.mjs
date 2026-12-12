@@ -61,7 +61,7 @@ test(
     const frame = (await extra.next("frame")).state;
     assert.equal(frame.people.length, 6);
     const members = unpackHouse(frame.members);
-    assert.equal(members.length, 15);
+    assert.equal(members.length, 34);
     assert.equal(members[10].task, 0);
     assert(frame.people.every((p) => p.robe === -1));
     assert.equal(frame.people[0].character, 2);
@@ -109,10 +109,10 @@ test(
       [extra, b, peers[3]].map((c) => until(c, (s) => !s.spare)),
     );
     for (const { state } of views) {
-      assert.equal(state.people.filter((p) => p.robe === 15).length, 1);
+      assert.equal(state.people.filter((p) => p.robe === 34).length, 1);
       assert.equal(
-        state.people.find((p) => p.robe === 15).id,
-        views[0].state.people.find((p) => p.robe === 15).id,
+        state.people.find((p) => p.robe === 34).id,
+        views[0].state.people.find((p) => p.robe === 34).id,
       );
     }
   },

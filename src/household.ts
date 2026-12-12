@@ -1,3 +1,4 @@
+import {cycle,exposure,evacuate,onPier,type Night} from "./departure.ts";
 import type { Round, Survivor } from "./round.ts";
 import {
   World,
@@ -11,9 +12,9 @@ import {
 import { angle, wrap, step } from "./simulation.ts";
 import { lock } from "./fittings.ts";
 
-// The index of an outfit is its unique check token. 15 is the patched spare.
-export const spare = 15,
-  fitted = 16;
+// The index of an outfit is its unique check token. Rail tokens follow the fixed cast.
+export const spare = 34,
+  fitted = 35;
 export const rail = { x: -14.85, z: -9.46, level: 1 };
 export const hook = { x: -55.28, z: -4.02, level: 0 };
 export const roles = [
@@ -32,18 +33,21 @@ export const roles = [
   "gate Watcher",
   "house Watcher",
   "choir Watcher",
+  "west gate guard","east gate guard","pier guard","physician","surgeon","projectionist","usher","purser",
+  "ambassador","violinist","minister","collector","heiress","novelist","envoy","banker","curator","gallery Watcher","maritime Watcher",
   "laundry spare",
-  "late guest",
+  "late guest","checkroom guest",
 ];
-export const watcher = (i: number) => i >= 12 && i < spare;
-export const guest = (i: number) => (i >= 9 && i < 12) || i === fitted;
+export const watcher = (i: number) => (i>=12&&i<=14)||i===32||i===33;
+export const guest = (i: number) => (i >= 9 && i < 12) || i === fitted||i===36||i>=23&&i<=31;
+export const security=(id:number)=>id>=15&&id<=17;
 type Stop = [x: number, z: number, level?: number, yaw?: number];
 const point = ([x, z, level = 0]: Stop) => ({ x, z, level });
 // Four legs per person. Bell changes are staggered and do not interrupt a task.
 const posts: Stop[][][] = [
   [
     [
-      [30, 132],
+      [30.97,138.45,0,-2.62],
       [28, 139, 0, 3.14],
       [13, 99],
     ],
@@ -319,6 +323,26 @@ const posts: Stop[][][] = [
     ],
   ],
 ];
+// Linked tasks use six bells. Short loops continue between appointments.
+function circuit(...legs:Stop[][]){
+ posts.push(Array.from({length:4},(_,i)=>legs[i%legs.length]))
+}
+circuit([[-2,76,0,3.14],[-9,79,0,2.1],[-2,72,0,3.14]],[[0,78,0,3.14],[13,84],[18,87]])
+circuit([[2,72,0,3.14],[16,88],[4,78]],[[3,77,0,3.14],[9,73,0,3.14]])
+circuit([[96,1,0,1.57],[85,6],[82,24],[94,1,0,1.57]])
+circuit([[68.54,-5.11,0,-1.57],[65,-4.24],[60,1]],[[65,-5],[53,-14],[59,0]])
+circuit([[55,-5],[61,-7],[60,1]],[[58,-4],[60,-12],[65,-9]])
+circuit([[92,-11,1],[101,-12,1],[103,-28,1]],[[92,-12,1],[83,-23,1]])
+circuit([[91,-14],[96,-26],[84,-21],[85,-11.5]])
+circuit([[184,17],[168,20],[185,27]],[[175,20],[183,15]])
+for(let i=0;i<9;i++){
+ const x=88+i%3*3,z=-27+Math.floor(i/3)*6
+ circuit([[x,z],[90+i%3*4,-12]],[[i<3?-23:i<6?10:84,i<3?4:i<6?4:-21],[i<6?0:80,i<6?4:-17]],[[84,-21],[98,-16]],[[102,-29],[92,-15]])
+}
+circuit([[102,-16,1],[90,-12,1],[104,-28,1]])
+circuit([[186,23],[166,20],[136,12],[184,18]])
+
+
 export type Member = Required<Point> & {
   id: number;
   yaw: number;
@@ -341,7 +365,7 @@ type Worker = Member & {
   lastReport: number;
   taskYaw: number;
   investigate: number;
-  missing: boolean;
+  missing: boolean;hurt:number;hits:number;escape:number;attack:number;trained:boolean;gone:boolean;appointment:string;
 };
 export function resident(id: number): Worker {
   const start = posts[id][0][0];
@@ -365,18 +389,22 @@ export function resident(id: number): Worker {
     challenge: 0,
     lastReport: -90,
     investigate: 0,
-    missing: false,
+    missing:false,hurt:-10,hits:0,escape:0,attack:0,trained:false,gone:false,appointment:"",
   };
 }
 export const memberVerb = (p: Survivor, m: Member) => {
-  if (watcher(m.id) || p.robe >= 0) return;
+  if(watcher(m.id))return;
+  if(p.robe>=0&&m.mode==="sleep")return m.bare?undefined:"Swap disguise";
   if (m.mode === "sleep") return m.bare ? undefined : "Take robe and mask";
   if (p.slots[p.selected] === "hush" && m.mode !== "call")
     return "Play the Hush";
+  if(m.id!==0&&m.mode!=="call"&&m.mode!=="look"&&distance(m,p)<2.06&&Math.abs(wrap(angle(m,p)-m.yaw))>1.86)return "Knock out";
 };
 function allowed(id: number, p: Point) {
   if (p.level === -1) return id === 6;
-  if ((p.level ?? 0) >= 2) return [4, 5, 8, 9].includes(id);
+  if(p.x>80)return true;
+  if(security(id)||id===18||id===19)return true;
+  if ((p.level ?? 0) >= 2) return guest(id)||[4,5,8,9].includes(id);
   if (p.x > 49 && p.x < 71 && p.z >= -17 && p.z <= 3) return id === 5;
   if (guest(id))
     return p.x > -40 && p.x < 50 && (p.level !== 1 || id === fitted);
@@ -390,6 +418,109 @@ function allowed(id: number, p: Point) {
 }
 
 export class Household {
+  night?:Night
+  strike(r:Round,p:Survivor){
+    if(r.time<p.hitAt)return
+    p.hitAt=r.time+.44
+    r.gesture(p,"strike")
+    const m=this.list.filter(n=>!n.gone&&n.mode!=="sleep"&&n.level===p.level&&distance(n,p)<2.06&&Math.abs(wrap(angle(p,n)-p.yaw))<.96&&r.sim.world.clear(p,n)).sort((a,b)=>distance(a,p)-distance(b,p))[0]
+    if(!m){r.noise(p,"cloth",3);return}
+    if(watcher(m.id)){this.report(r,m,p,-1-p.id);return}
+    m.hits=r.time-m.hurt>4?1:m.hits+1
+    m.hurt=r.time
+    m.yaw=angle(m,p)
+    m.mode="look"
+    m.until=r.time+.34
+    m.speed=0
+    m.attack=Math.max(m.attack,r.time+.49)
+    if(m.hits>=(security(m.id)?3:2)){
+      m.mode="sleep";m.until=r.time+(m.id===0?135:68);m.path=[];m.investigate=0;m.target=-1;m.doubt=0;m.hits=0
+      if(m.id===0)m.trained=true
+    }
+    this.witness(r,p)
+    r.noise(p,"thud",10,p.id)
+  }
+  // An appointment persists until reached. It may be interrupted by a door,
+  // local investigation or sleep and is resumed on the next staggered tick.
+  appointment(r:Round,m:Worker):Stop|undefined{
+    const n=r.night,t=r.time,a=cycle(t),i=m.id
+    if(n.sail){
+      const remaining=n.sail-t
+      if(remaining<=0){m.gone=true;return}
+      if(watcher(i)){
+        if(n.exposed||i>=32){
+          const diverted=n.exposed?n.volunteer>=0:n.lure>t
+          const j=i>=32?i-32:i-10
+          return diverted?[170+j*.77,21.5,0,-1.57]:[185+j*.68,19+(j%2)*2,0,-1.57]
+        }
+      }
+      if(m.x>188.6&&onPier(m)){m.gone=true;return}
+      if(m.x>=164&&t<n.sail-227+i%6*2)return [168+i%6,18.3+i%3]
+      return [190,20]
+    }
+    if(i===0&&!m.trained)return [30.97,138.45,0,-2.62]
+    if(i===18&&a<175)return [68.54,-5.11,0,-1.57]
+    if(i===7&&a>=135&&a<177)return [66.1,-4.1]
+    if(i===7&&a>=177&&a<345)return [2,-24,2,-1.57]
+    if(i===9&&a>=241&&a<360)return [0,-25.46,2,Math.PI]
+    if(i===20&&a>=417&&a<600)return [93.2,-11.4,1,0]
+    if(i===21&&a>=445&&a<600)return [90,-15,0,.4]
+    if(i===10&&a>246&&a<378){
+      m.leg=2;m.index=1
+      return [28,-118.9,0,0]
+    }
+    if(guest(i)&&a>=360&&a<600){
+      if(i===9)return [93.02,-22,0,Math.PI]
+      const theta=((i<12?i-10:i-21)+.5)*Math.PI/6
+      return [94+3.46*Math.sin(theta),-22+3.46*Math.cos(theta),0,-theta+(exposure(2,t)?Math.PI:0)]
+    }
+  }
+  // A Watcher first studies a silhouette, then breaks eye contact and runs
+  // toward clear ground. Never use player pursuit steering for this role.
+  react(r:Round,m:Worker,dt:number){
+    const t=r.time,w=r.sim.world
+    if(m.hurt+.32>t)return true
+    if(r.night.sail)return false
+    const porter=m.id===0&&!m.trained
+    if(!porter&&!security(m.id)&&!watcher(m.id))return false
+    const p=r.people.filter(p=>p.online&&p.status==="free"&&!p.hidden&&p.level===m.level&&p.immune<=t&&
+      (porter? p.z<141.35&&p.z>=127&&p.x>20&&p.x<38: p.z<145)&&
+      distance(p,m)<(porter?14:watcher(m.id)?23:11)&&w.clear(m,p)
+    ).sort((a,b)=>distance(a,m)-distance(b,m))[0]
+    if(!p)return false
+    const a=angle(m,p),d=distance(m,p)
+    if(watcher(m.id)){
+      const seen=d<5.4||Math.abs(wrap(angle(p,m)-p.yaw))<.35
+      if(seen)m.escape=t+1.65
+      if(m.escape>t){
+        for(const offset of [0,.82,-.82,1.47,-1.47]){
+          const dir=a+Math.PI+offset
+          if(w.free(m.x+Math.sin(dir)*.55,m.z-Math.cos(dir)*.55,.32,m.level)){
+            m.yaw=dir;w.move(m,Math.sin(dir)*dt*4.25,-Math.cos(dir)*dt*4.25);m.speed=4.25;break
+          }
+        }
+        m.mode="walk";m.path=[];return true
+      }
+      m.yaw=a;m.mode="look";return true
+    }
+    if(!porter&&(p.robe>=0||(!m.doubt&&!this.sees(m,p,w,11))))return false
+    m.yaw=a;m.path=[]
+    if(d>1.3){
+      m.mode="walk";m.speed=porter?3.6:4.08
+      w.move(m,Math.sin(a)*dt*m.speed,-Math.cos(a)*dt*m.speed)
+    }else{
+      m.mode="look"
+      if(!m.attack||m.attack<t-3)m.attack=t+(porter?1.22:.73)
+      if(t>=m.attack){
+        r.noise(p,"thud",10)
+        p.health=Math.max(porter?Math.min(50,p.health):1,p.health-(porter?5:12))
+        m.attack=t+(porter?1.91:1.28)
+      }
+    }
+    return true
+  }
+
+
   list: Worker[] = [];
   spareAvailable = true;
   fittedAvailable = true;
@@ -448,7 +579,7 @@ export class Household {
     }
   }
   snapshot(): Member[] {
-    return this.list.map((m) => {
+    return this.list.filter(m=>!m.gone).map((m) => {
       const { id, x, z, level, yaw, speed, mode, bare } = m;
       const a = mode === "work" && !bare && this.station(m);
       const task =
@@ -469,7 +600,8 @@ export class Household {
     });
   }
   returnRobe(p: Survivor) {
-    if (p.robe === spare) this.spareAvailable = true;
+    if(p.robe===36&&this.night)this.night.silk++;
+    else if (p.robe === spare) this.spareAvailable = true;
     else if (p.robe === fitted) this.fittedAvailable = true;
     else if (p.robe >= 0 && this.list[p.robe]) this.list[p.robe].bare = false;
     p.robe = -1;
@@ -507,14 +639,14 @@ export class Household {
       } else return;
     } else {
       const m = this.list[Number(key.slice(1))];
-      if (!m || m.level !== p.level || distance(p, m) > 2.65 || !w.clear(p, m))
+      if (!m || m.gone || m.level !== p.level || distance(p, m) > 2.65 || !w.clear(p, m))
         return;
       const action = memberVerb(p, m);
       if (expected && action !== expected) return;
-      if (action === "Play the Hush") {
+      if (action === "Play the Hush"||action==="Knock out") {
         // A second nearby witness breaks the spell before the charge is spent.
         if (
-          this.list.some(
+          action==="Play the Hush"&&this.list.some(
             (n) =>
               m !== n &&
               n.mode !== "sleep" &&
@@ -527,16 +659,18 @@ export class Household {
           r.noise(m, "murmur", 4);
           return;
         }
-        p.slots[p.selected] = "";
+        if(action==="Play the Hush")p.slots[p.selected] = "";
+        if(m.id===0)m.trained=true;
         m.mode = "sleep";
         m.speed = 0;
-        m.until = t + 45;
+        m.until = t + (action==="Knock out"?72:45);
         m.doubt = 0;
         m.target = -1;
         m.path = [];
         m.investigate = 0;
-        r.noise(m, "music", 6);
-      } else if (action === "Take robe and mask") {
+        r.noise(m,action==="Knock out"?"thud":"music",6);
+      } else if (action === "Take robe and mask"||action==="Swap disguise") {
+        this.returnRobe(p);
         m.bare = true;
         p.robe = m.id;
       } else return;
@@ -585,6 +719,7 @@ export class Household {
   }
   report(r: Round, m: Worker, p: Point, token: number) {
     const t = r.time;
+    if("status" in p)evacuate(r,"alarm")
     m.mode = "call";
     m.speed = 0;
     m.until = t + 2.35;
@@ -623,6 +758,7 @@ export class Household {
       w = r.sim.world,
       guard = watcher(m.id);
     if (m.mode === "sleep" || m.mode === "call" || t < m.lastReport + 6) return;
+    if(m.id===0&&!m.trained)return;
     if (m.id === 4) {
       if (this.fittedAvailable) m.missing = false;
       else if (
@@ -693,7 +829,7 @@ export class Household {
         continue;
       const token = p.robe >= 0 ? p.robe : -1 - p.id;
       const known = (m.known.get(token) ?? 0) > t;
-      const obvious = p.light || p.speed > 4.1 || p.drag >= 0 || p.lift > 0.12;
+      const obvious = p.aim || p.light || p.speed > 4.1 || p.drag >= 0 || p.lift > 0.12;
       const restricted = p.robe >= 0 && !allowed(p.robe, p);
       const rate = known
         ? 2.3
@@ -737,12 +873,12 @@ export class Household {
   }
 
   next(m: Worker, t: number) {
-    const leg = Math.floor((t - m.id * 0.8) / 120 + 4) % 4;
+    const leg = Math.min(3,Math.floor(((t-m.id*.8+720)%720)/120));
     m.index = m.leg === leg ? (m.index + 1) % posts[m.id][leg].length : 0;
     m.mode = "walk";
     m.leg = leg;
     // A different guest leaves a vacant setting on later repetitions.
-    const night = Math.floor(t / 480);
+    const night = Math.floor(t / 720);
     if (leg === 1 && night > 0 && m.id === 9 + ((night - 1) % 3)) m.index = 1;
     const station = posts[m.id][leg][m.index];
     m.goal = point(station);
@@ -770,6 +906,19 @@ export class Household {
       }
     }
     if (m.mode === "call" && t < m.until) return;
+    if(this.react(r,m,dt))return
+    const goal=this.appointment(r,m)
+    if(m.gone)return
+    if(goal&&(r.night.sail||!m.investigate)){
+      const at=point(goal),stamp=JSON.stringify(at)
+      if(stamp!==m.appointment||m.investigate){
+        m.appointment=stamp;m.goal=at;m.taskYaw=goal[3]??0;m.investigate=0;m.path=[];m.mode="walk";m.until=0;m.stuck=0
+      }
+      if(distance(m,at)<.55&&m.level===at.level){
+        m.yaw=goal[3]??0;m.mode="work";m.until=t+.1;return
+      }
+      if(m.mode==="work"&&t>=m.until)m.mode="walk"
+    }else if(m.appointment&&!m.investigate){m.appointment="";this.next(m,t);m.until=0}
     if (m.mode === "call" && !m.investigate) {
       this.next(m, t);
     }
@@ -777,7 +926,7 @@ export class Household {
       m.mode = "look";
       const suspect = r.people.find((p) => p.id === m.target);
       if (
-        watcher(m.id) &&
+        security(m.id) &&
         suspect &&
         distance(m, suspect) > 1.88 &&
         this.sees(m, suspect, w, 5)
@@ -823,9 +972,9 @@ export class Household {
         !m.investigate &&
         this.station(m)?.kind === "supper" &&
         distance(m, m.goal) < 0.59 &&
-        t % 480 < 240
+        t % 720 < 240
       )
-        m.until = Math.floor(t / 480) * 480 + 241 + m.id * 0.8;
+        m.until = Math.floor(t / 720) * 720 + 241 + m.id * 0.8;
       m.path = [];
       m.investigate = 0;
       m.mode = "work";
@@ -873,7 +1022,7 @@ export class Household {
       m.stuck += dt;
       return;
     }
-    const speed = m.investigate ? 2.16 : 1.29 + 0.065 * (m.id % 5);
+    const speed = r.night.sail?3.15:m.appointment?2.16:m.investigate ? 2.16 : 1.29 + 0.065 * (m.id % 5);
     const d = Math.min(distance(m, node), dt * speed);
     const x = m.x,
       z = m.z;
@@ -917,14 +1066,16 @@ export class Household {
       r.change(id, false, c.sign, false, c.forced);
     }
     for (const m of this.list) {
-      if ((m.id + frame) % 12 === 0) this.perceive(r, m);
+      if(m.gone)continue
+      if(r.night.sail&&r.time>=r.night.sail){m.gone=true;continue}
+      if ((!r.night.sail||!r.night.exposed&&watcher(m.id)&&!onPier(m)) && (m.id + frame) % 12 === 0) this.perceive(r, m);
       if ((m.id + frame) % 3 === 0) this.step(r, m);
     }
   }
 }
 
 // Stateless packets keep reconnects simple. Avoid repeating keys for the
-// fifteen roles at 20 Hz. Task indices refer to the Blender station table.
+// household at 20 Hz. Task indices refer to the Blender station table.
 type MemberPacket = readonly [
   number,
   number,

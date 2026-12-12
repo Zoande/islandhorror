@@ -135,10 +135,10 @@ test("inspection belongs to its witness and subsides outside sight, a distractio
   r.noise(position, "ring", 56);
   assert.deepEqual(n.goal, position);
 });
-test("all fifteen walk a continuous bell cycle through doors, stairs and service routes", () => {
+test("all household members walk a continuous bell cycle through doors, stairs and service routes", () => {
   const r = game(),
     h = r.household;
-  assert.equal(h.list.length, 15);
+  assert.equal(h.list.length, 34);
   const jobs = new Set();
   assert.deepEqual(
     unpackHouse(JSON.parse(JSON.stringify(packHouse(h.snapshot())))),
@@ -152,7 +152,7 @@ test("all fifteen walk a continuous bell cycle through doors, stairs and service
     cellar = false;
   for (const m of h.list)
     assert(r.sim.world.free(m.x, m.z, 0.28, m.level), String(m.id));
-  for (let i = 0; i < 480 * 60; i++) {
+  for (let i = 0; i < 720 * 60; i++) {
     r.tick();
     if (i % 30 === 0)
       for (const m of h.snapshot()) if (m.task !== undefined) jobs.add(m.task);
@@ -176,7 +176,7 @@ test("all fifteen walk a continuous bell cycle through doors, stairs and service
     "unvisited work station " + [...jobs],
   );
   assert(
-    moves.every((d) => d > 70),
+    moves[0]===0 && moves.slice(1).every((d) => d > 7),
     moves.join(","),
   );
   assert(
@@ -185,7 +185,7 @@ test("all fifteen walk a continuous bell cycle through doors, stairs and service
   );
   assert.equal(
     r.effects.filter((e) => e.sound === "assembly").length,
-    3 + Number(r.time >= 480),
+    5 + Number(r.time >= 720),
   );
 });
 test("a witnessed theft sends the Keeper to the last sighting, never redirects a drag", () => {

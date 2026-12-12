@@ -6,6 +6,7 @@ import {
   lock,
   type Fittings,
 } from "./fittings.ts";
+import {operation,waypoints,type Night} from "./departure.ts";
 import type { Survivor } from "./round.ts";
 import { items, displayed, type Drops } from "./items.ts";
 import { distance, type World, type Point } from "./world.ts";
@@ -153,8 +154,9 @@ export function focus(
   t: number,
   members: Member[] = [],
   spareAvailable = true,
-  fittedAvailable = true,
+  fittedAvailable = true,night?:Night,
 ) {
+  if(p.seated)return {id:"@music",tap:"Stand up"}
   if (p.hidden || p.status === "caged")
     return choices(p.hidden || p.cell, p, fit, drops, crew);
   if (p.status !== "free") return;
@@ -191,6 +193,11 @@ export function focus(
     if (!c.hold && !c.tap) return;
     choice = c;
     best = score;
+  }
+  if(night)for(const [key,[x,h,z,l=0]] of Object.entries(waypoints)){
+    if(l!==p.level||Math.hypot(p.x-x,p.z-z)>2.7)continue
+    const option=operation(key,p,night,t)
+    if(option)check(option.id,{x,z,level:l},h,key.startsWith("v")?.29:.72,key.startsWith("v")?.43:.79,-.56,option)
   }
   for (const [id, d] of Object.entries(drops)) {
     if (!d || d.level !== p.level || distance(d, p) > 2.7) continue;

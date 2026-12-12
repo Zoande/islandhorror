@@ -262,7 +262,7 @@ function target() {
     lobby.time,
     lobby.state?.members,
     lobby.state?.spare,
-    lobby.state?.fitted,
+    lobby.state?.fitted,lobby.state?.night,
   );
 }
 function select(slot: number) {
@@ -382,7 +382,7 @@ window.addEventListener("keydown", (e) => {
 window.addEventListener("keyup", (e) => {
   keys.delete(e.code);
   if (e.code === "KeyE" && holding && !free) {
-    if (holding.tap) lobby.action({ kind: "tap", id: holding.id });
+    if (holding.tap) lobby.action({ kind: "tap", id: holding.id,verb:holding.tap });
     holding = undefined;
   }
 });
