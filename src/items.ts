@@ -2,7 +2,7 @@ import { amount, type Fittings } from "./fittings.ts";
 import type { Point } from "./world.ts";
 export const items: Record<string, [string, string, string]> = {
   diversion: [
-    "Lighthouse case",
+    "Explosives · Lighthouse case",
     "Marked for the north light. Take it to the lantern room.",
     "M3 9H29V26H3ZM11 9V5H21V9M8 9V26M24 9V26M16 12L20 21H12Z",
   ],
@@ -126,7 +126,7 @@ export function stock(fit: Fittings) {
   put("glow", 52.84, 6.02, -16.01);
   put("bandage", -16.49, 6.09, 5.39);
   put("battery", 25.51, 6.46, -17.67);
-  put("diversion", 4.15, 2.45, -34.66, -1);
+  put("diversion", 4.15, 2.13, -34.66, -1);
   put("camera", 111.08, 15.46, -91.76, 1);
   // Explicit compartment locations resolve to stable fixture IDs at load.
   function socket(kind: string, name: string) {

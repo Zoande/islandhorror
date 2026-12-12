@@ -6,7 +6,7 @@
 
 ![Three enforcers at the entrance to the estate](enforcers.webp)
 
-A white dot marks someone who can challenge your current disguise. A colleague might recognize their own uniform while the next guard waves you through. Switch outfits and the dots change. **P** opens your field notes with the current room, disguise and cover status. Time keeps passing while you read.
+A white dot marks someone who can challenge your current disguise. A colleague might recognize their own uniform while the next guard waves you through. Switch outfits and the dots change. **P** opens the photo album. Time keeps passing while you read.
 
 | Suspicion builds | The guard commits |
 | --- | --- |
@@ -36,14 +36,14 @@ Watchers hold their gaze from a distance. Look directly at them or get too close
 
 ![Guarding against the porter at the boatworks](guard.webp)
 
-The porter rushes you in the boatworks. Left click twice with a short beat between punches. **GUARD** marks an incoming blow. Hold **G** facing the attacker to soften it, or raise your guard in the last third of a second to parry. The porter’s first encounter is forgiving and he won't report you. Hold **E** over his coat once he falls.
+The porter rushes you in the boatworks. Land three punches with a short beat between them. **GUARD** marks an incoming blow. Hold **G** facing the attacker to soften it, or raise your guard in the last third of a second to parry. The porter’s first encounter is forgiving and he won't report you. Hold **E** over his coat once he falls.
 
-A selected pry bar, screwdriver or cutters changes your strike into a slower, heavier swing. Guards can shoot at range. **MOVE** is your cue to break sight or move away from the position they saw. Blocking only helps in close combat. A quiet approach from behind and the Hush are still options.
+A selected pry bar, screwdriver or cutters changes your strike into a faster, heavier swing. Guards can shoot at range. **MOVE** is your cue to break sight or move away from the position they saw. Blocking only helps in close combat. A quiet approach from behind and the Hush are still options.
 
 ## When the bell changes
 
-If a report expires, the power fails, the passengers are called or the launch starts, the gathering ends. The Keeper begins searching. A reported location, the generator, the freight bell or the engine gives him his first lead. He follows sounds, fresh tracks and your last visible direction. Try doubling back once you have broken sight.
+If a report expires, the power fails, someone slips aboard the yacht or the launch starts, the gathering ends. The Keeper begins searching. A reported location, the generator, the pier or the engine gives him his first lead. He follows sounds, fresh tracks and your last visible direction. Try doubling back once you have broken sight.
 
-There is no social cover during the hunt. Guest clothing still serves as a boarding pass for the [yacht escape](../sitting/README.md). An alarm brings extra inspectors and requires someone at the bell.
+There is no social cover during the hunt. Guest clothing still serves as a boarding pass for the [yacht escape](../assignment/README.md). An alarm brings an extra inspector and requires a second person to keep them occupied.
 
 *These scenes were staged in the WebGPU client with the live simulation and HUD. Run `node tests/cover.mjs` with Vite listening on port 5173 to reproduce them.*

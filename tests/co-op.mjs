@@ -42,7 +42,10 @@ try {
           if (!window.hooked) {
             window.hooked = true;
             this.addEventListener("message", (e) => {
-              if (typeof e.data !== "string") return;
+              if (typeof e.data !== "string") {
+                window.prints = (window.prints ?? 0) + 1;
+                return;
+              }
               const m = JSON.parse(e.data);
               if (m.state) window.state = m.state;
             });
@@ -94,6 +97,20 @@ try {
     .first()
     .evaluate((i) => i.decode());
   console.log("Guest received host photo");
+  // Fill the current sheet while the guest is reading. Page controls must
+  // become active without closing the journal or moving to a new page.
+  for (let i = 2; i <= 7; i++) {
+    await a.waitForTimeout(510);
+    await a.mouse.click(360, 200);
+    await b.waitForFunction((n) => window.prints >= n, i);
+  }
+  assert.equal(await b.locator("#journal img").count(), 6);
+  await b.getByLabel("Next page").click();
+  assert.equal(await b.locator("#journal img").count(), 1);
+  await b.keyboard.press("ArrowLeft");
+  assert.equal(await b.locator("#journal img").count(), 6);
+  assert.equal(await b.locator("#journal").innerText(), "");
+  console.log("Seven shared photographs across two pages");
   await b.close();
   await a.waitForFunction(() => !window.state.people[1].online);
   console.log("disconnect observed");

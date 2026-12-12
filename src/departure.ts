@@ -18,7 +18,8 @@ export function newNight() {
     blackout: false,
     guards: [32, 33] as number[],
     drawn: [-1, -1],
-    trails: [0, 0],
+    sweepEnd: 0,
+    lastPierX: 165,
     clear: [false, false, false],
     rescue: 0,
     departed: 0,
@@ -182,7 +183,7 @@ export const waypoints: Record<string, [number, number, number, number?]> = {
   supper: [9.77, 6.38, 3.15],
   music: [-26.84, 6.37, 2.78],
   log: [4.19, 15.65, 7, 2],
-  screen: [12.79, 16.12, 2.21, 2],
+  screen: [12.79, 16.12, 2.64, 2],
 };
 export function operation(
   key: string,
@@ -204,7 +205,7 @@ export function operation(
     case "phone":
       return { id, tap: "Use telephone" };
     case "beacon":
-      return n.planted
+      return n.planted || (n.sail && t >= n.sail)
         ? undefined
         : p.slots.includes("diversion")
           ? hold("Place lighthouse case", 2)
@@ -443,7 +444,21 @@ function collectPump(p: Survivor, n: Night) {
 export function nightTick(r: Round) {
   const n = r.night,
     t = r.time;
-  if (n.castOff && t >= n.castOff) n.launched = true;
+  if (!n.launched && n.castOff && t >= n.castOff) {
+    n.launched = true;
+    for (const p of r.people) {
+      if (
+        !safe(p) &&
+        p.level === 0 &&
+        p.x > 4 &&
+        p.x < 7.6 &&
+        Math.abs(p.z - 163.4) < 1.5
+      ) {
+        p.x = 7.92;
+        p.epoch++;
+      }
+    }
+  }
   if (
     !n.clue &&
     !n.planted &&
@@ -451,6 +466,7 @@ export function nightTick(r: Round) {
       (p) =>
         p.online &&
         (p.slots.includes("diversion") ||
+          (p.level === -1 && distance(p, { x: 4.15, z: -34.66 }) < 2.6) ||
           (p.level === 3 && distance(p, { x: -94.26, z: -120.46 }) < 6)),
     )
   )

@@ -96,17 +96,61 @@ try {
     window.place(-0.7, 81.4, -0.14, 0.005, 15, false);
     r.stepFor(1);
   });
-  if (process.env.FIELD) {
+  if (process.env.MOUNTS) {
+    const scenes = await page.evaluate(async () => {
+      const { mounts, stations } = await import("/src/assignment.ts");
+      const { waypoints } = await import("/src/departure.ts");
+      return [
+        ...mounts,
+        stations.beacon,
+        waypoints.screen,
+        [4.15, 2.13, -34.66, -1],
+      ];
+    });
+    for (const [i, [x, h, z, l = 0]] of scenes.entries()) {
+      await page.evaluate(
+        ([i, x, h, z, l]) => {
+          const w = window.cover().sim.world;
+          const d = i === 1 || i === 6 ? -1 : 1;
+          const a = z + d * 2.18;
+          window.place(
+            x,
+            a,
+            d === 1 ? 0 : Math.PI,
+            Math.atan2(h - w.height({ x, z: a, level: l }) - 1.64, 2.18),
+            35,
+            false,
+            l,
+          );
+        },
+        [i, x, h, z, l],
+      );
+      await snap("spot" + i);
+    }
+  } else if (process.env.FIELD) {
     await page.evaluate(() =>
       window.place(9.12, 164.1, -1.23, -0.27, -1, true),
     );
     await snap("launch");
+    await page.evaluate(() =>
+      window.place(5.58, 163.62, 0.49, -0.48, -1, false),
+    );
+    await snap("helm");
+    await page.evaluate(() =>
+      window.place(9.96, 5.48, Math.PI, 0.28, 35, false),
+    );
+    await snap("diningMount");
+    await page.evaluate(() => window.place(7.3, -7.48, 0, 0.39, 35, false, 1));
+    await snap("studyMount");
     await page.evaluate(() => window.place(-13.4, 3.35, 0, 0.24, -1, true));
     await snap("mount");
     await page.evaluate(() =>
       window.place(113, -100.25, 0, -0.12, -1, true, 1),
     );
     await snap("receiver");
+    await page.keyboard.down("e");
+    await page.waitForFunction(() => window.cover().night.bug);
+    await page.keyboard.up("e");
     await page.evaluate(() =>
       window.place(112.6, -89.7, 0.16, -0.48, -1, true, 1),
     );
@@ -134,6 +178,14 @@ try {
       window.place(-45, 15.1, -Math.PI / 2, -0.12, -1, true),
     );
     await snap("airlift");
+    await page.keyboard.press("e");
+    await page.evaluate(() => window.cover().stepFor(2));
+    assert.equal(
+      await page.evaluate(() => window.cover().people[0].status),
+      "airlift",
+    );
+    await page.evaluate(() => window.cover().stepFor(151));
+    await snap("liftOff");
   } else {
     await snap("enforcers");
     assert((await page.locator("#attention span:not([hidden])").count()) >= 2);

@@ -1066,6 +1066,7 @@ function frame(now: number) {
   const n = lobby.state?.night;
   if (n) {
     camera.dark = n.dark;
+    camera.beaconOut = !!n.blast;
     camera.launch = n.launched
       ? Math.min(160, Math.max(0, lobby.time - n.castOff) ** 1.55)
       : 0;

@@ -1,10 +1,12 @@
 # Saltwake
 
-A first-person island horror game for one to six players. Sneak into a private gathering as a journalist, photograph the evidence behind a disappearance and get off the island. Slip aboard the guests’ yacht or repair your own launch. A report can empty the estate while you’re still inside with the Keeper.
+A first-person island horror game for one to six players. Infiltrate the gathering as a journalist, photograph the ritual, bug the radio station and plant ten cameras. Get away by launch, yacht or helicopter. A report can empty the estate while you’re still inside with the Keeper.
+
+[Current assignment and three escapes](docs/assignment/README.md)
 
 ![Six survivors on the jetty below the palms](docs/crew.webp)
 
-[Under cover · Detection, combat and the hunt](docs/cover/README.md) · [The Sitting · 17 views and escape guide](docs/sitting/README.md) · [Original mission proposal](docs/departure/README.md) · [87 earlier location views](docs/departure/rooms.md)
+[Under cover · Detection, combat and the hunt](docs/cover/README.md) · [The Sitting · 17 views from an earlier build](docs/sitting/README.md) · [Original mission proposal](docs/departure/README.md) · [87 earlier location views](docs/departure/rooms.md)
 
 [Tour the Night Assembly](docs/night/README.md) · [Original proposal](docs/phase3/README.md) · [281 views before the remodel](docs/phase3/rooms.md)
 
@@ -34,9 +36,9 @@ The camera moves from the offshore view into your character’s eyes. Click the 
 | Left click | Punch, swing a selected tool, break glass or use a consumable |
 | G | Hold to guard a frontal blow, raise just before impact to parry |
 | E at the empty place in the dining room | Sit down or stand up |
-| Hold right mouse, scroll, left click | Frame, zoom and take a photograph |
-| P | Check your cover, read your assignment and review photographs |
-| J | Switch the guide between leads |
+| Camera selected, left click | Tap for a picture or hold to zoom and release to shoot |
+| P | Open or close the crew album. Click a print to enlarge it, use the arrows to turn pages |
+| E at the telephone | Dial with number keys or the keypad, Enter to call, Escape to hang up |
 | E at piano, then 1–8 | Sit and play notes. E to stand |
 | I | Inspect the selected item |
 | Q | Drop the selected item |
@@ -45,7 +47,7 @@ The camera moves from the offshore view into your character’s eyes. Click the 
 
 ## Staying alive
 
-The camera and flashlight leave three inventory slots free. The flashlight has five charge segments. The white stamina line disappears at full recovery. Blood at the edges of the screen and a weakening image show injury.
+Your press camera starts in slot 3. Drop it or transfer it like any other item. The flashlight stays with you. The flashlight has five charge segments. The white stamina line disappears at full recovery. Blood at the edges of the screen and a weakening image show injury.
 
 ![First-person cutters and flashlight in the motor pool](docs/equipment.webp)
 
@@ -61,11 +63,11 @@ The camera and flashlight leave three inventory slots free. The flashlight has f
 
 ![The guests at supper, 220 seconds into a rehearsal](docs/night/rehearsal.webp)
 
-Seventeen employees, twelve guests and five lantern-bearing Watchers follow a twelve-minute program. The bell sounds every two minutes. The Keeper is inactive during infiltration, even downstairs. He begins hunting when the evacuation starts. Follow the clinic intake, portrait sitting and gathering in the eastern hall. Hold right mouse and left click to take a photograph. A gold viewfinder means the composition qualifies. The crew shares evidence for the run. Your prints stay in this browser’s local journal and can be downloaded with P.
+Seventeen employees, twelve guests and five lantern-bearing Watchers follow a twelve-minute program. The bell sounds every two minutes. The Keeper is inactive during infiltration, even downstairs. He begins hunting when the evacuation starts. Frame the gathering around the central chair in the eastern aula. A gold viewfinder means the composition qualifies. Anyone can finish the next objective. You can still take pictures after the evacuation begins.
 
 **Borrow a mask.** Hold E at the patched robe over the laundry rail, or look in the west dressing room upstairs for the late guest’s silk. The workers check those hooks on their rounds. Either hook can take a borrowed outfit back. Clothes leave all three slots available.
 
-**Steal a specific role.** Crouch behind a guest or employee and hold E to knock them out. Alternatively face the porter in the boatworks and left click twice, with a short pause between strikes. Hold E on the sleeper for the outfit. Guards can take three ordinary punches. A tool swing hits harder and takes longer to recover. Watch for **GUARD** and **MOVE** above an attacker.
+**Steal a specific role.** Crouch behind a guest or employee and hold E to knock them out. Alternatively face the porter in the boatworks and land three punches, letting your hands recover between strikes. Hold E on the sleeper for the outfit. Other ordinary members take four punches and guards take six. Tools hit harder and recover faster. Watch for **GUARD** and **MOVE** above an attacker.
 
 **Create an opening.** Find the Hush on the worktable in the old net hut at the west settlement. Select it, approach a lone ordinary member and hold E to play. Hold E again at the sleeper to borrow their robe and mask. The music box has one charge. A second member within four metres with a clear view spoils the attempt and saves the charge. Watchers are immune. You have 45 seconds before the sleeper wakes.
 
@@ -73,7 +75,7 @@ Seventeen employees, twelve guests and five lantern-bearing Watchers follow a tw
 
 **Stop a report.** Some witnesses run to a senior member. Others confront you or call directly. Break sight and change before the alarm countdown expires. Only eyewitnesses and Watchers who received the report remember that particular disguise on you. A second report about the same outfit gives you less time. Once the evacuation begins, the Keeper can catch anyone, in any outfit.
 
-**Get away.** The east pier bell can call the passengers without a blackout. If the crew is exposed, a teammate must stay at the bell during boarding. The launch can still be repaired solo after the yacht leaves. [See the two routes and the new rooms](docs/sitting/README.md).
+**Get away.** Check the wheel on the launch, follow the guests to the east pier or call for help from the radio tower. [Route details and screenshots](docs/assignment/README.md).
 
 ## Hosting
 
@@ -178,7 +180,7 @@ Outside the compound, the northern path forks toward the lighthouse, chapel and 
 
 - `npm run cast` runs the Blender rig exporter in `art/cast.py`. Six survivors share a thirteen-joint hierarchy. `src/cast.ts` animates the character meshes and the matching first-person arms locally.
 - `src/round.ts` runs the same shared interactions, pursuit, escort and rescue rules in solo and multiplayer. `server/rooms.ts` handles room membership, starts and reconnects. Movement and camera control respond locally. The server distributes 20 snapshots per second. `src/motion.ts` adapts its interpolation delay to jitter, then coasts for up to 80 ms if a packet is late.
-- `src/departure.ts` handles timed photographs, evacuation, boarding and the pump puzzle. `src/staging.ts` draws the timed props. `src/journal.ts` manages the field notes, viewfinder and local IndexedDB archive.
+- `src/assignment.ts` defines equipment locations. `src/departure.ts` handles evidence, evacuation, boarding and the pump puzzle. `src/response.ts` runs the pier watch, distress call and rescue. `src/airlift.ts`, `src/field.ts` and `src/staging.ts` draw the dynamic props. `src/journal.ts` manages the guide, dial and viewfinder. `src/album.ts` renders the prints and stores solo photographs in IndexedDB.
 - `src/etiquette.ts` defines room access and enforcers. `src/attention.ts` projects cues above visible actors outside the photo canvas. `src/incidents.ts` handles witness memory and the alarm. `src/encounters.ts` resolves attacks, blocks and knockouts.
 - `src/household.ts` runs the bell cycle, movement and garment ownership. The room server sends compact role and pose rows. `src/regalia.ts` animates the masks, clothing, gestures and lanterns locally. Blender exports marks for the actors to line up with the furniture.
 - `src/fittings.ts` uses the Blender metadata for moving collision and visibility. `src/items.ts` defines the fixed spawns and icons. `src/equipment.ts` builds the held and dropped models. `src/panels.ts` draws articulated furniture and gates.
@@ -199,7 +201,7 @@ npm run smoke
 npm run smoke:coop
 ```
 
-The tests cover inventory contention, access to the item spawns, moving doors, wire cuts, hiding, continuous escorts, rescues, six-seat rooms, all 17 stair flights in both directions, routes through furnished rooms and detached buildings, patrol, stealth, capture, reset, simulated packet jitter, close combat, Watcher flight, evidence framing and both escape routes. The smoke test serves a production build on port 4173 and verifies the lobby transition, pointer lock, walking, turning, flashlight, free camera and the capture and storage of a real photograph. The co-op smoke test uses port 4179 and two browser contexts to verify hosting, joining, live state and disconnection against the production HTTP and WebSocket handler. The browser scripts default to Linux Chromium at `/usr/bin/chromium`. Set `CHROMIUM` to override. They use SwiftShader software WebGPU for repeatable rendering. Hardware frame rates have not been benchmarked.
+The tests cover inventory contention, access to the item spawns, moving doors, wire cuts, hiding, continuous escorts, rescues, six-seat rooms, all 17 stair flights in both directions, routes through furnished rooms and detached buildings, patrol, stealth, capture, reset, simulated packet jitter, close combat, Watcher flight, evidence framing, mounted camera progress and all three escape routes. The smoke test serves a production build on port 4173 and verifies the lobby transition, pointer lock, walking, turning, flashlight, free camera and the capture and storage of a real photograph. The co-op smoke test uses port 4179 and two browser contexts to verify hosting, joining, live state, photo delivery and disconnection against the production HTTP and WebSocket handler. The browser scripts default to Linux Chromium at `/usr/bin/chromium`. Set `CHROMIUM` to override. They use SwiftShader software WebGPU for repeatable rendering. Hardware frame rates have not been benchmarked.
 
 With `npm run dev -- --port 5173 --strictPort` running, use `npm run review` in a second terminal to render the fixed cameras to `.review/`. For a subset use `npm run review -- dock house pool shed`. Run `node tests/cover.mjs` against the same development server to capture staged first-person encounters and verify the enforcer, combat and supper cues. The encounter fixture below places the Keeper in the gallery for inspection.
 

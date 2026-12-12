@@ -1,5 +1,7 @@
 # The Sitting
 
+> Archive of an earlier build. [Current objectives and escape routes](../assignment/README.md).
+
 [How to run Saltwake](../../README.md#play) · [Earlier room survey](../departure/rooms.md)
 
 *The last contact sheet from our missing reporter was marked “Find out who sat in thirteen.”*

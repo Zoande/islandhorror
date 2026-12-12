@@ -219,6 +219,7 @@ fn shade(v:Surf,reflection:bool)->vec4f{
  let slot=(cell.x+cell.y*80u+layer*6400u)*32u;
  for(var j=1u;j<=bank.cells[slot];j++){
   let l=bank.lamps[bank.cells[slot+j]];
+  if f.night.w>.5 && l.pos.y>33. && l.pos.x< -90. {continue;}
   if f.night.x>.5 && l.pos.x<163. && l.pos.z<144. && l.rgb.y>.2 {continue;}
   let diff=l.pos.xyz-p;
   let dd=dot(diff,diff);
@@ -372,6 +373,7 @@ fn rain(uv:vec2f,s:f32,t:f32)->f32{
  col+=bloom*.033;
  for(var j=0;j<12;j++){
     let l=f.lamps[j];
+    if f.night.w>.5 && l.pos.y>33. && l.pos.x< -90. {continue;}
     if f.night.x>.5 && l.pos.x<163. && l.pos.z<144. && l.rgb.y>.2 {continue;}
     let a=f.vp*vec4f(l.pos.xyz,1.);
     let at=a.xy/a.w*vec2f(.5,-.5)+.5;

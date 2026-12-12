@@ -79,7 +79,7 @@ export function field(m: Mesh, s: Snapshot, t: number, eye: V) {
     if (!n.bug && !n.sail) panel(ghost, 0, 0.023, 0.163, 0.14, 0.088, 0.059);
   }
   if (near(12, 2)) {
-    const { box } = joinery(m, 12.79, 16.12, 2.21);
+    const { box } = joinery(m, 12.79, 16.12, 2.64);
     box(paper, 0, 0, 0, 0.324, 0.43, 0.01);
     for (let j = 0; j < 7; j++)
       box(
@@ -93,7 +93,7 @@ export function field(m: Mesh, s: Snapshot, t: number, eye: V) {
       );
     box(red, 0, 0.196, 0.01, 0.024, 0.024, 0.02);
   }
-  if (near(-94, -120) && !n.blast) {
+  if (near(-94, -120) && !n.blast && (!n.sail || t < n.sail)) {
     const { box: b } = joinery(m, -94.26, 29.53, -120.46);
     b(n.planted ? red : ghost, 0, 0, 0, 0.5, 0.38, 0.26);
     for (const a of [-1, 1])
@@ -112,6 +112,28 @@ export function field(m: Mesh, s: Snapshot, t: number, eye: V) {
         h < 4 ? bulb : color(0x202126, 7),
         7,
       );
+    }
+    if (age < 5) {
+      for (let i = 0; i < 44; i++) {
+        const a = i * 2.39,
+          d = (3 + (i % 7)) * age;
+        const height = 35 + age * (7 + (i % 9)) - 4.9 * age * age;
+        if (height < 14) continue;
+        const x = -98 + Math.cos(a) * d,
+          z = -114 + Math.sin(a) * d;
+        m.rod(
+          [x, height, z],
+          [
+            x + 0.54 * Math.cos(a + age * 12),
+            height + 0.41 * Math.sin(age * 12),
+            z + 0.21,
+          ],
+          0.12,
+          0.06,
+          i % 3 ? black : bulb,
+          4,
+        );
+      }
     }
     if (age < 1.6)
       m.blob(

@@ -454,3 +454,58 @@ test("rescue teams deploy under pressure, then the pilot times out and leaves th
   use(r, "helm", a, "tap");
   assert.equal(n.engine, "broken");
 });
+
+test("a dropped press camera can be retrieved into a different slot", () => {
+  const r = game(),
+    a = r.people[0];
+  assert.equal(a.slots[a.selected], "");
+  r.act(0, { kind: "select", slot: 2 });
+  r.act(0, { kind: "drop" });
+  assert(!a.slots.includes("camera"));
+  const [id, d] = Object.entries(r.moved).find(([, v]) => v?.kind === "camera");
+  assert(d);
+  ticks(r, 30);
+  r.act(0, { kind: "select", slot: 0 });
+  r.act(0, { kind: "tap", id });
+  assert.equal(a.slots[0], "camera");
+  assert.equal(r.drops[id], undefined);
+});
+test("a late lighthouse diversion only goes off once and only before sailing", () => {
+  const r = game(),
+    p = r.people[0],
+    n = r.night;
+  evacuate(r, "power");
+  r.sim.time = 203;
+  p.slots[1] = "diversion";
+  use(r, "beacon");
+  nightTick(r);
+  assert.equal(n.blast, 203);
+  r.sim.time = 225;
+  nightTick(r);
+  assert.equal(n.blast, 203);
+  const late = game();
+  evacuate(late, "alarm");
+  late.sim.time = 362;
+  late.people[0].slots[0] = "diversion";
+  use(late, "beacon");
+  nightTick(late);
+  assert(!late.night.planted);
+});
+test("a split crew can still reach the wheel after the flight leaves", () => {
+  const r = game(2),
+    [a, b] = r.people;
+  evacuate(r, "alarm");
+  call(r);
+  r.sim.time = 480;
+  Object.assign(b, { x: -48, z: 15 });
+  r.tick();
+  assert(r.sim.world.free(b.x, b.z));
+  use(r, "rescue", a, "tap");
+  r.tick();
+  r.sim.time = 660;
+  r.tick();
+  assert.equal(a.status, "airlift");
+  assert(r.night.departed && !r.night.ending);
+  use(r, "helm", b, "tap");
+  assert.equal(r.night.engine, "broken");
+});

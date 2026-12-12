@@ -10,6 +10,7 @@ export type Camera = {
   eye: V;
   zoom?: number;
   dark?: boolean;
+  beaconOut?: boolean;
   depart?: number;
   launch?: number;
   underground?: boolean;
@@ -71,8 +72,13 @@ function indexMesh(mesh: Mesh, vertices: Uint32Array) {
     );
   for (let i = 0; i < mesh.size; i += 21) {
     const size = extent(i);
+    // Keep the lantern room in its own draw group, above the walkable tower.
+    const lantern =
+      mesh.data[i + 1] > 33.23 &&
+      Math.abs(mesh.data[i] + 98) < 4.1 &&
+      Math.abs(mesh.data[i + 2] + 114) < 4.1;
     const id =
-      (mesh.bytes[i + 6] >>> 30) * 100000 +
+      (lantern ? 3 : mesh.bytes[i + 6] >>> 30) * 100000 +
       (size < 0.19 ? 20000 : size < 0.61 ? 10000 : 0) +
       Math.floor(mesh.data[i] / 13) +
       100 * Math.floor(mesh.data[i + 2] / 13);
@@ -390,7 +396,12 @@ export async function createRenderer(
       frame.fill(0, 1520);
       beams.slice(0, 10).forEach((beam, i) => frame.set(beam, 1520 + i * 8));
       frame.set(
-        [Number(!!cam.dark), cam.depart ?? 0, cam.launch ?? 0, 0],
+        [
+          Number(!!cam.dark),
+          cam.depart ?? 0,
+          cam.launch ?? 0,
+          Number(!!cam.beaconOut),
+        ],
         1600,
       );
       gpu.queue.writeBuffer(uniform, 0, frame);
@@ -424,6 +435,7 @@ export async function createRenderer(
         const reflectY = pipe === reflect ? -1 : 1,
           theta = pipe === torch ? 0.9 : angle;
         for (const c of chunks) {
+          if (c.vessel === 3 && cam.beaconOut) continue;
           const shift =
             c.vessel === 2
               ? (cam.depart ?? 0)

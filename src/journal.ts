@@ -130,6 +130,7 @@ function objectives(p: Survivor, s: Snapshot, t: number) {
       )
         line("Stop the witness", false, true);
     } else if (n.engine === "idle") line("Return to the boat and escape");
+    else if (n.launched) line("Find the phone in the radio tower");
     else if (n.engine === "starting") {
       line(
         t < n.primed
@@ -137,7 +138,7 @@ function objectives(p: Survivor, s: Snapshot, t: number) {
           : "Board the boat" +
               (n.castOff ? "  ·  " + remaining(n.castOff - t) : ""),
       );
-    } else if (!n.launched) {
+    } else {
       line("Fix the boat");
       line(
         "Find a spare pump",

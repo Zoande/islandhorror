@@ -120,6 +120,18 @@ test(
       socket.post({ type: "move", motion: { ...frame.people[0], x, z } });
     const hold = (socket, id) =>
       socket.post({ type: "act", action: { kind: "hold", id: "@" + id } });
+    move(peers[4], -13.4, 2.67);
+    hold(peers[4], "lens0");
+    peers[3].post({
+      type: "move",
+      motion: { ...frame.people[3], x: 113, z: -100.9, level: 1, pitch: -1.6 },
+    });
+    hold(peers[3], "bug");
+    const progress = await until(
+      b,
+      (s) => s.night.bug && s.night.mounted === 1,
+    );
+    assert.equal(progress.state.people[3].pitch, -1.05);
     move(peers[2], 84.56, -8.26);
     hold(peers[2], "silk");
     await until(peers[4], (s) => s.people[2].robe === 36);
@@ -133,6 +145,17 @@ test(
       assert(state.night.sail > state.time + 356 && !state.night.exposed);
       assert.equal(state.night.ending, 0);
       assert.equal(state.people.filter((p) => p.status === "free").length, 5);
+    }
+    peers[3].post({
+      type: "move",
+      motion: { ...frame.people[3], x: 113, z: -92, level: 1 },
+    });
+    peers[3].post({ type: "act", action: { kind: "dial", verb: "911" } });
+    for (const { state: s } of await Promise.all(
+      [extra, b, peers[2]].map((c) => until(c, (s) => !!s.night.rescue)),
+    )) {
+      assert.equal(s.people[3].reply, "crew");
+      assert(s.night.rescue - s.time > 479);
     }
   },
 );

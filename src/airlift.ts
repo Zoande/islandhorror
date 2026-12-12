@@ -68,8 +68,35 @@ export function airlift(m: Mesh, n: Night, t: number, eye: V, beams?: Beam[]) {
     b(door, 0, 1.76, -1.23, 2.49, 1.91, 0.13);
     b(white, 0, 2.7, 0.1, 0.32, 0.052, 1.82);
     b(fuselage, -0.87, 1.04, 0.21, 0.76, 0.35, 2.51);
-    for (let i = 0; i < 3; i++)
-      b(rubber, -1.04, 1.57, -0.61 + i * 0.83, 0.32, 0.77, 0.71);
+    for (let i = 0; i < 3; i++) {
+      const d = -0.61 + i * 0.83;
+      b(rubber, -1.04, 1.57, d, 0.32, 0.77, 0.71);
+      b(belly, -0.77, 1.23, d, 0.57, 0.11, 0.73);
+      b(fuselage, -1.03, 2.035, d, 0.23, 0.21, 0.42);
+      for (const side of [-1, 1]) {
+        m.rod(
+          p(-0.86, 1.94, d + side * 0.24),
+          p(-0.802, 1.32, d + side * 0.08),
+          0.035,
+          0.035,
+          tan,
+          5,
+        );
+        b(trim, -0.793, 1.36, d + side * 0.086, 0.028, 0.098, 0.064);
+      }
+    }
+    for (const j of [-1, 1]) {
+      const d = 0.135 + j * 1.29;
+      m.rod(p(1.33, 0.79, d), p(1.33, 2.54, d), 0.048, 0.048, trim);
+      m.rod(p(1.44, 1.27, d), p(1.44, 1.91, d), 0.035, 0.035, tan);
+    }
+    for (let i = 0; i < 10; i++) {
+      b(belly, 0.48, 0.893, -1.06 + i * 0.25, 1.7, 0.025, 0.054);
+      b(i % 2 ? rubber : tan, 1.66, 0.52, -0.91 + i * 0.25, 0.028, 0.08, 0.242);
+    }
+    b(rubber, 0.54, 1.73, 1.412, 0.6, 0.87, 0.066);
+    b(tan, 0.54, 1.85, 1.365, 0.29, 0.061, 0.038);
+    b(tan, 0.54, 1.85, 1.365, 0.059, 0.29, 0.038);
     b(trim, 1.44, 0.5, 0.21, 0.43, 0.09, 2.54);
     for (const side of [-1, 1]) {
       const u = side * 1.35;
@@ -134,13 +161,13 @@ export function airlift(m: Mesh, n: Night, t: number, eye: V, beams?: Beam[]) {
   }
   if (Math.hypot(eye[0] - pad.x, eye[2] - pad.z) > 52) return;
   for (const [i, s] of n.squad.entries()) {
-    if (t < n.rescue + 0.74 * i) continue;
+    if (t < n.rescue + 0.74 * i || (n.departed && !s.fall)) continue;
     const down = s.fall ? smooth(0, 0.84, t - s.fall) : 0;
     const walk = clamp(1 - (t - n.rescue - i * 0.74) / 3.7) * sin(11 * t + i);
     const { point: p, box: b } = joinery(
       m,
       s.x,
-      5.1 + down * 0.22,
+      5.1 + down * 0.22 + 0.49 * (1 - smooth(0, 0.82, t - n.rescue - 0.74 * i)),
       s.z,
       s.yaw,
       down * 1.57,

@@ -25,6 +25,7 @@ export function dial(r: Round, p: Survivor, value: string) {
         : r.people.filter((q) => q.online).length === 1
           ? "alone"
           : "crew";
+  if (n.departed) p.reply = "busy";
   if (value === "911" && n.sail && !n.rescue) {
     n.rescue = r.time + 480;
     r.noise(p, "ring", 30);
@@ -62,15 +63,17 @@ export function duty(r: Round, m: Worker): Stop | undefined {
       candidates.find((p) => j === 0 || p.id !== n.drawn[0]) ??
       candidates[0];
     if (j === 0) {
-      if (t >= n.trails[0] && subject && m.x > 180) {
+      if (t >= n.sweepEnd && subject && m.x > 180) {
         n.drawn[0] = subject.id;
-        n.trails[0] = t + 31;
+        n.sweepEnd = t + 31;
         r.noise(m, "warning", 0);
       }
-      if (t < n.trails[0]) {
+      if (t < n.sweepEnd) {
         n.clear[0] = m.x < 179;
-        // Sweep along the last sight line, leaving a gap behind the scout.
-        return [165, 18.55, 0, -1.57];
+        // Trail the sighting toward shore, then sweep the pier to the last crates.
+        if (subject && subject.id === n.drawn[0] && subject.x < m.x)
+          n.lastPierX = Math.max(165, Math.min(177, Math.round(subject.x)));
+        return [t < n.sweepEnd - 22 ? n.lastPierX : 165, 18.55, 0, -1.57];
       }
     } else if (subject) {
       n.drawn[1] = subject.id;
@@ -171,6 +174,18 @@ export function emergency(r: Round) {
   if (elapsed < 0) return;
   if (!n.squad.length) {
     r.noise(pad, "horn", 0);
+    // Keep anyone waiting under the skids clear of the new collision volume.
+    for (const p of [...r.people, ...r.household.list, k]) {
+      if (
+        !p.level &&
+        Math.abs(p.x - pad.x) < 1.77 &&
+        p.z > 11.2 &&
+        p.z < 17.9
+      ) {
+        p.x = pad.x + (p.x < pad.x ? -2 : 2);
+        if ("epoch" in p && typeof p.epoch === "number") p.epoch++;
+      }
+    }
     for (let i = 0; i < 5; i++)
       n.squad.push({ x: -46.8, z: 15, yaw: 0, fall: 0, shot: -1 });
   }
@@ -183,12 +198,33 @@ export function emergency(r: Round) {
     if (s.fall) continue;
     const a = 1.25 * i + 0.4,
       run = smooth(i * 0.74, i * 0.74 + 3.7, elapsed);
-    s.x = -46.8 + run * (5.6 * Math.sin(a) - 1.2);
-    s.z = 15 - run * 5.6 * Math.cos(a);
+    // Disembark through the starboard door. Two flankers pass around
+    // the nose and tail instead of crossing through the cabin.
+    const destX = pad.x + 5.6 * Math.sin(a),
+      destZ = pad.z - 5.6 * Math.cos(a);
+    const flank = destX < pad.x;
+    const turn = flank ? smooth(0.47, 1, run) : run;
+    const bend = flank ? (i === 4 ? -4.46 : 4.1) : 0;
+    const leave = smooth(0, 0.52, run);
+    const startX = -46.8 + leave * (flank ? 0.96 : 0.61);
+    s.x = startX + (destX - startX) * turn;
+    s.z = 15 + leave * bend * (1 - turn) + (destZ - 15) * turn;
     if (run === 0) continue;
-    const enemy = enemies.find((m) => distance(m, s) < 11);
+    const enemy = enemies.find(
+      (m) =>
+        m.mode !== "sleep" && distance(m, s) < 11 && r.sim.world.clear(s, m),
+    );
     const threat = enemy ?? k;
-    s.yaw = angle(s, threat);
+    s.yaw = angle(
+      s,
+      run < 0.7
+        ? {
+            x: flank && run < 0.46 ? -45.84 : destX,
+            z: flank && run < 0.46 ? 15 + bend : destZ,
+          }
+        : threat,
+    );
+    if (run < 0.7) continue;
     if (
       distance(threat, s) < 14 &&
       threat.level === 0 &&
@@ -213,7 +249,11 @@ export function emergency(r: Round) {
     .sort((a, b) => distance(a, k) - distance(b, k));
   const nearest = standing[0];
   if (nearest && !busy && elapsed >= 55 && t >= n.nextLoss) {
-    if (distance(nearest, k) < 1.9 && k.level === 0) {
+    if (
+      distance(nearest, k) < 1.9 &&
+      k.level === 0 &&
+      r.sim.world.clear(nearest, k)
+    ) {
       nearest.fall = t;
       n.nextLoss = t + 11;
       r.noise(nearest, "thud", 0);
