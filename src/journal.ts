@@ -14,184 +14,17 @@ import type { Snapshot, Survivor } from "./round.ts";
 import { guest, watcher, roles } from "./household.ts";
 import { area, fits, tool } from "./etiquette.ts";
 import { distance } from "./world.ts";
-import { report } from "./hud.ts";
-type Print = { id: number; image: Blob; title: string; seconds: number };
-const book = document.createElement("dialog");
-book.id = "journal";
-book.innerHTML = `<header><span>FIELD NOTES &nbsp; / &nbsp; XIII</span><button aria-label="Close journal">Close &nbsp; P</button></header>
-<h1>The Sitting</h1><p>The last contact sheet from our missing reporter was marked <em>“Find out who sat in thirteen.”</em></p>
-<div class="brief"></div><p class="legend"><strong class="cover"></strong><br>White dot · can see through your disguise &nbsp; / &nbsp; Gold ring · suspicion &nbsp; / &nbsp; ! · remembers you<br>Left click · strike or swing a tool &nbsp; / &nbsp; G · guard just before a blow to parry<br>Break sight before changing. An eyewitness remembers the old outfit. Watchers learn it once a report gets through.</p><div class="album"></div>`;
+import { reading, closeAlbum } from "./album.ts";
 const guide = document.createElement("aside");
 guide.id = "objective";
 const finder = document.createElement("aside");
 finder.id = "finder";
 const fin = document.createElement("aside");
 fin.id = "ending";
-document.body.append(guide, finder, book, fin);
-const cover = book.querySelector(".cover")!,
-  brief = book.querySelector(".brief")!,
-  album = book.querySelector(".album")!;
-const archive = new Map<number, Print>();
-let urls: string[] = [],
-  active = -1;
-const db = new Promise<IDBDatabase | undefined>((resolve) => {
-  try {
-    const open = indexedDB.open("saltwake.contact-sheets", 1);
-    open.onupgradeneeded = () =>
-      open.result.createObjectStore("prints", { keyPath: "id" });
-    open.onerror = () => resolve(undefined);
-    open.onsuccess = () => resolve(open.result);
-  } catch {
-    resolve(undefined);
-  }
-});
-void db.then((d) => {
-  if (!d) return;
-  const read = d.transaction("prints").objectStore("prints").getAll();
-  read.onsuccess = () => {
-    for (const p of read.result) archive.set(p.id, p);
-    if (book.open) show();
-  };
-});
-const clock = (t: number) =>
-  Math.floor(t / 60) + "." + String(Math.floor(t % 60)).padStart(2, "0");
-function clear() {
-  urls.forEach((u) => URL.revokeObjectURL(u));
-  urls = [];
-  album.replaceChildren();
-}
-function show(i = -1) {
-  clear();
-  const list = [...archive.values()].sort((a, b) => b.id - a.id);
-  active = i;
-  function img(p: Print) {
-    const el = new Image();
-    el.src = URL.createObjectURL(p.image);
-    urls.push(el.src);
-    el.alt = p.title;
-    el.loading = "lazy";
-    return el;
-  }
-  if (!list.length) {
-    album.textContent =
-      "No exposures yet. Hold right mouse to frame a photograph. Left click to release the shutter.";
-    return;
-  }
-  const p = list[i];
-  book.classList.toggle("single", !!p);
-  if (p) {
-    const photo = img(p);
-    album.innerHTML =
-      '<div class="folio"><button>← All prints</button><button>Previous</button><button>Next</button><a>Download</a></div>';
-    const [back, prev, next] = Array.from(album.querySelectorAll("button"));
-    back.onclick = () => show();
-    prev.onclick = () => show((i + list.length - 1) % list.length);
-    next.onclick = () => show((i + 1) % list.length);
-    const link = album.querySelector("a")!;
-    link.href = photo.src;
-    link.download = "Saltwake-" + p.id + ".webp";
-    album.append(
-      photo,
-      document.createTextNode(p.title + "   ·   " + clock(p.seconds)),
-    );
-  } else
-    list.forEach((p, j) => {
-      const b = document.createElement("button");
-      b.append(
-        img(p),
-        document.createTextNode(
-          String(list.length - j).padStart(2, "0") +
-            "   /   " +
-            p.title +
-            "  ·  " +
-            clock(p.seconds),
-        ),
-      );
-      b.onclick = () => show(j);
-      album.append(b);
-    });
-}
-function close() {
-  book.close();
-  clear();
-}
-book.querySelector("button")!.onclick = () => toggleJournal();
-book.oncancel = (e) => {
-  e.preventDefault();
-  toggleJournal();
-};
-book.onkeydown = (e) => {
-  if (active < 0) return;
-  if (e.key === "ArrowLeft") show((active + archive.size - 1) % archive.size);
-  if (e.key === "ArrowRight") show((active + 1) % archive.size);
-};
-export const reading = () => book.open;
-export function toggleJournal(n?: Night) {
-  if (book.open) {
-    close();
-    document
-      .querySelector("canvas")
-      ?.requestPointerLock()
-      ?.catch(() => {});
-    return;
-  }
-  document.exitPointerLock();
-  brief.innerHTML = evidence
-    .map(
-      (label, i) =>
-        '<div class="' +
-        ((n?.photos ?? 0) & (1 << i) ? "proof" : "") +
-        '"><strong>' +
-        ((n?.photos ?? 0) & (1 << i) ? "✓ " : "") +
-        label +
-        "</strong>" +
-        ((n?.photos ?? 0) & (1 << i)
-          ? [
-              "A patient number tied to a mask. The same hand wrote the number on our envelope.",
-              "The host signed the discharge. Now I have his face beside the missing patient’s number.",
-              "They all turned away when the screen came on. I know that face. We shared a desk for six years.",
-            ]
-          : [
-              "East ward. Frame the doctor with the XIII mask during intake.",
-              "Manor, two flights up. Catch the host unmasked at the north mirror.",
-              "Assembly hall, east. Include the host, chair and projection.",
-            ])[i] +
-        "</div>",
-    )
-    .join("");
-  show();
-  book.showModal();
-}
-export function keep(image: Blob | null, shot: number, seconds: number) {
-  if (!image) {
-    report("Film advance failed. Try another frame.");
-    return;
-  }
-  const p = {
-    id: Date.now(),
-    image,
-    title: evidence[shot] ?? "Island study",
-    seconds,
-  };
-  archive.set(p.id, p);
-  if (book.open) show();
-  const fallback = () =>
-    report(
-      "Browser storage unavailable. Download this print before leaving.",
-      5,
-    );
-  void db
-    .then((d) => {
-      if (!d) return fallback();
-      const tx = d.transaction("prints", "readwrite");
-      tx.onabort = fallback;
-      tx.objectStore("prints").put(p);
-    })
-    .catch(fallback);
-}
+document.body.append(guide, finder, fin);
 export function hideNotes() {
   guide.hidden = finder.hidden = fin.hidden = true;
-  if (book.open) close();
+  if (reading()) closeAlbum();
 }
 hideNotes();
 function goal(p: Survivor, s: Snapshot, t: number, pin: string) {
@@ -509,26 +342,8 @@ export function notes(
       s.people.filter((q) => !safe(q)).length +
       " left behind";
   }
-  if (book.open) {
-    const outfit = p.robe < 0 ? "Journalist" : roles[p.robe];
-    const warning = n.sail
-      ? "The Keeper sees through every disguise."
-      : p.alarm
-        ? "Reported · Change in " + Math.max(0, Math.ceil(p.alarm - t)) + " s"
-        : p.compromised
-          ? "Recognized by witnesses"
-          : p.robe < 0
-            ? "No disguise"
-            : fits(p)
-              ? "Fits in here"
-              : area(p) === "Dining room"
-                ? "Look for the late guest’s silk upstairs."
-                : "Out of place here";
-    const entry = area(p) + "   /   " + outfit + "   ·   " + warning;
-    if (cover.textContent !== entry) cover.textContent = entry;
-  }
-  guide.hidden = aim || !!n.ending || book.open;
-  finder.hidden = !aim || book.open;
+  guide.hidden = aim || !!n.ending || reading();
+  finder.hidden = !aim || reading();
   const [titleLine, sub] = goal(p, s, t, pin);
   const label = titleLine + "\n" + sub;
   if (label !== guide.textContent) guide.textContent = label;

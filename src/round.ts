@@ -1,4 +1,4 @@
-import { strike } from "./encounters.ts";
+import { strike, impact } from "./encounters.ts";
 import { Fittings, locker, lock } from "./fittings.ts";
 import { choices } from "./interaction.ts";
 import { stock, displayed, type Drops } from "./items.ts";
@@ -34,15 +34,17 @@ export function survivor(seat: Seat) {
     gestureEnd: 0,
     health: 100,
     battery: 1,
-    slots: ["", "", ""],
+    slots: ["", "", "camera"],
     selected: 0,
     robe: -1,
     seated: false,
     entered: false,
     gap: false,
-    camera: true,
+
     aim: false,
     hitAt: 0,
+    contactAt: 0,
+    swingStart: 0,
     guarding: false,
     guardHeld: false,
     guardAt: -10,
@@ -175,7 +177,7 @@ export class Round {
     }
     Object.assign(p, {
       yaw,
-      pitch: clamp(pitch, -1.47, 1.47),
+      pitch: clamp(pitch, -1.05, 1.22),
       light: !p.hidden && !!light && p.battery > 0,
     });
   }
@@ -337,10 +339,10 @@ export class Round {
     }
     if (a.kind === "aim") {
       p.guarding = false;
-      p.aim = a.verb === "up";
+      p.aim = a.verb === "up" && p.slots[p.selected] === "camera";
       return;
     }
-    if (a.kind === "photo" && p.camera) {
+    if (a.kind === "photo" && p.slots[p.selected] === "camera") {
       // Keep the orientation of the captured frame between network movement samples.
       const camera =
         Number.isFinite(a.yaw) && Number.isFinite(a.pitch)
@@ -775,6 +777,7 @@ export class Round {
     const online = this.people.filter((p) => p.online);
     if (!online.length) return;
     for (const p of online) {
+      impact(this, p);
       this.updateGuard(p);
       if (p.status === "free" && p.drag >= 0) {
         const q = online.find((n) => n.id === p.drag && n.status === "down");

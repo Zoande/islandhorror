@@ -42,6 +42,7 @@ try {
           if (!window.hooked) {
             window.hooked = true;
             this.addEventListener("message", (e) => {
+              if (typeof e.data !== "string") return;
               const m = JSON.parse(e.data);
               if (m.state) window.state = m.state;
             });
@@ -81,6 +82,18 @@ try {
     ),
   );
   await a.evaluate(() => document.exitPointerLock());
+  await a.bringToFront();
+  await a.click("canvas");
+  await a.keyboard.press("3");
+  await a.waitForFunction(() => window.state.people[0].selected === 2);
+  await a.mouse.click(360, 200);
+  await b.keyboard.press("p");
+  await b.waitForSelector("#journal img");
+  await b
+    .locator("#journal img")
+    .first()
+    .evaluate((i) => i.decode());
+  console.log("Guest received host photo");
   await b.close();
   await a.waitForFunction(() => !window.state.people[1].online);
   console.log("disconnect observed");

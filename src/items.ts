@@ -1,6 +1,11 @@
 import { amount, type Fittings } from "./fittings.ts";
 import type { Point } from "./world.ts";
 export const items: Record<string, [string, string, string]> = {
+  camera: [
+    "Press camera",
+    "Left click for a photo. Hold to zoom and release the shutter. P opens the crew album.",
+    "M3 9H9L12 5H20L23 9H29V26H3Z M16 11a6 6 0 1 1 0 12a6 6 0 1 1 0-12M24 13H27",
+  ],
   pump: [
     "Cooling pump",
     "A spare from the garage. Use the test rig on the left bench in the boatworks.",
@@ -98,6 +103,7 @@ export function stock(fit: Fittings) {
   ) {
     out["i" + Object.keys(out).length] = { x, y, z, level, kind, inside };
   }
+  put("camera", 111.08, 15.46, -91.76, 1);
   put("battery", 10.29, 2.073, 159);
   put("glow", 7.7, 2.184, 154);
   put("cutters", 56.96, 5.94, 33.32);

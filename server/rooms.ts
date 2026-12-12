@@ -10,6 +10,8 @@ type Member = {
   token: string;
   socket?: WebSocket;
   expires: number;
+  received: number;
+  lastPrint: number;
 };
 type Room = {
   code: string;
@@ -18,6 +20,9 @@ type Room = {
   members: Member[];
   start: number;
   round?: Round;
+  photos: Buffer[];
+  bytes: number;
+  first: number;
 };
 export function serve(
   data: Estate,
@@ -41,7 +46,7 @@ export function serve(
   const ws = new WebSocketServer({
     server,
     path: "/api/events",
-    maxPayload: 4096,
+    maxPayload: 512 * 1024,
     verifyClient: (info: { origin: string }) =>
       !origins.length || origins.includes(info.origin),
   });
@@ -89,7 +94,32 @@ export function serve(
     s.on("close", () => pending.delete(s));
     let room: Room | undefined, member: Member | undefined;
     const error = (message: string) => send(s, { type: "error", message });
-    s.on("message", (raw) => {
+    s.on("message", (raw, binary) => {
+      if (binary) {
+        if (
+          !room?.round ||
+          member?.socket !== s ||
+          Date.now() < room.start ||
+          !Buffer.isBuffer(raw) ||
+          Date.now() - member.lastPrint < 280 ||
+          raw.toString("ascii", 0, 4) !== "RIFF" ||
+          raw.toString("ascii", 8, 12) !== "WEBP"
+        )
+          return;
+        member.lastPrint = Date.now();
+        const frame = Buffer.allocUnsafe(raw.length + 4);
+        frame.writeUInt32LE(room.first + room.photos.length);
+        raw.copy(frame, 4);
+        room.photos.push(frame);
+        room.bytes += frame.length;
+        // Retain a bounded replay window for reconnects on small hosts.
+        while (room.bytes > 16 * 1024 * 1024) {
+          room.bytes -= room.photos.shift()!.length;
+          room.first++;
+        }
+        return;
+      }
+      if (raw.toString().length > 4096) return;
       let msg;
       try {
         msg = JSON.parse(raw.toString());
@@ -115,7 +145,16 @@ export function serve(
           do {
             code = String(randomInt(10000)).padStart(4, "0");
           } while (rooms.has(code));
-          r = { code, capacity: msg.capacity, host: 0, members: [], start: 0 };
+          r = {
+            code,
+            capacity: msg.capacity,
+            host: 0,
+            members: [],
+            start: 0,
+            photos: [],
+            bytes: 0,
+            first: 0,
+          };
           rooms.set(code, r);
         } else if (msg.type === "join" || msg.type === "resume")
           r = rooms.get(msg.code);
@@ -125,6 +164,9 @@ export function serve(
           if (!old) return error("Seat expired");
           old.socket?.close();
           member = old;
+          old.received = Number.isSafeInteger(msg.received)
+            ? Math.max(0, Math.min(msg.received, r.first + r.photos.length))
+            : 0;
           old.socket = s;
           old.seat.online = true;
           const p = r.round?.people.find((p) => p.id === old.seat.id);
@@ -149,6 +191,8 @@ export function serve(
             },
             socket: s,
             expires: 0,
+            received: 0,
+            lastPrint: 0,
           };
           r.members.push(member);
         }
@@ -165,6 +209,9 @@ export function serve(
         return;
       }
       if (msg.type === "start" && room.host === member.seat.id && !room.start) {
+        room.photos = [];
+        room.bytes = room.first = 0;
+        for (const m of room.members) m.received = 0;
         room.start = Date.now() + approach * 1000;
         room.round = new Round(
           data,
@@ -212,7 +259,23 @@ export function serve(
       for (const { socket } of r.members)
         if (socket?.readyState === 1 && socket.bufferedAmount < 64000)
           socket.send(frame);
+      for (const m of r.members) {
+        if (
+          !m.socket ||
+          m.socket.readyState !== 1 ||
+          m.socket.bufferedAmount > 32000
+        )
+          continue;
+        m.received = Math.max(m.received, r.first);
+        const photo = r.photos[m.received - r.first];
+        if (photo) {
+          m.socket.send(photo);
+          m.received++;
+        }
+      }
       if (r.round.ended) {
+        r.photos = [];
+        r.bytes = r.first = 0;
         r.round = undefined;
         r.start = 0;
         announce(r);

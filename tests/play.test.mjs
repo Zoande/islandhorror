@@ -65,7 +65,7 @@ test("pickup race has one winner, three slots, drop and battery replacement", ()
     r.act(p.id, { kind: "tap", id: "i0" });
   }
   assert.equal(a.slots[0], "battery");
-  assert.ok(b.slots.every((k) => !k));
+  assert.deepEqual(b.slots, ["", "", "camera"]);
   r.act(0, { kind: "drop" });
   assert.ok(!a.slots[0]);
   ticks(r, 30);

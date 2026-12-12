@@ -261,12 +261,11 @@ export function hands(
   const k = p.slots[p.selected];
   if (p.guarding || (p.gesture === "strike" && p.gestureEnd > now)) return;
   if (k && p.gesture === "swing" && p.gestureEnd > now) {
-    const arc = Math.sin((Math.PI * (p.gestureEnd - now)) / 0.59);
+    const arc = Math.sin((Math.PI * (p.gestureEnd - now)) / 0.56);
     prop(m, k, h[1], yaw - 0.24 - arc * 0.68, pitch - 0.34 - arc * 1.03, true);
     return;
   }
-  if (p.aim || (!k && p.camera))
-    prop(m, "camera", h[1], yaw - 0.14, pitch - 0.1, true);
+  if (k === "camera") prop(m, "camera", h[1], yaw - 0.14, pitch - 0.1, true);
   else if (k) prop(m, k, h[1], yaw - 0.24, pitch - 0.34, true);
 }
 export function equipment(

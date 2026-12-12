@@ -46,6 +46,12 @@ export class Lobby {
   socket?: WebSocket;
   ready = false;
   onStart = () => {};
+  received = 0;
+  onPrint = (image: Blob, id: number) => {};
+  publish(image: Blob) {
+    if (this.local) this.onPrint(image, Date.now());
+    else if (this.socket?.readyState === 1) this.socket.send(image);
+  }
   onLeave = () => {};
   onFrame = (state: Snapshot) => {};
   bufferHouse(f: Snapshot) {
@@ -190,6 +196,7 @@ export class Lobby {
     lobby.classList.add("gone");
     (document.activeElement as HTMLElement)?.blur();
     this.ready = true;
+    this.received = 0;
     this.onStart();
   }
   send(o: unknown) {
@@ -199,9 +206,16 @@ export class Lobby {
     this.socket?.close();
     msg.textContent = "Connecting…";
     const s = (this.socket = new WebSocket(address));
+    s.binaryType = "arraybuffer";
     s.onopen = () => this.send(request);
     s.onmessage = (e) => {
       if (this.socket !== s) return;
+      if (e.data instanceof ArrayBuffer) {
+        const id = new DataView(e.data).getUint32(0, true);
+        this.received = id + 1;
+        this.onPrint(new Blob([e.data.slice(4)], { type: "image/webp" }), id);
+        return;
+      }
       const m = JSON.parse(e.data);
       if (m.type === "error") {
         this.onLeave();
@@ -251,6 +265,7 @@ export class Lobby {
           if (this.socket === s && this.room)
             this.connect({
               type: "resume",
+              received: this.received,
               token: this.room.token,
               code: this.room.code,
             });

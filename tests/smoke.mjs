@@ -45,20 +45,13 @@ try {
   await page.waitForFunction(
     () => document.pointerLockElement === document.querySelector("canvas"),
   );
-  await page.mouse.down({ button: "right" });
-  await page.waitForSelector("#finder:visible");
+  await page.keyboard.press("3");
   await page.mouse.down();
+  await page.waitForSelector("#finder:visible");
+  await page.waitForTimeout(600);
   await page.mouse.up();
-  await page.waitForFunction(() =>
-    document.querySelector("#detail").textContent.includes("Exposure saved"),
-  );
-  await page.mouse.up({ button: "right" });
   await page.keyboard.press("p");
-  await page.waitForFunction(() =>
-    document
-      .querySelector("#journal .cover")
-      ?.textContent.includes("No disguise"),
-  );
+  assert.equal(await page.locator("#journal").innerText(), "");
   const photo = page.locator("#journal img").first();
   await photo.waitFor();
   await photo.evaluate((i) => i.decode());
@@ -89,7 +82,7 @@ try {
     });
   });
   await photo.click();
-  await page.waitForSelector(".folio");
+  await page.waitForSelector(".enlarged");
   if (process.env.REVIEW)
     await page.screenshot({ path: ".review/journal.png" });
   await page.keyboard.press("p");

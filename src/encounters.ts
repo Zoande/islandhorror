@@ -8,6 +8,8 @@ import { cancel, discover } from "./incidents.ts";
 export function sleep(r: Round, m: Worker, seconds: number) {
   cancel(m);
   m.mode = "sleep";
+  m.intent = "fall";
+  m.attack = r.time + 1.06;
   m.speed = 0;
   m.until = r.time + seconds;
   m.path = [];
@@ -24,10 +26,27 @@ export function strike(r: Round, p: Survivor) {
   if (t < p.hitAt || p.seated || p.aim || p.drag >= 0 || t < p.stagger) return;
   p.guarding = false;
   const heavy = tool(p.slots[p.selected]);
-  p.combo = t - p.hitAt < 0.55 && !heavy ? (p.combo + 1) % 3 : 0;
-  p.hitAt = t + (heavy ? 0.73 : p.combo === 2 ? 0.62 : 0.41);
+  p.combo = p.hitAt > 0 && t - p.hitAt < 0.55 && !heavy ? (p.combo + 1) % 3 : 0;
+  p.hitAt = t + (heavy ? 0.56 : p.combo === 2 ? 0.89 : 0.69);
   r.gesture(p, heavy ? "swing" : "strike");
-  p.gestureEnd = t + (heavy ? 0.59 : 0.38);
+  p.gestureEnd = p.hitAt;
+  p.contactAt = t + (heavy ? 0.22 : 0.26);
+  p.swingStart = t;
+}
+export function impact(r: Round, p: Survivor) {
+  const t = r.time;
+  if (!p.contactAt || t < p.contactAt) return;
+  p.contactAt = 0;
+  if (
+    p.status !== "free" ||
+    p.hidden ||
+    p.seated ||
+    p.aim ||
+    !["strike", "swing"].includes(p.gesture)
+  )
+    return;
+  const heavy = p.gesture === "swing" && tool(p.slots[p.selected]);
+
   const h = r.household;
   const m = h.list
     .filter(
@@ -69,14 +88,14 @@ export function strike(r: Round, p: Survivor) {
     !m.incident &&
     m.rival < 0 &&
     Math.abs(wrap(angle(m, p) - m.yaw)) > 2;
-  const force = ambush ? 3 : heavy ? 1.65 : 1;
+  const force = ambush ? 6 : heavy ? 2.5 : 1;
   m.hits = (t - m.hurt > 5 ? 0 : m.hits) + force;
   m.hurt = t;
   m.mode = "look";
   m.speed = 0;
   m.attack = 0;
   m.cooldown = t + (heavy ? 0.61 : 0.36);
-  if (m.hits >= (security(m.id) ? 3 : 2)) {
+  if (m.hits >= (security(m.id) ? 6 : m.id === 0 ? 3 : 4)) {
     sleep(r, m, m.id === 0 ? 135 : 68);
   } else {
     m.yaw = angle(m, p);

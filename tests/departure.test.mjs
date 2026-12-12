@@ -69,7 +69,7 @@ test("every mission control can actually be aimed at from a walkable surface", (
     assert(found > 2, key);
   }
 });
-test("boatworks porter rushes immediately, lands a light hit and yields his coat after two strikes", () => {
+test("boatworks porter rushes immediately, lands a light hit and yields his coat after three strikes", () => {
   const r = game(),
     p = r.people[0],
     m = r.household.list[0];
@@ -82,9 +82,14 @@ test("boatworks porter rushes immediately, lands a light hit and yields his coat
   p.yaw = angle(p, m);
   r.act(0, { kind: "hit" });
   r.act(0, { kind: "hit" });
+  assert.equal(m.hits, 0);
+  ticks(r, 20);
   assert.equal(m.hits, 1);
-  ticks(r, 28);
-  r.act(0, { kind: "hit" });
+  for (let i = 0; i < 2; i++) {
+    ticks(r, 22);
+    r.act(0, { kind: "hit" });
+    ticks(r, 20);
+  }
   assert.equal(m.mode, "sleep");
   r.act(0, { kind: "hold", id: "n0", verb: "Take robe and mask" });
   assert.equal(p.robe, 0);
@@ -165,6 +170,7 @@ test("evidence needs the actual subject, timing and composition, with a second v
     m.mode = "work";
     p.yaw += Math.PI;
     assert.equal(shot(), -1);
+    p.selected = 2;
     r.act(p.id, { kind: "photo", yaw, pitch, at: t - 0.1 });
     assert(n.photos & (1 << i));
   }

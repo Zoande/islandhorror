@@ -4,7 +4,7 @@ import type { Survivor } from "./round.ts";
 import { rng, clamp } from "./world.ts";
 const hud = document.getElementById("hud")!;
 hud.innerHTML =
-  '<div id="blood"></div><div id="hint"></div><div id="detail"></div><div id="belt"></div><div id="endurance"><div></div></div>';
+  '<div id="keysLeft" class="controls">WASD  Walk    ·    Shift  Run<br>Ctrl  Crouch    ·    Space  Jump<br>E  Interact    ·    Hold E  Inspect<br>F  Light    ·    R  Battery</div><div id="keysRight" class="controls">1–3  Select    ·    Q  Drop    ·    I  Inspect<br>Click  Strike / Use    ·    G  Block<br>Camera  Click / Hold to zoom<br>P  Photos    ·    Esc  Release mouse</div><div id="blood"></div><div id="hint"></div><div id="detail"></div><div id="belt"></div><div id="endurance"><div></div></div>';
 const get = (id: string) => document.getElementById(id)!;
 const blood = get("blood"),
   hint = get("hint"),

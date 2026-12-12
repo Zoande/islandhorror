@@ -145,13 +145,18 @@ export function regalia(
     stride = sin(t * (m.speed > 3 ? 9.8 : 5.45)) * walk;
   const h = sentry ? 1.088 : 1 + 0.018 * ((id % 4) - 2);
   const dy = sleep ? 0 : 0.008 * sin(t * 2.7) + 0.032 * stride * stride;
+  const f = sleep
+    ? Math.max(0, Math.min(1, 1 - ((m.beat ?? 0) - time) / 1.06))
+    : 0;
+  const fall = f * f * (3 - 2 * f);
+  const sag = 0.23 * sin(f * PI);
   const { point: local } = joinery(
     mesh,
     x,
-    ground + (sleep ? 0.22 : 0),
+    ground + 0.22 * fall + 0.92 * fall * (1 - fall),
     z,
     yaw,
-    sleep ? PI / 2 : 0,
+    (fall * PI) / 2 + 0.038 * sin(PI * f * 4) * fall,
   );
   const p = (u: number, v: number, w: number): V =>
     local(
@@ -160,7 +165,7 @@ export function regalia(
         (v > 0.45 ? dy : 0) -
         Math.min(1, v) * crouch * 0.59 -
         drop * Math.max(0, Math.min(1, (v - 0.44) / 0.49)) -
-        (sleep ? 0.95 : 0),
+        (0.95 * fall + sag * Math.min(1, v)),
       w +
         (intent === "flinch" ? 0.14 : 0) * Math.max(0, v - 0.54) -
         seated * Math.max(0, Math.min(1, (0.95 - v) / 0.39)) * 0.354,
@@ -365,11 +370,12 @@ export function regalia(
           Math.min(0.84, Math.atan2(sin(m.yaw - yaw), cos(m.yaw - yaw))),
         )
       : 0;
+  const nod = Math.max(-0.59, Math.min(0.62, (m.pitch ?? 0) * 0.57));
   const mask = (u: number, v: number, w: number) =>
     p(
       u * cos(glance) - w * sin(glance),
-      head + v,
-      w * cos(glance) + u * sin(glance) + shift,
+      head + v * cos(nod) - w * sin(nod),
+      w * cos(glance) * cos(nod) + v * sin(nod) + u * sin(glance) + shift,
     );
   // Tailored staff coats and porcelain half masks.
   if (staff || portrait) {

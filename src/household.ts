@@ -474,7 +474,8 @@ export type Member = Required<Point> & {
   mode: "work" | "walk" | "look" | "call" | "sleep" | "search";
   bare: boolean;
   task?: number;
-  intent?: "run" | "signal" | "wind" | "aim" | "flinch" | "fire";
+  pitch?: number;
+  intent?: "fall" | "run" | "signal" | "wind" | "aim" | "flinch" | "fire";
   subject?: number;
   beat?: number;
 };
@@ -1099,6 +1100,8 @@ export class Household {
     m.speed = 0;
     if (m.mode === "sleep") {
       if (t < m.until) return;
+      m.intent = undefined;
+      m.attack = 0;
       m.mode = "work";
       if (m.bare) {
         this.missingGarment(r, m, m);

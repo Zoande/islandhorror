@@ -2,7 +2,8 @@ import { clearAttention, markActor, finishAttention } from "./attention.ts";
 import { tool } from "./etiquette.ts";
 import { stage } from "./staging.ts";
 import { qualify, safe, evidence } from "./departure.ts";
-import { notes, hideNotes, toggleJournal, reading, keep } from "./journal.ts";
+import { notes, hideNotes } from "./journal.ts";
+import { toggleJournal, reading, keep, startAlbum } from "./album.ts";
 import { regalia, hanging, sleeves } from "./regalia.ts";
 import { hook, rail, spare, roles } from "./household.ts";
 import { focus, type Choice } from "./interaction.ts";
@@ -75,6 +76,7 @@ let view = lobby.camera();
 let free: FreeCamera | undefined;
 let self: Survivor = lobby.people[0];
 const keys = new Set<string>();
+let shutter = 0;
 let aiming = false,
   pending = false,
   zoom = 1,
@@ -89,7 +91,16 @@ window.addEventListener("contextmenu", (e) => {
   if (lobby.running) e.preventDefault();
 });
 window.addEventListener("mouseup", (e) => {
-  if (e.button === 2) aim(false);
+  if (e.button === 0 && aiming) {
+    if (
+      document.pointerLockElement === canvas &&
+      performance.now() - lastShot > 400
+    ) {
+      pending = true;
+      lastShot = performance.now();
+    }
+    aim(false);
+  }
 });
 document.addEventListener("pointerlockchange", () => {
   if (!document.pointerLockElement) {
@@ -102,7 +113,9 @@ function unlock() {
   audio ??= new Sound();
   if (audio.ctx.state === "suspended") void audio.ctx.resume();
 }
+lobby.onPrint = keep;
 lobby.onStart = () => {
+  startAlbum(!lobby.multi);
   self = lobby.people.find((p) => p.id === lobby.id)!;
   sim = new Session(world);
   weatherOffset = lobby.start;
@@ -366,6 +379,7 @@ function target() {
   );
 }
 function select(slot: number) {
+  aim(false);
   lobby.action({ kind: "select", slot });
   const key = self.slots[slot];
   if (key) report(items[key][0], 1);
@@ -383,7 +397,8 @@ function finishHold() {
 window.addEventListener("mousedown", (e) => {
   if (reading()) return;
   if (
-    e.button === 2 &&
+    e.button === 0 &&
+    self.slots[self.selected] === "camera" &&
     lobby.running &&
     !free &&
     self.status === "free" &&
@@ -393,6 +408,8 @@ window.addEventListener("mousedown", (e) => {
   ) {
     inspection = "";
     holding = undefined;
+    zoom = 1;
+    shutter = performance.now();
     aim(true);
     return;
   }
@@ -410,13 +427,6 @@ window.addEventListener("mousedown", (e) => {
   if (inspection && lobby.time < inspectUntil) {
     inspection = "";
     report("", 0);
-    return;
-  }
-  if (aiming) {
-    if (performance.now() - lastShot > 360) {
-      pending = true;
-      lastShot = performance.now();
-    }
     return;
   }
   if (self.seated) {
@@ -450,10 +460,7 @@ window.addEventListener("mousedown", (e) => {
 });
 window.addEventListener("wheel", (e) => {
   if (reading()) return;
-  if (aiming) {
-    zoom = clamp(zoom - 0.25 * Math.sign(e.deltaY), 1, 3);
-    return;
-  }
+  if (aiming) return;
   if (lobby.running && !free && self.status === "free" && e.deltaY)
     select((self.selected + 3 + Math.sign(e.deltaY)) % 3);
 });
@@ -479,7 +486,7 @@ window.addEventListener("keydown", (e) => {
     aim(false);
     holding = undefined;
     keys.clear();
-    toggleJournal(lobby.state?.night);
+    toggleJournal();
     return;
   }
   if (reading()) return;
@@ -545,6 +552,7 @@ window.addEventListener("keydown", (e) => {
     }
     if (e.code === "Space") jump = true;
     if (e.code === "KeyQ") {
+      aim(false);
       inspection = "";
       report("", 0);
       lobby.action({ kind: "drop" });
@@ -580,8 +588,8 @@ window.addEventListener("mousemove", (e) => {
   yaw += (e.movementX * 0.00224) / (aiming ? zoom : 1);
   pitch = clamp(
     pitch - (e.movementY * 0.00224) / (aiming ? zoom : 1),
-    -1.47,
-    1.47,
+    -1.05,
+    1.22,
   );
 });
 window.addEventListener("blur", () => {
@@ -601,7 +609,7 @@ let prev = performance.now(),
   lastDraw = prev;
 function tick() {
   yaw += axis("ArrowRight", "ArrowLeft") * step * 1.99;
-  pitch = clamp(pitch + axis("ArrowUp", "ArrowDown") * step * 1.5, -1.47, 1.47);
+  pitch = clamp(pitch + axis("ArrowUp", "ArrowDown") * step * 1.5, -1.05, 1.22);
   previous = sim.snapshot(yaw);
   if (holding) {
     const current = target();
@@ -794,6 +802,7 @@ function frame(now: number) {
     const night = lobby.state?.night;
     if (lobby.state && night) {
       stage(dynamic, lobby.state, lobby.time, eye);
+      if (aiming) zoom = 1 + 2 * smooth(180, 1750, performance.now() - shutter);
       const sight = aiming || pending;
       if (!free) {
         if (sight) view.zoom = zoom;
@@ -1069,9 +1078,14 @@ function frame(now: number) {
   }
   renderer.draw(camera, dynamic, beams, foreground);
   if (print !== undefined) {
-    const t = lobby.time,
-      i = print;
-    canvas.toBlob((b) => keep(b, i, t), "image/webp", 0.93);
+    const start = lobby.start;
+    canvas.toBlob(
+      (b) => {
+        if (b && lobby.running && start === lobby.start) lobby.publish(b);
+      },
+      "image/webp",
+      0.84,
+    );
     canvas.animate(
       [{ filter: "brightness(0.15)" }, { filter: "brightness(1)" }],
       { duration: 138 },

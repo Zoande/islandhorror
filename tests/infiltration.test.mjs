@@ -91,13 +91,16 @@ test("knocking out a runner stops a report before delivery", () => {
   } = scene(7, 22);
   // Keep the superior outside hearing distance so the fight has no other witness.
   superior.x = 187;
+  runner.x = 166;
   superior.yaw = Math.PI / 2;
   discover(r, runner, p);
   p.crouch = 1;
-  r.act(0, { kind: "hit" });
-  p.x = 173;
-  ticks(r, 27);
-  r.act(0, { kind: "hit" });
+  p.slots[0] = "bar";
+  for (let i = 0; i < 2; i++) {
+    p.x = runner.x - 1;
+    r.act(0, { kind: "hit" });
+    ticks(r, 36);
+  }
   assert.equal(runner.mode, "sleep");
   ticks(r, 240);
   assert(!p.alarm && !r.night.sail);
@@ -197,8 +200,11 @@ test("timed guard parries a melee attack and a tool interrupts a counter", () =>
   r.act(0, { kind: "hit" });
   assert.equal(p.gesture, "swing");
   assert.equal(m.attack, 0);
-  ticks(r, 45);
-  r.act(0, { kind: "hit" });
+  for (let i = 0; i < 2; i++) {
+    ticks(r, 35);
+    r.act(0, { kind: "hit" });
+  }
+  ticks(r, 15);
   assert.equal(m.mode, "sleep");
   assert(!p.alarm);
 });
@@ -230,7 +236,7 @@ test("blocking can be buffered during a swing and ends on key release", () => {
   r.act(0, { kind: "hit" });
   r.act(0, { kind: "guard", verb: "up" });
   assert(!p.guarding);
-  ticks(r, 30);
+  ticks(r, 45);
   assert(p.guarding);
   r.act(0, { kind: "guard", verb: "down" });
   assert(!p.guarding);

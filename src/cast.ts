@@ -1,7 +1,7 @@
 import { mat4, vec3 } from "gl-matrix";
 import type { V } from "./geometry.ts";
 import type { Survivor } from "./round.ts";
-import { clamp } from "./world.ts";
+import { clamp, smooth } from "./world.ts";
 import { wrap } from "./simulation.ts";
 import type { Camera } from "./render.ts";
 
@@ -45,6 +45,7 @@ export class Cast {
   ranges: [number, number, boolean][] = [];
   phase = Array(6).fill(0);
   facing: number[] = [];
+  guards = new Float32Array(6);
   readiness = new Float32Array(12);
   reset() {
     this.ranges.length = 0;
@@ -85,7 +86,22 @@ export class Cast {
         : 0;
     const jab = p.gestureEnd > now && p.gesture === "strike";
     const heavy = p.gestureEnd > now && p.gesture === "swing";
-    const block = +!!p.guarding;
+    const block = (this.guards[i] += clamp(
+      +p.guarding - this.guards[i],
+      -dt * 4.9,
+      dt * 6.4,
+    ));
+    const phaseTime = now - p.swingStart;
+    const peak = heavy ? 0.22 : 0.26;
+    const drive =
+      smooth(0.04, peak, phaseTime) *
+      (1 -
+        smooth(
+          peak,
+          Math.max(peak + 0.05, p.gestureEnd - p.swingStart),
+          phaseTime,
+        ));
+    const coil = jab || heavy ? Math.sin(Math.PI * clamp(phaseTime / peak)) : 0;
     const root = joint(
       mat4.create(),
       p.x,
@@ -112,9 +128,12 @@ export class Cast {
       joint(
         spine,
         0,
-        0.632,
-        0,
-        p.pitch * 0.82 + 0.04 + duck * 0.26 + (idle ? 0.1 * sin(t) : 0),
+        0.652,
+        -0.065 * Math.max(0, -p.pitch),
+        clamp(p.pitch, -1.05, 1.22) * 0.58 +
+          0.04 +
+          duck * 0.26 +
+          (idle ? 0.1 * sin(t) : 0),
         -clamp(wrap(p.yaw - turn), -0.74, 0.74) +
           (idle ? sin(t * 0.72) * 0.32 : 0),
       ),
@@ -146,7 +165,7 @@ export class Cast {
           p.seated ||
           (a
             ? !(p.gesture === "strike" && p.gestureEnd > now) &&
-              (!!p.slots[p.selected] || p.camera)
+              !!p.slots[p.selected]
             : p.light));
       const slot = i * 2 + a;
       const ready = (this.readiness[slot] += clamp(
@@ -156,17 +175,16 @@ export class Cast {
       ));
       const raised = ready * ready * (3 - 2 * ready);
       const fist = jab && (p.combo === 1 ? a === 0 : a === 1);
-      const sweep =
-        heavy && a ? Math.sin(Math.PI * clamp((p.gestureEnd - now) / 0.59)) : 0;
+      const sweep = heavy && a ? drive : 0;
       const action =
         p.status === "grab"
           ? 0.75 + 0.14 * sin(t * 16)
           : p.drag >= 0
             ? 0.6
             : fist
-              ? Math.sin(Math.PI * clamp((p.gestureEnd - now) / 0.38) ** 1.65)
+              ? drive
               : jab
-                ? 0.31
+                ? 0.32 * drive
                 : heavy
                   ? sweep
                   : reach;
@@ -217,14 +235,15 @@ export class Cast {
             block * 0.02 +
             sweep * 0.034 -
             0.052 * s * swing * (1 - lift),
-          -0.12 - (fist ? 0.32 : heavy ? 0.17 : 0.06) * action,
+          -0.12 + 0.068 * coil - (fist ? 0.36 : heavy ? 0.17 : 0.06) * action,
           1.81 +
             0.121 * s * swing +
             0.07 * breath +
             action * 0.127 +
-            block * 0.55,
+            block * 0.55 +
+            coil * 0.27,
           s * (0.16 + block * 0.19 + sweep * 0.14),
-          s * 0.03,
+          s * (0.03 + 0.23 * block - 0.13 * coil),
         );
       }
       bone(10 + a, elbow);
@@ -236,11 +255,7 @@ export class Cast {
     const offset = i * 13;
     if (first) {
       if (pulled) this.ranges.push([offset + 1, offset + 5, true]);
-      if (!down && !p.hidden)
-        this.ranges.push(
-          [offset, offset + 5, false],
-          [offset + 9, offset + 13, true],
-        );
+      if (!down && !p.hidden) this.ranges.push([offset + 9, offset + 13, true]);
     } else if (p.robe < 0 || p.status !== "free")
       this.ranges.push([offset, offset + 13, false]);
     return hands;
