@@ -11,7 +11,7 @@ import {
   type Night,
 } from "./departure.ts";
 import type { Snapshot, Survivor } from "./round.ts";
-import { guest, watcher } from "./household.ts";
+import { guest, watcher, roles } from "./household.ts";
 import { area, fits, tool } from "./etiquette.ts";
 import { distance } from "./world.ts";
 import { report } from "./hud.ts";
@@ -20,7 +20,7 @@ const book = document.createElement("dialog");
 book.id = "journal";
 book.innerHTML = `<header><span>FIELD NOTES &nbsp; / &nbsp; XIII</span><button aria-label="Close journal">Close &nbsp; P</button></header>
 <h1>The Sitting</h1><p>The last contact sheet from our missing reporter was marked <em>“Find out who sat in thirteen.”</em></p>
-<div class="brief"></div><p class="legend">White dot · knows your uniform &nbsp; / &nbsp; Gold ring · suspicion &nbsp; / &nbsp; ! · remembers you<br>Left click · strike or swing a tool &nbsp; / &nbsp; G · guard just before a blow to parry<br>Break sight before changing. An eyewitness remembers the old outfit. Watchers learn it once a report gets through.</p><div class="album"></div>`;
+<div class="brief"></div><p class="legend"><strong class="cover"></strong><br>White dot · can see through your disguise &nbsp; / &nbsp; Gold ring · suspicion &nbsp; / &nbsp; ! · remembers you<br>Left click · strike or swing a tool &nbsp; / &nbsp; G · guard just before a blow to parry<br>Break sight before changing. An eyewitness remembers the old outfit. Watchers learn it once a report gets through.</p><div class="album"></div>`;
 const guide = document.createElement("aside");
 guide.id = "objective";
 const finder = document.createElement("aside");
@@ -28,7 +28,8 @@ finder.id = "finder";
 const fin = document.createElement("aside");
 fin.id = "ending";
 document.body.append(guide, finder, book, fin);
-const brief = book.querySelector(".brief")!,
+const cover = book.querySelector(".cover")!,
+  brief = book.querySelector(".brief")!,
   album = book.querySelector(".album")!;
 const archive = new Map<number, Print>();
 let urls: string[] = [],
@@ -507,6 +508,24 @@ export function notes(
       " aboard the launch   ·   " +
       s.people.filter((q) => !safe(q)).length +
       " left behind";
+  }
+  if (book.open) {
+    const outfit = p.robe < 0 ? "Journalist" : roles[p.robe];
+    const warning = n.sail
+      ? "The Keeper sees through every disguise."
+      : p.alarm
+        ? "Reported · Change in " + Math.max(0, Math.ceil(p.alarm - t)) + " s"
+        : p.compromised
+          ? "Recognized by witnesses"
+          : p.robe < 0
+            ? "No disguise"
+            : fits(p)
+              ? "Fits in here"
+              : area(p) === "Dining room"
+                ? "Look for the late guest’s silk upstairs."
+                : "Out of place here";
+    const entry = area(p) + "   /   " + outfit + "   ·   " + warning;
+    if (cover.textContent !== entry) cover.textContent = entry;
   }
   guide.hidden = aim || !!n.ending || book.open;
   finder.hidden = !aim || book.open;

@@ -24,7 +24,7 @@
 
 The porter rushes when he sees you inside the boatworks. Face him and left click twice, with a short beat between strikes. Hold E over the sleeper to change clothes. The first fight gives you time to learn. Guards can take three hits, and nearby witnesses can raise the alarm. Get behind an unsuspecting employee or guest and hold E for a quieter knockout. Hold E again to take the outfit.
 
-Watchers study you from a distance. **Looking straight at one or getting close sends it running.** The Keeper is the one who hunts you. Neither can be knocked out. A mask buys time, especially if you walk, keep the light off and stay in the right part of the estate.
+Watchers study you from a distance. **Looking straight at one or getting close sends it running.** The Keeper starts hunting when evacuation begins. See [Under cover](../cover/README.md) for disguise memory, guards and the window to stop a report. Neither can be knocked out. A mask buys time, especially if you walk, keep the light off and stay in the right part of the estate.
 
 ## The assignment
 
@@ -62,7 +62,7 @@ The shutter makes noise. A confirmed sighting ends the gathering and preserves t
 
 Wear guest silk from the west dressing room, assembly hall checkroom or a sleeping guest. Go east through the side gate. **Hold E at the pier bell to call the passengers** without a blackout. Alternatively pull one breaker in the generator shed or basement. Either starts the same four-minute departure window. Getting caught starts it too.
 
-While the alarm is quiet, wind the bell for 26 seconds of distraction. Cross to the red runner and hold E at the gangway. A confirmed sighting brings three more Watchers. **After discovery, another player has to stay at the freight bell while you board.** A blackout cannot undo the report. That volunteer can still use the launch. The yacht leaves once.
+While the alarm is quiet, wind the bell for 26 seconds of distraction. Cross to the red runner and hold E at the gangway. If a report countdown expires, three more Watchers come to the pier. **After that alarm, another player has to stay at the freight bell while you board.** A blackout cannot undo the report. That volunteer can still use the launch. The yacht leaves once.
 
 ![Red runner up the boarding ramp](ramp.webp)
 ![The Argosy pulling away from the pier](outward.webp)

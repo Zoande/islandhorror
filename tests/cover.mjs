@@ -65,6 +65,7 @@ try {
         yaw=turn
         pitch=tilt
         sim.player={x,z,level:0}
+        r.stepFor(1)
         lobby.onFrame(r.snapshot())
       }
     `,

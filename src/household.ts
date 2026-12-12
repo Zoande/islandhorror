@@ -502,7 +502,7 @@ export type Worker = Member & {
   ranged: boolean;
   mark: Point;
   challenge: number;
-  lastReport: number;
+  contact?: Point;
   taskYaw: number;
   investigate: number;
   sweepUntil: number;
@@ -540,7 +540,6 @@ export function resident(id: number): Worker {
     ranged: false,
     mark: { x: 0, z: 0 },
     challenge: 0,
-    lastReport: -90,
     investigate: 0,
     sweepUntil: 0,
     missing: false,
@@ -700,12 +699,14 @@ export class Household {
       }
       if (m.rival >= 0 && !m.incident) {
         m.rival = -1;
-        if (!porter) this.inspect(m, m.mark, t + 8);
+        if (!porter && m.contact) this.inspect(m, m.contact, t + 8);
+        m.contact = undefined;
       }
       m.attack = 0;
       if (m.intent !== "run" && m.intent !== "signal") m.intent = undefined;
       return false;
     }
+    m.contact = { x: p.x, z: p.z, level: p.level };
     if (porter) m.rival = p.id;
     confront(r, m, p, dt, porter);
     return true;
@@ -724,7 +725,6 @@ export class Household {
   count = 0;
   nextRoute = 0;
   nextBell = 120;
-  lastMessage = -100;
   returns = new Map<string, number>();
   constructor(data: Estate) {
     // Static route graph ignores ordinary swinging leaves. Sealed entrances stay
@@ -1045,13 +1045,15 @@ export class Household {
       const now = clamp(before + (rate > 0 ? rate * 0.2 : -0.116));
       if (now > 0) p.scrutiny[m.id] = now;
       else delete p.scrutiny[m.id];
-      if (
-        now >= 1 &&
-        t > m.lastReport + 5 &&
-        (!p.alarm || !m.known.has(identity(p)))
-      ) {
-        discover(r, m, p);
-        if (m.incident) return;
+      if (now >= 1) {
+        if (p.alarm && m.known.has(identity(p))) {
+          // A guard who personally saw the original incident resumes pursuit.
+          // No fresh alarm, no second grace period, no knowledge for bystanders.
+          if (security(m.id) && m.rival < 0) m.rival = p.id;
+        } else {
+          discover(r, m, p);
+          if (m.incident) return;
+        }
       }
       if (now > most) {
         most = now;

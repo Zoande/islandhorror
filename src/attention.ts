@@ -27,7 +27,9 @@ export function markActor(
   if (m.mode === "sleep" || m.level !== p.level || distance(p, m) > 22) return;
   const doubt = p.scrutiny[m.id] ?? 0;
   const knows = p.recognized.includes(m.id);
-  const reaction = m.subject === p.id ? m.intent : undefined;
+  const relaying = m.intent === "run" || m.intent === "signal";
+  const reaction =
+    m.subject === p.id && (!relaying || knows) ? m.intent : undefined;
   const attack = reaction === "aim" || reaction === "wind";
   const urgent = attack || reaction === "signal" || reaction === "run";
   if (!urgent && !knows && !doubt && !enforcer(m, p)) return;

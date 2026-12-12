@@ -293,3 +293,50 @@ test("after losing sight the Keeper checks the last visible direction, even if t
   assert.equal(k.mode, "search");
   assert.equal(k.target.x, projected);
 });
+
+test("a guard searches the last contact, resumes on recognition and loses the trail on a clean change", () => {
+  const {
+    p,
+    r,
+    actors: [m],
+  } = scene(15);
+  m.x = 180;
+  discover(r, m, p);
+  ticks(r, 225);
+  const deadline = p.alarm;
+  assert(deadline > r.time && m.rival === p.id);
+  const last = p.x;
+  p.hidden = "1";
+  p.x = 171;
+  ticks(r, 19);
+  assert.equal(m.rival, -1);
+  assert.equal(m.goal.x, last);
+  p.hidden = "";
+  m.yaw = -Math.PI / 2;
+  ticks(r, 47);
+  assert.equal(m.rival, p.id);
+  assert.equal(p.alarm, deadline);
+  p.robe = 35;
+  changeCover(r, p);
+  assert(!p.compromised && !p.alarm && m.rival === -1 && !m.attack);
+  p.robe = 36;
+  changeCover(r, p);
+  assert(p.recognized.includes(15) && p.recognized.includes(33));
+});
+test("a second confirmed report for the same outfit has a shorter deadline", () => {
+  const {
+    p,
+    r,
+    actors: [m],
+  } = scene(9);
+  discover(r, m, p);
+  ticks(r, 155);
+  assert(p.alarm - r.time > 41);
+  p.robe = 15;
+  changeCover(r, p);
+  p.robe = 36;
+  changeCover(r, p);
+  discover(r, m, p);
+  ticks(r, 155);
+  assert(p.alarm - r.time > 21 && p.alarm - r.time <= 22);
+});

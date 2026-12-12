@@ -28,7 +28,12 @@ export function changeCover(r: Round, p: Survivor) {
       m.attack = 0;
       m.intent = undefined;
       if (!m.incident)
-        r.household.inspect(m, { x: m.x, z: m.z, level: m.level }, r.time + 4);
+        r.household.inspect(
+          m,
+          m.contact ?? { x: m.x, z: m.z, level: m.level },
+          r.time + 4,
+        );
+      m.contact = undefined;
     }
   }
   p.compromised = p.recognized.length > 0;
@@ -68,6 +73,7 @@ export function discover(r: Round, m: Worker, p: Survivor) {
 export function cancel(m: Worker) {
   m.incident = undefined;
   m.intent = undefined;
+  m.contact = undefined;
   m.rival = -1;
   m.attack = 0;
 }
@@ -104,7 +110,6 @@ function deliver(r: Round, m: Worker) {
   if (guard && distance(guard, job.at) < 48)
     h.inspect(guard, job.at, r.time + 15);
   r.noise(m, "bell", 0);
-  m.lastReport = r.time;
   if (person) delete person.scrutiny[m.id];
   m.incident = undefined;
   m.intent = undefined;

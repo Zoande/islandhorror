@@ -41,6 +41,19 @@ export function strike(r: Round, p: Survivor) {
     )
     .sort((a, b) => distance(a, p) - distance(b, p))[0];
   if (!m) {
+    // Even a miss in full view can blow cover.
+    if (!r.night.sail)
+      for (const n of h.list) {
+        if (
+          n.gone ||
+          n.mode === "sleep" ||
+          !h.sees(n, p, r.sim.world, heavy ? 8 : 5)
+        )
+          continue;
+        const value = (p.scrutiny[n.id] ?? 0) + (heavy ? 0.75 : 0.5);
+        if (value >= 1) discover(r, n, p);
+        else p.scrutiny[n.id] = value;
+      }
     r.noise(p, "cloth", 3);
     return;
   }

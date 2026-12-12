@@ -54,6 +54,11 @@ try {
   );
   await page.mouse.up({ button: "right" });
   await page.keyboard.press("p");
+  await page.waitForFunction(() =>
+    document
+      .querySelector("#journal .cover")
+      ?.textContent.includes("No disguise"),
+  );
   const photo = page.locator("#journal img").first();
   await photo.waitFor();
   await photo.evaluate((i) => i.decode());
