@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Saltwake · The Sitting · Location book</title>
+  <link rel="icon" href="data:," />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    :root {
+      color-scheme: dark;
+      --base: #0a1113;
+      --line: #314040;
+      --text: #eae5d7;
+      --gold: #e4bd80;
+      --dim: #a9bfba;
+      --g: clamp(16px, 5vw, 110px);
+    }
+    body {
+      margin: 0;
+      background: var(--base);
+      color: var(--text);
+      font:
+        16px/1.5 system-ui,
+        sans-serif;
+    }
+    header {
+      background:
+        linear-gradient(90deg, #081012 1%, #081012a1 48%, #08101212),
+        linear-gradient(transparent 62%, var(--base)),
+        url(views/06A.webp) center 52% / cover;
+      padding: 52px var(--g) 30px;
+    }
+    h1,
+    h2 {
+      font:
+        400 clamp(56px, 8vw, 130px)/1.04 Georgia,
+        serif;
+      letter-spacing: -0.043em;
+      margin: 28px 0 16px;
+    }
+    h2 {
+      font-size: clamp(32px, 3vw, 53px);
+      margin: 8px 0;
+    }
+    p {
+      margin: 0;
+      max-width: 62ch;
+      color: var(--dim);
+    }
+    small,
+    .num {
+      font:
+        600 12px/1.5 ui-monospace,
+        monospace;
+      text-transform: uppercase;
+      letter-spacing: 0.13em;
+      color: var(--gold);
+    }
+    a {
+      color: inherit;
+      text-underline-offset: 4px;
+    }
+    header div {
+      margin-top: 24px;
+      display: flex;
+      gap: 24px;
+      font-size: 14px;
+    }
+    nav,
+    footer {
+      padding: 13px var(--g);
+      background: #0a1113f7;
+      position: sticky;
+      top: 0;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      z-index: 2;
+      border-block: 1px solid var(--line);
+    }
+    button,
+    select {
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      font-size: 14px;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 8px 13px;
+      cursor: pointer;
+    }
+    select {
+      max-width: 100%;
+      margin-right: auto;
+      background: var(--base);
+    }
+    button:hover,
+    select:hover,
+    :focus-visible {
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+    [aria-pressed="true"] {
+      background: var(--gold);
+      color: #152124;
+      border-color: var(--gold);
+    }
+    [aria-pressed="true"]:hover {
+      color: #152124;
+    }
+    main {
+      padding: 0 var(--g);
+    }
+    article {
+      padding: 38px 0 42px;
+      border-bottom: 1px solid var(--line);
+      scroll-margin-top: 70px;
+    }
+    .top {
+      display: grid;
+      grid-template-columns: 42% 1fr;
+      gap: 26px;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .frame {
+      padding: 0;
+      overflow: hidden;
+      border: 0;
+      text-align: left;
+      background: #121c1d;
+      position: relative;
+    }
+    .frame:hover img {
+      filter: brightness(1.13);
+    }
+    .frame span {
+      display: block;
+      padding: 9px 13px;
+    }
+    b {
+      color: var(--gold);
+      margin-right: 8px;
+      letter-spacing: 0.06em;
+      font: 600 14px monospace;
+    }
+    img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16/9;
+    }
+    dialog {
+      background: var(--base);
+      border: 1px solid var(--line);
+      color: inherit;
+      width: min(1240px, 96vw);
+      padding: 0;
+    }
+    dialog::backdrop {
+      background: #010405ed;
+    }
+    #photo {
+      object-fit: contain;
+      max-height: 62vh;
+      background: black;
+    }
+    .row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      padding: 11px 16px;
+      flex-wrap: wrap;
+    }
+    #caption {
+      margin-right: auto;
+    }
+    textarea {
+      background: #111c1f;
+      color: var(--text);
+      font: inherit;
+      padding: 10px 12px;
+      resize: vertical;
+      min-height: 60px;
+      width: 100%;
+      border: 1px solid var(--line);
+    }
+    footer {
+      position: static;
+      color: var(--dim);
+      font-size: 14px;
+      justify-content: space-between;
+    }
+    #status {
+      color: var(--dim);
+      margin-right: auto;
+      font-size: 13px;
+    }
+    @media (max-width: 980px) {
+      nav {
+        position: static;
+      }
+      .top,
+      .grid {
+        grid-template-columns: 1fr;
+        gap: 10px;
+      }
+      article {
+        scroll-margin-top: 0;
+      }
+      select {
+        width: 100%;
+      }
+      header {
+        padding-top: 32px;
+      }
+      .row {
+        gap: 7px;
+      }
+      button {
+        padding: 7px 10px;
+      }
+    }
+  </style>
+  <header>
+    <small>Saltwake &nbsp; / &nbsp; Location book &nbsp; · &nbsp; 01</small>
+    <h1>The Sitting</h1>
+    <p>
+      29 locations · 87 frames from the current game. The notes describe
+      proposed changes. Open any frame to leave feedback, then save your notes
+      as a text file.
+    </p>
+    <div>
+      <a href="routes.svg">Island plan</a
+      ><a
+        href="https://github.com/Zoande/islandhorror/blob/main/docs/departure/README.md"
+        >Mission design</a
+      >
+    </div>
+  </header>
+  <nav>
+    <select id="jump" aria-label="Go to location"></select>
+    <div id="filters"></div>
+    <button id="save">Save notes</button>
+  </nav>
+  <main></main>
+  <footer>
+    <span>Build 7473014 · WebGPU · 800 × 450 · Notes stay in this browser</span
+    ><a href="#">Back to top ↑</a>
+  </footer>
+  <dialog aria-labelledby="caption">
+    <div class="row">
+      <span id="caption"></span
+      ><button id="prev" aria-label="Previous frame">←</button
+      ><button id="next" aria-label="Next frame">→</button
+      ><button id="close">Close</button>
+    </div>
+    <img id="photo" alt="" />
+    <div class="row">
+      <textarea
+        id="note"
+        aria-label="Polish notes"
+        placeholder="What would you change in this frame?"
+        rows="2"
+      ></textarea
+      ><span id="status"></span><button id="download">Save notes</button>
+    </div>
+  </dialog>
+  <script src="rooms.js"></script>
+  <script>
+    const $ = (q) => document.querySelector(q),
+      dialog = $("dialog"),
+      jump = $("#jump"),
+      note = $("#note"),
+      key = "saltwake-7473014-v1";
+    let notes = {},
+      images = [],
+      current,
+      filter = "All";
+    try {
+      notes = JSON.parse(localStorage.getItem(key)) || {};
+    } catch {}
+    const frames = rooms.flatMap(([id, title, zone, tags, desc]) =>
+      desc
+        .split(" / ")
+        .map((label, i) => ({ code: id + "ABC"[i], title, label, tags })),
+    );
+    function count() {
+      const n = Object.keys(notes).length;
+      $("#save").textContent = "Save notes (" + n + ")";
+      $("#download").disabled = $("#save").disabled = !n;
+      document.querySelectorAll(".frame b").forEach((el) => {
+        el.textContent = el.dataset.code + (notes[el.dataset.code] ? " •" : "");
+      });
+    }
+    function render() {
+      const filtered = rooms.filter(
+        (x) => filter === "All" || x[3].includes(filter),
+      );
+      images = frames.filter(
+        (x) => filter === "All" || x.tags.includes(filter),
+      );
+      jump.innerHTML =
+        '<option value="">Jump to location · ' +
+        filtered.length +
+        "</option>" +
+        filtered
+          .map(
+            ([id, n]) =>
+              '<option value="' + id + '">' + id + "  " + n + "</option>",
+          )
+          .join("");
+      $("#filters").innerHTML = [
+        "All",
+        "Entry",
+        "Story",
+        "Yacht",
+        "Launch",
+        "Site",
+      ]
+        .map(
+          (t) =>
+            '<button aria-pressed="' + (t === filter) + '">' + t + "</button>",
+        )
+        .join(" ");
+      $("main").innerHTML = filtered
+        .map(
+          ([id, n, zone, tags, labels, proposal]) =>
+            '<article id="r' +
+            id +
+            '"><div class="top"><div><small>' +
+            id +
+            " &nbsp;/&nbsp; " +
+            zone +
+            "</small><h2>" +
+            n +
+            "</h2></div><p>" +
+            proposal +
+            '</p></div><div class="grid">' +
+            images
+              .filter((x) => x.code.startsWith(id))
+              .map(
+                ({ code, label }) =>
+                  '<button class="frame" data-frame="' +
+                  code +
+                  '"><img loading="lazy" alt="' +
+                  n +
+                  " · " +
+                  label +
+                  '" src="views/' +
+                  code +
+                  '.webp"><span><b data-code="' +
+                  code +
+                  '"></b>' +
+                  label +
+                  "</span></button>",
+              )
+              .join("") +
+            "</div></article>",
+        )
+        .join("");
+      count();
+    }
+    function show(index) {
+      current = (index + images.length) % images.length;
+      const { code, title, label } = images[current];
+      $("#caption").textContent = code + "  /  " + title + "  ·  " + label;
+      $("#photo").src = "views/" + code + ".webp";
+      $("#photo").alt = label;
+      note.value = notes[code] || "";
+      $("#status").textContent = "Notes are local to this browser";
+      if (!dialog.open) dialog.showModal();
+    }
+    note.oninput = () => {
+      const id = images[current].code;
+      if (note.value.trim()) notes[id] = note.value;
+      else delete notes[id];
+      try {
+        localStorage.setItem(key, JSON.stringify(notes));
+        $("#status").textContent = "Saved locally";
+      } catch {
+        $("#status").textContent = "Download notes before closing this page";
+      }
+      count();
+    };
+    $("#save").onclick = $("#download").onclick = () => {
+      const text = frames
+        .filter((f) => notes[f.code])
+        .map(
+          (f) =>
+            f.code + " · " + f.title + " · " + f.label + "\n" + notes[f.code],
+        )
+        .join("\n\n");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(
+        new Blob([text], { type: "text/plain;charset=utf-8" }),
+      );
+      a.download = "Saltwake-polish.txt";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    };
+    jump.onchange = () => {
+      if (jump.value) $("#r" + jump.value).scrollIntoView();
+      jump.selectedIndex = 0;
+    };
+    $("#filters").onclick = (e) => {
+      if (e.target.tagName === "BUTTON") {
+        filter = e.target.textContent;
+        render();
+        $("article").scrollIntoView();
+      }
+    };
+    $("main").onclick = (e) => {
+      const f = e.target.closest(".frame");
+      if (f) show(images.findIndex((x) => x.code === f.dataset.frame));
+    };
+    $("#close").onclick = () => dialog.close();
+    $("#prev").onclick = () => show(current - 1);
+    $("#next").onclick = () => show(current + 1);
+    dialog.onkeydown = (e) => {
+      if (e.target !== note && ["ArrowLeft", "ArrowRight"].includes(e.key))
+        show(current + (e.key === "ArrowRight" ? 1 : -1));
+    };
+    render();
+    if (/^#r\d\d$/.test(location.hash)) $(location.hash)?.scrollIntoView();
+  </script>
+</html>

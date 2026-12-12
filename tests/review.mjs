@@ -291,10 +291,18 @@ try {
     catch: [0, 7.56, 0, 0, 0.035, 0.56, 4, 2],
   };
   const args = process.argv.slice(2);
-  const atlas = args[0] === "--atlas";
+  const departure = args[0] === "--departure";
+  const atlas = args[0] === "--atlas" || departure;
   if (atlas) args.shift();
   const views = atlas
-    ? JSON.parse(await fs.readFile("docs/phase3/cameras.json", "utf8"))
+    ? JSON.parse(
+        await fs.readFile(
+          departure
+            ? "docs/departure/cameras.json"
+            : "docs/phase3/cameras.json",
+          "utf8",
+        ),
+      )
     : scenes;
   for (const name of args.length ? args : Object.keys(views)) {
     if (!Object.hasOwn(views, name)) throw new Error("Unknown view " + name);
